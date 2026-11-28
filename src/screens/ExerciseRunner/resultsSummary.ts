@@ -1,20 +1,32 @@
+import { isPassedVerdict } from '../../lib/mistakes';
 import type { ItemResult } from './runnerMachine';
+
+export type ResultsTone = 'Excellent' | 'Good' | 'Okay' | 'KeepGoing' | 'HandedIn';
+
+/** The title by the share checked right on the spot; `null` (nothing checked) is `HandedIn`. */
+export function toneOf(accuracy: number | null): ResultsTone {
+  if (accuracy === null) return 'HandedIn';
+  return accuracy >= 0.9 ? 'Excellent' : accuracy >= 0.7 ? 'Good' : accuracy >= 0.5 ? 'Okay' : 'KeepGoing';
+}
 
 export interface ResultsSummary {
   total: number;
   correct: number;
   needsReview: number;
   incorrect: number;
-  /** 0..1, correct-only (needsReview items aren't a pass or a fail yet). */
-  accuracy: number;
   /**
-   * 0..1, (correct + needsReview) / total — for tone/emoji. The templates that
-   * go to a teacher (writing_task always, translate_* unless every sentence hits the
-   * key) come back `requiresReview` rather than `correct`, so scoring the hero purely on `accuracy` would make
-   * a perfectly-completed writing set look like a failure; being routed for
-   * review is a successful completion, not a wrong answer.
+   * 0..1 over the items checked on the spot (correct + incorrect); `null` when none was — a set
+   * of handed-in work only. needsReview items are neither a pass nor a fail yet, so they stay out
+   * of the denominator too (courses handoff, principle 3): counted in, a writing set read «0%».
    */
-  handledRatio: number;
+  accuracy: number | null;
+  /**
+   * The results title. Read off what was checked on the spot only: work still with a reviewer
+   * is not passed yet — a model may already have said «needs more work» (OQ-110) — so it can
+   * neither earn «Excellent!» nor drag the title down. A set of handed-in work only is
+   * `HandedIn`: it was sent, nothing more is known.
+   */
+  tone: ResultsTone;
   totalTimeSpentSeconds: number;
   /** The exercises handed in for review, in set order, each once — the «Under review» row. */
   reviewIds: string[];
@@ -31,8 +43,9 @@ export interface ResultsSummary {
 /**
  * Buckets each item's verdict into exactly one outcome. `requiresReview`
  * items are never auto-correct (the validators that route to review always
- * return `correct: false` alongside `requiresReview: true`), so
- * checking `correct` first is enough to keep the buckets disjoint.
+ * return `correct: false` alongside `requiresReview: true`, and no `passed`), so
+ * checking `isPassedVerdict` first is enough to keep the buckets disjoint. A set over the
+ * pass mark with an item wrong counts as right here: it passed.
  */
 export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
   let correct = 0;
@@ -46,7 +59,7 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
 
   for (const { exerciseId, verdict, timeSpentSeconds } of results) {
     totalTimeSpentSeconds += timeSpentSeconds;
-    if (verdict.correct) correct += 1;
+    if (isPassedVerdict(verdict)) correct += 1;
     else if (verdict.requiresReview) {
       needsReview += 1;
       if (!reviewIds.includes(exerciseId)) reviewIds.push(exerciseId);
@@ -59,13 +72,14 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
   }
 
   const total = results.length;
+  const accuracy = correct + incorrect > 0 ? correct / (correct + incorrect) : null;
   return {
     total,
     correct,
     needsReview,
     incorrect,
-    accuracy: total > 0 ? correct / total : 0,
-    handledRatio: total > 0 ? (correct + needsReview) / total : 0,
+    accuracy,
+    tone: toneOf(accuracy),
     totalTimeSpentSeconds,
     reviewIds,
     wrongIds,

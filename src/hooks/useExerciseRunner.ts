@@ -2,14 +2,21 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import {
   answerQuestion as answerQuestionRequest,
   checkRow as checkRowRequest,
-  startAttempt,
+  isLocalAttempt,
+  recentAttempts,
   startOrJoinAttempt,
   submitAttempt,
   type AnswerQuestionAnswer,
   type AnswerQuestionResponse,
+  type AttemptRow,
   type CheckRowResponse,
   type SubmitAttemptResponse,
 } from '../api/exercises';
+import {
+  HANDED_IN_LOOKBACK,
+  HANDED_IN_TEMPLATES,
+  handedInAttempt,
+} from '../screens/ExerciseRunner/templates/handedIn';
 import type { ExerciseDisplay } from '../api/types';
 import {
   readCachedAny,
@@ -114,6 +121,25 @@ export interface ExerciseRunnerController {
 }
 
 /**
+ * The hand-in this item reopens on, if it was handed in to a reader before (OQ-S3 s19) — see
+ * `handedInAttempt`. Fails soft: a history that cannot be read opens a fresh attempt, which is
+ * what the runner did before there was anything to reopen.
+ */
+async function reopenOn(
+  exerciseId: string,
+  templateCode: string,
+): Promise<{ handedIn: AttemptRow; handedInOnPhone: boolean } | null> {
+  if (!HANDED_IN_TEMPLATES.has(templateCode)) return null;
+  try {
+    const rows = await recentAttempts(exerciseId, HANDED_IN_LOOKBACK);
+    const handedIn = handedInAttempt(templateCode, rows);
+    return handedIn === null ? null : { handedIn, handedInOnPhone: isLocalAttempt(handedIn.id) };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Orchestrates the exercise runner state machine with its side effects:
  * fetching display content per item, running the server-side attempt on
  * Check, and timing each item. Grading is entirely server-side — this hook
@@ -183,10 +209,13 @@ export function useExerciseRunner(
       try {
         const display = await resource.load();
         if (cancelled || !mounted.current) return;
-        answeringStartedAtRef.current = Date.now();
         setMemoryCache(cacheKey, display);
         void writeCacheSnapshot(cacheKey, display);
-        dispatch({ type: 'LOAD_SUCCESS', display });
+        // Work already with a reader opens on itself, not on a blank attempt (OQ-S3 s19).
+        const reopened = await reopenOn(exerciseId, display.templateCode);
+        if (cancelled || !mounted.current) return;
+        answeringStartedAtRef.current = Date.now();
+        dispatch({ type: 'LOAD_SUCCESS', display, ...reopened });
       } catch (e) {
         if (cancelled || !mounted.current) return;
         // Under this language first, then a copy downloaded under another one (the learner
@@ -194,8 +223,10 @@ export function useExerciseRunner(
         const cached = await readCachedAny<ExerciseDisplay>([cacheKey, ...(resource.fallbackKeys ?? [])]);
         if (cancelled || !mounted.current) return;
         if (cached) {
+          const reopened = await reopenOn(exerciseId, cached.templateCode);
+          if (cancelled || !mounted.current) return;
           answeringStartedAtRef.current = Date.now();
-          dispatch({ type: 'LOAD_SUCCESS', display: cached });
+          dispatch({ type: 'LOAD_SUCCESS', display: cached, ...reopened });
           return;
         }
         dispatch({ type: 'LOAD_FAILURE', message: errorMessage(e) });
@@ -220,21 +251,23 @@ export function useExerciseRunner(
    * without answering must create nothing, or the next start would 409 against
    * a dangling IN_PROGRESS attempt. What changed is who may trigger it — Check,
    * as before, and a body handing in its first question.
+   *
+   * Every first move joins an attempt already in progress instead of failing on its 409.
+   * One left empty elsewhere — the web opens an attempt when an exercise is shown — used to
+   * stop a question-at-a-time set or a row check here with nothing the learner could do
+   * (OQ-48). Joining loses nothing: an attempt with work on it is resumed by the engine
+   * anyway, and an empty one holds nothing to lose.
    */
   const openAttempt = useCallback(
-    (exerciseId: string, display: ExerciseDisplay, join = false): Promise<string> => {
+    (exerciseId: string, display: ExerciseDisplay): Promise<string> => {
       const open = attemptIdRef.current;
       if (open !== null) return Promise.resolve(open);
       if (openingRef.current !== null) return openingRef.current;
 
       // PRACTICE so the feedback reveals the correct answer; grading is done
-      // by the server regardless of mode. Joining the attempt already in progress is
-      // asked for by a body that keeps work on it between sessions, and by the footer's
-      // Check, which hands in at once; a question-at-a-time set still treats a 409 as
-      // what it was.
-      const start = join ? startOrJoinAttempt : startAttempt;
+      // by the server regardless of mode.
       startedContentRef.current = null;
-      const pending = start(exerciseId, {
+      const pending = startOrJoinAttempt(exerciseId, {
         language: display.targetLanguage,
         mode: 'PRACTICE',
       })
@@ -293,7 +326,7 @@ export function useExerciseRunner(
       }
       // Joins an attempt left in progress rather than failing on 409, as the web's attempt
       // route does: the check is a submit, so the orphan is simply closed by it.
-      const attemptId = await openAttempt(openExerciseId, openDisplay, true);
+      const attemptId = await openAttempt(openExerciseId, openDisplay);
       return submitAttempt(openExerciseId, attemptId, {
         submittedAnswer,
         timeSpentSeconds: Math.max(
@@ -312,7 +345,7 @@ export function useExerciseRunner(
     if (!openExerciseId || !openDisplay) {
       throw new Error('No exercise is open');
     }
-    return openAttempt(openExerciseId, openDisplay, true);
+    return openAttempt(openExerciseId, openDisplay);
   }, [openExerciseId, openDisplay, openAttempt]);
 
   const finishTable = useCallback((verdict: SubmitAttemptResponse) => {
@@ -346,7 +379,7 @@ export function useExerciseRunner(
       // (a killed app, a double start on the web) is joined rather than refused:
       // the hand-in closes it, as the web's attempt route does. Refusing left the
       // exercise unanswerable on the phone for as long as that attempt stayed open.
-      const attemptId = await openAttempt(exerciseId, display, true);
+      const attemptId = await openAttempt(exerciseId, display);
       const verdict = await submitAttempt(exerciseId, attemptId, {
         submittedAnswer: state.answer,
         timeSpentSeconds,

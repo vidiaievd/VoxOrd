@@ -314,7 +314,58 @@ describe('ReadAloudBody', () => {
     await m.flush();
     expect(m.texts()).toContain('readAloud.short');
     expect(m.texts()).toContain('readAloud.tooShort {"labels":"Avsnitt 1"}');
-    expect(m.button('readAloud.submit')?.props.disabled).toBe(true);
+    // Not a dead button under the recorder (OQ-S3 s19): the note says what is left instead.
+    expect(m.button('readAloud.submit')).toBeUndefined();
+  });
+
+  it('draws the hand-in only once it can be made', async () => {
+    const m = await mount();
+    await m.press('readAloud.card.start');
+    await m.flush();
+    expect(m.button('readAloud.submit')).toBeUndefined();
+
+    await recordTake(m);
+    await m.flush();
+    expect(m.button('readAloud.submit')?.props.disabled).toBe(false);
+    expect(m.texts()).toContain('readAloud.readByTeacher');
+  });
+
+  // A learner on their own hands the reading in to no teacher: it is only finished (OQ-S3 s19).
+  it('only finishes the reading of a learner on their own', async () => {
+    const m = await mount({ overrides: { schoolLearner: false } });
+    await m.press('readAloud.card.start');
+    await recordTake(m);
+    await m.flush();
+    expect(m.button('readAloud.submit')).toBeUndefined();
+    expect(m.button('readAloud.done')?.props.disabled).toBe(false);
+    expect(m.texts()).not.toContain('readAloud.readByTeacher');
+  });
+
+  // «1 recording left» on the last prompt gave no clue which one was skipped (OQ-S3-CHECKS П-5).
+  it('names the prompt without a recording and offers to go to it', async () => {
+    const two = display();
+    const passage = (two.content as { prompts: Array<Record<string, unknown>> }).prompts;
+    passage.push({ ...passage[0], id: 'p2', label: 'Avsnitt 2', text: 'Jeg bor i Oslo.' });
+    const m = await mount({ overrides: { display: two } });
+    await m.press('readAloud.card.start');
+    await m.flush();
+    expect(m.texts()).toContain('readAloud.missing {"labels":"Avsnitt 1, Avsnitt 2"}');
+    // The link leads away from the prompt on screen, never to it (OQ-S3 s20).
+    expect(m.texts()).toContain('readAloud.gotoMissing {"label":"Avsnitt 2"}');
+    expect(m.texts()).not.toContain('readAloud.gotoMissing {"label":"Avsnitt 1"}');
+
+    await recordTake(m);
+    await m.flush();
+    expect(m.texts()).toContain('readAloud.missing {"labels":"Avsnitt 2"}');
+    expect(m.texts()).toContain('readAloud.gotoMissing {"label":"Avsnitt 2"}');
+  });
+
+  it('offers no jump when the only prompt left is the one on screen', async () => {
+    const m = await mount();
+    await m.press('readAloud.card.start');
+    await m.flush();
+    expect(m.texts()).toContain('readAloud.missing {"labels":"Avsnitt 1"}');
+    expect(m.texts()).not.toContain('readAloud.gotoMissing');
   });
 
   it('deletes the takes the teacher will not hear after the hand-in', async () => {
@@ -649,6 +700,43 @@ describe('ReadAloudBody after the hand-in (plan 82)', () => {
       expect.objectContaining({ attemptId: 'att-1', requiresReview: true }),
     );
     expect(m.finishTable.mock.calls[0][0].reviewer).toBeUndefined();
+  });
+
+  // OQ-110: a school that has the machine listen before the teacher.
+  it('reopens school work with the machine first: closed for the teacher, its provisional word below', async () => {
+    mockRecentAttempts.mockResolvedValue([
+      ruled({
+        id: 'sent-1',
+        status: 'ROUTED_FOR_REVIEW',
+        passed: null,
+        reviewedBy: null,
+        schoolId: 'school-1',
+        aiFirst: true,
+      }),
+    ]);
+    mockGetAttempt.mockResolvedValue({ id: 'sent-1', status: 'ROUTED_FOR_REVIEW' });
+    const m = await mount();
+    expect(m.texts()).toContain('readAloud.sentTitle');
+    expect(m.texts()).toContain('aiReview.readingFirst');
+    // With a teacher the item closes at once, as before.
+    expect(m.finishTable).toHaveBeenCalledWith(
+      expect.objectContaining({ attemptId: 'sent-1', requiresReview: true }),
+    );
+
+    mockGetAttempt.mockResolvedValue({
+      id: 'sent-1',
+      status: 'ROUTED_FOR_REVIEW',
+      provisionalVerdict: { outcome: 'approved', comment: null, at: 'x', countsAt: null },
+    });
+    mockGetAiReview.mockResolvedValue({ ...reading, provisional: true });
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    await m.flush();
+
+    expect(m.texts()).toContain('aiReview.provisionalApproved');
+    expect(m.texts()).toContain('aiReview.provisionalTitle');
+    expect(m.texts()).not.toContain('readAloud.graded.outcome.passed');
   });
 
   it('keeps a returned reading open for another try', async () => {
