@@ -1437,6 +1437,8 @@ export interface Translations {
       doneTally: string; // '{pass}', '{partial}', '{fail}'
       doneTeacher: string;
       doneAi: string;
+      /** Nobody reviews the set: compare with the model answers below and rate it (platform plan 91, 1a.5). */
+      doneSelf: string;
       sendFailed: string;
       handedInAlready: string;
       empty: string;
@@ -1721,7 +1723,6 @@ export interface Translations {
       sentBody: string;
       /** Handed in with nobody to listen (plan 79, 2.1c). */
       unreadTitle: string;
-      unreadBody: string;
       /** Handed in to the machine (plan 82). */
       aiTitle: string;
       aiBody: string;

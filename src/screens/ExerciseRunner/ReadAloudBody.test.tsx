@@ -46,6 +46,11 @@ jest.mock('react-native-sound', () => {
   return Sound;
 });
 
+const mockWorkOutcome = jest.fn((_props: Record<string, unknown>) => null);
+jest.mock('./WorkOutcome', () => ({
+  WorkOutcome: (props: Record<string, unknown>) => mockWorkOutcome(props),
+}));
+
 jest.mock('../../i18n', () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) =>
@@ -608,6 +613,8 @@ describe('ReadAloudBody', () => {
     expect(m.finishTable).toHaveBeenCalledWith(
       expect.objectContaining({ attemptId: 'g-2', requiresReview: true }),
     );
+    // The author's answer beside the verdict (platform plan 91, 1a.5).
+    expect(mockWorkOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ attemptId: 'g-2', revision: 'graded' }));
   });
 });
 
@@ -763,6 +770,7 @@ describe('ReadAloudBody after the hand-in (plan 82)', () => {
     });
     await m.flush();
     expect(m.texts()).toContain('readAloud.droppedBody');
+    expect(mockWorkOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 'dropped' }));
     expect(m.button('readAloud.graded.redo')).toBeDefined();
     expect(m.finishTable).not.toHaveBeenCalled();
 
@@ -775,7 +783,11 @@ describe('ReadAloudBody after the hand-in (plan 82)', () => {
 
   it('offers to record again work nobody will listen to, and Continue closes it as unread', async () => {
     const m = await handIn('none');
-    expect(m.texts()).toContain('readAloud.unreadBody');
+    expect(m.texts()).toContain('readAloud.unreadTitle');
+    // The learner compares and rates it (platform plan 91, 1a.5); a passage is its own example.
+    expect(mockWorkOutcome).toHaveBeenLastCalledWith(
+      expect.objectContaining({ attemptId: 'att-1', revision: 'unread', showKey: false }),
+    );
     expect(m.texts()).not.toContain('readAloud.sentBody');
     expect(m.button('readAloud.graded.redo')).toBeDefined();
     expect(m.finishTable).not.toHaveBeenCalled();
