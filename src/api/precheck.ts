@@ -45,11 +45,28 @@ export interface FeedbackItem {
   atom: FeedbackAtom | null;
 }
 
+/** One sound of a heard word (plan 88; times — plan 95, step 3). */
+export interface FeedbackPhoneme {
+  /** IPA; empty where the word's readings differ in it. */
+  symbol: string;
+  accuracy: number | null;
+  /** ms from the start of the recording; null in older answers. */
+  startMs: number | null;
+  durationMs: number | null;
+}
+
 export interface FeedbackWord {
   text: string;
   passageIndex: number | null;
   /** 0–100; null when the provider gave no pronunciation scores. */
   accuracy: number | null;
+  /**
+   * Where the word was heard, ms from the start of the recording, and its sounds — present only
+   * when the answer carried them (the pronunciation trainer draws them; other screens do not).
+   */
+  startMs?: number;
+  endMs?: number;
+  phonemes?: FeedbackPhoneme[];
 }
 
 /** The model's reading of the work (platform `AiFeedback`, minus what the phone does not draw). */
@@ -102,6 +119,23 @@ function parseAtom(raw: unknown): FeedbackAtom | null {
 
 const KINDS: readonly string[] = ['grammar', 'lexis', 'spelling', 'pronunciation', 'fluency', 'content'];
 
+const numberOrNull = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+function parsePhonemes(raw: unknown): FeedbackPhoneme[] {
+  const out: FeedbackPhoneme[] = [];
+  for (const entry of Array.isArray(raw) ? raw : []) {
+    if (!isRecord(entry) || !isString(entry.symbol)) continue;
+    out.push({
+      symbol: entry.symbol,
+      accuracy: numberOrNull(entry.accuracy),
+      startMs: numberOrNull(entry.startMs),
+      durationMs: numberOrNull(entry.durationMs),
+    });
+  }
+  return out;
+}
+
 export function parseFeedback(raw: unknown): Feedback | null {
   if (!isRecord(raw) || !isString(raw.summary) || !Array.isArray(raw.items)) return null;
   const items: FeedbackItem[] = [];
@@ -119,11 +153,20 @@ export function parseFeedback(raw: unknown): Feedback | null {
   const words: FeedbackWord[] = [];
   for (const entry of Array.isArray(raw.words) ? raw.words : []) {
     if (!isRecord(entry) || !isString(entry.text)) continue;
-    words.push({
+    const word: FeedbackWord = {
       text: entry.text,
       passageIndex: typeof entry.passageIndex === 'number' ? entry.passageIndex : null,
       accuracy: typeof entry.accuracy === 'number' ? entry.accuracy : null,
-    });
+    };
+    const startMs = numberOrNull(entry.startMs);
+    const endMs = numberOrNull(entry.endMs);
+    if (startMs !== null && endMs !== null && endMs > startMs) {
+      word.startMs = startMs;
+      word.endMs = endMs;
+    }
+    const phonemes = parsePhonemes(entry.phonemes);
+    if (phonemes.length > 0) word.phonemes = phonemes;
+    words.push(word);
   }
   return { summary: raw.summary, items, words };
 }

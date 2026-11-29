@@ -68,7 +68,7 @@ import {
 import { hasPhraseMarks } from '../../lib/prosody/phraseMarks';
 import { ExerciseAudioPlayer } from './audio';
 import { AiReviewPanel } from './AiReviewPanel';
-import { ReadAloudSentenceDrill } from './ReadAloudSentenceDrill';
+import { PronunciationTrainer } from './PronunciationTrainer';
 import { ReadAloudGraded } from './ReadAloudGraded';
 import type { ExerciseBodyProps } from './ExerciseBody';
 import {
@@ -542,11 +542,12 @@ function ReadAloudSession({
     exerciseId,
     prosodyAvailable && wantsProsody(prosodySettings.mode),
   );
-  // «By sentence»: one sentence at a time, said and heard on its own; only while the work is open.
-  const sentenceDrill =
-    prosodyAvailable && stage === 'draft' && prosodySettings.mode === 'sentences';
-  const drawnLens =
-    prosodySettings.mode === 'text' || sentenceDrill ? prosodySettings.lens : null;
+  // The hand-in screen draws the passage whole (П-8): «By sentence», kept for the lesson reader,
+  // draws the lens here like «Whole text» — the tries moved to the trainer.
+  const drawnLens = prosodySettings.mode !== 'meaning' ? prosodySettings.lens : null;
+  // The pronunciation trainer (plan 95, phase 2): a screen of its own over the runner, so the
+  // takes and the draft of the hand-in stay as they are while the learner practises words.
+  const [trainerOpen, setTrainerOpen] = useState(false);
 
   const labelOf = (itemId: string) => {
     const i = whole.prompts.findIndex(p => p.id === itemId);
@@ -825,7 +826,6 @@ function ReadAloudSession({
               melody={hasPhraseMarks(
                 Object.values(prosodyLayers ?? {}).map(p => p.layer),
               )}
-              sentences={stage === 'draft'}
               onChange={next => {
                 prosodySettings.setMode(next.mode).catch(() => undefined);
                 prosodySettings.setLens(next.lens).catch(() => undefined);
@@ -836,9 +836,7 @@ function ReadAloudSession({
           {prosodyAvailable && drawnLens !== null && prosodySettings.legend ? (
             <ProsodyLegend lens={drawnLens} />
           ) : null}
-          {/* What is handed in is the whole passage, so it is always drawn whole: in «by sentence»
-              the drill used to stand in for it, and learners read only its first sentence into
-              the take (OQ-S3 s19). The drill is a try beside it, never the text to record. */}
+          {/* What is handed in is the whole passage, so it is always drawn whole (OQ-S3 s19, П-8). */}
           <Material
             mode={content.mode}
             prompt={prompt}
@@ -850,19 +848,6 @@ function ReadAloudSession({
                 : null
             }
           />
-          {sentenceDrill && prompt.text ? (
-            <ReadAloudSentenceDrill
-              // One card per passage: its sentence and the model's word on it stay with it.
-              key={prompt.id}
-              exerciseId={exerciseId}
-              attemptId={attemptId}
-              prompt={{ id: prompt.id, text: prompt.text }}
-              prosody={promptProsody}
-              lens={drawnLens}
-              createPort={createPort}
-              micBusy={busy}
-            />
-          ) : null}
           <RecorderCard
             recorder={recorder}
             config={config}
@@ -906,6 +891,31 @@ function ReadAloudSession({
             </Text>
           </TouchableOpacity>
         </View>
+      ) : null}
+
+      {prosodyAvailable ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={[styles.ghost, busy && styles.dim]}
+          disabled={busy}
+          onPress={() => {
+            playback.stop();
+            setTrainerOpen(true);
+          }}
+        >
+          <Text style={styles.ghostText}>
+            {t('exerciseRunner.readAloud.trainer.open')}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+      {trainerOpen ? (
+        <PronunciationTrainer
+          exerciseId={exerciseId}
+          attemptId={attemptId}
+          prompts={whole.prompts.map(p => ({ id: p.id, text: p.text ?? '' }))}
+          createPort={createPort}
+          onClose={() => setTrainerOpen(false)}
+        />
       ) : null}
 
       <SubmitActions

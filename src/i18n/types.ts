@@ -1744,6 +1744,45 @@ export interface Translations {
         rulesListen: PluralForms; // '{count}'
         start: string;
       };
+      /** Plan 95, phase 2: the pronunciation trainer, word by word. */
+      trainer: {
+        open: string;
+        title: string;
+        close: string;
+        position: string;
+        weak: string;
+        previous: string;
+        next: string;
+        listen: string;
+        slower: string;
+        say: string;
+        stop: string;
+        sending: string;
+        checking: string;
+        reference: string;
+        yours: string;
+        tapHint: string;
+        refLoading: string;
+        refFailed: string;
+        retry: string;
+        noRefTone: string;
+        noRefLexicon: string;
+        noRefAmbiguous: string;
+        noRef: string;
+        noRefHint: string;
+        score: string;
+        notTimed: string;
+        nothingHeard: string;
+        offline: string;
+        offlineNoRef: string;
+        offlineNoWords: string;
+        loadFailed: string;
+        empty: string;
+        closed: string;
+        micDenied: string;
+        micMissing: string;
+        failed: string;
+      };
     };
     /** Plan 73: a blank filled in from a text or a recording, checked as one block. */
     informationTransfer: {
