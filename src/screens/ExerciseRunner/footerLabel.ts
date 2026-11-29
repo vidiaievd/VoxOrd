@@ -41,3 +41,15 @@ export function footerLabelKey(
 export function footerButtonShown(templateCode: string, canSubmit: boolean, busy: boolean): boolean {
   return !isFooterHandIn(templateCode) || canSubmit || busy;
 }
+
+/**
+ * Whether the body's «Check» leads and the footer's hand-in is the quieter button beside it
+ * (platform plan 91, 1a.5). On one's own nobody reads the hand-in, so the rehearsal is the
+ * review there is; at a school the hand-in stays the main button.
+ */
+export function checkLeadsFooter(
+  templateCode: string,
+  { precheckAvailable, schoolLearner }: { precheckAvailable: boolean; schoolLearner: boolean },
+): boolean {
+  return precheckAvailable && !schoolLearner && isFooterHandIn(templateCode);
+}

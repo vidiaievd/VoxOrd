@@ -28,7 +28,7 @@ import { useSchoolLearner } from '../../hooks/useSchoolLearner';
 import { bodyOwnsCheck, ExerciseBody, type FooterAction } from './ExerciseBody';
 import { AiVerdict } from './AiVerdict';
 import { RunnerPrecheck } from './RunnerPrecheck';
-import { footerButtonShown, footerLabelKey } from './footerLabel';
+import { checkLeadsFooter, footerButtonShown, footerLabelKey } from './footerLabel';
 import { FeedbackBar } from './FeedbackBar';
 import { SetResultsScreen } from './SetResultsScreen';
 import { HandedInWork } from './HandedInWork';
@@ -195,6 +195,13 @@ function ExerciseRunnerBody({
       footerAction !== null ||
       !bodyOwnsCheck(state.display!.templateCode));
   const onSurface = state.phase === 'feedback' && state.verdict !== null;
+  /*
+    On one's own nobody reads the hand-in, so the rehearsal is the review there is (platform plan
+    91, 1a.5): where the body draws «Check» above the footer, it is the main button and «Done» the
+    quieter one beside it. At a school the hand-in stays the main button.
+  */
+  const checkLeads =
+    inItem && checkLeadsFooter(state.display!.templateCode, { precheckAvailable, schoolLearner });
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -441,6 +448,7 @@ function ExerciseRunnerBody({
                     <Button
                       size={52}
                       block
+                      variant={checkLeads ? 'secondary' : 'primary'}
                       label={t(
                         footerLabelKey(state.display.templateCode, {
                           precheckAvailable,
