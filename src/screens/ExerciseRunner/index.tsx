@@ -25,6 +25,7 @@ import { useRecordMistakes } from '../../hooks/useRecordMistakes';
 import { isPassedVerdict } from '../../lib/mistakes';
 import { usePrecheckAvailability } from '../../hooks/usePrecheckAvailability';
 import { useSchoolLearner } from '../../hooks/useSchoolLearner';
+import { isPrecheckMonthSpent } from '../../store/precheckMonthStore';
 import { bodyOwnsCheck, ExerciseBody, type FooterAction } from './ExerciseBody';
 import { AiVerdict } from './AiVerdict';
 import { RunnerPrecheck } from './RunnerPrecheck';
@@ -200,8 +201,11 @@ function ExerciseRunnerBody({
     91, 1a.5): where the body draws «Check» above the footer, it is the main button and «Done» the
     quieter one beside it. At a school the hand-in stays the main button.
   */
+  // A month of checks reported spent draws no «Check» (`usePrecheckRun`): the hand-in leads again.
   const checkLeads =
-    inItem && checkLeadsFooter(state.display!.templateCode, { precheckAvailable, schoolLearner });
+    inItem &&
+    !isPrecheckMonthSpent() &&
+    checkLeadsFooter(state.display!.templateCode, { precheckAvailable, schoolLearner });
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>

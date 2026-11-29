@@ -1094,7 +1094,7 @@ export const en: Translations = {
       offline: 'Checking needs a connection',
       failed: "Couldn't check just now — try again in a moment",
       title: 'AI hint',
-      subtitle: 'A hint before you hand in. Nothing is sent and nothing is graded — your teacher sets the grade.',
+      subtitle: 'A hint before you hand in. Nothing is sent and nothing is graded.',
       noScores: 'No pronunciation scores for this language — only the words heard.',
       noRemarks: 'No remarks — it reads well.',
       revisit: {
@@ -1107,8 +1107,8 @@ export const en: Translations = {
       left: 'About {count} checks left',
       line: {
         keySettles: 'Everything matches the key. Nothing to correct.',
-        exerciseLimit: 'You have used all the checks for this exercise. You can still send it to your teacher.',
-        learnerLimit: 'You have used your checks for this month. You can still send it to your teacher.',
+        exerciseLimit: 'You have used all the checks for this exercise. You can still hand it in.',
+        learnerLimit: "You have used this month's checks. They come back next month.",
         poolEmpty: "Your school's checks have run out for now. You can still send it to your teacher.",
         emptyAnswer: 'Write or record something first, then check.',
         notReady: 'The recording is not ready yet — wait a moment and check again.',
