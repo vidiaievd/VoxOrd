@@ -1146,6 +1146,27 @@ export interface Translations {
     close: string;
     continue: string;
     finish: string;
+    /** The author's answer and the learner's own rating under closed free-form work (platform plan 91, 1a.5). */
+    selfReview: {
+      done: string;
+      keyTitle: string;
+      points: string;
+      required: string;
+      alsoRight: string;
+      rubric: string;
+      askWithKey: string;
+      askWithoutKey: string;
+      askWhy: string;
+      ratingGood: string;
+      ratingHard: string;
+      ratingAgain: string;
+      ratedAs: string; // '{rating}'
+      ratedWhy: string;
+      rateFailed: string;
+      rateClosed: string;
+      plusHint: string;
+      plusHintClose: string;
+    };
     handedIn: {
       title: string;
       again: string;
