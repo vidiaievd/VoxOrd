@@ -1772,6 +1772,7 @@ export interface Translations {
         noRefHint: string;
         score: string;
         notTimed: string;
+        nothingHeard: string;
         offline: string;
         offlineNoRef: string;
         offlineNoWords: string;

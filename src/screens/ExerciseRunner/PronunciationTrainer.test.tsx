@@ -35,7 +35,10 @@ jest.mock('react-native-sound', () => {
   return Sound;
 });
 jest.mock('../../services/trainerCache', () => ({ trainerCache: {} }));
-jest.mock('./PrecheckPanel', () => ({ PrecheckPanel: () => null }));
+jest.mock('./PrecheckPanel', () => {
+  const { Text: MockText } = jest.requireActual('react-native');
+  return { PrecheckPanel: () => <MockText>precheck-panel</MockText> };
+});
 jest.mock('../../i18n', () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) => (vars === undefined ? key : `${key} ${JSON.stringify(vars)}`),
@@ -235,6 +238,113 @@ describe('PronunciationTrainer', () => {
     await press(r, `${K}.say`);
     await press(r, `${K}.stop`);
     expect(texts(r)).toContain(`${K}.weak`);
+  });
+
+  it('says the word was not found and makes no remark when the model did not hear it', async () => {
+    mockCheckSentence.mockResolvedValue({
+      courseId: null,
+      selfCheck: null,
+      reading: null,
+      remaining: null,
+      ai: { status: 'ok' },
+      feedback: { summary: '', items: [], words: [] },
+    });
+    const r = await mount(fakeCache());
+    await press(r, `${K}.say`);
+    await press(r, `${K}.stop`);
+    const shown = texts(r);
+    expect(shown).toContain(`${K}.notTimed`);
+    // «No remarks — it reads well» would be said about a word nobody measured.
+    expect(shown).not.toContain('precheck-panel');
+    expect(r.root.findAllByProps({ testID: 'wave-try' }).length).toBeGreaterThan(0);
+  });
+
+  it('keeps the AI panel when the word was heard', async () => {
+    mockCheckSentence.mockResolvedValue({
+      courseId: null,
+      selfCheck: null,
+      reading: null,
+      remaining: null,
+      ai: { status: 'ok' },
+      feedback: { summary: '', items: [], words: [{ text: 'Oslo', passageIndex: 0, accuracy: 90, startMs: 100, endMs: 500 }] },
+    });
+    const r = await mount(fakeCache());
+    await press(r, `${K}.say`);
+    await press(r, `${K}.stop`);
+    expect(texts(r)).toContain('precheck-panel');
+    expect(texts(r)).not.toContain(`${K}.notTimed`);
+  });
+
+  describe('stops by itself (step 13a)', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    /** Lets the screen's level timer run `ms` with the microphone at `level`. */
+    async function hear(mic: MockRecorder, level: number, ms: number) {
+      mic.setLevel(level);
+      await act(async () => {
+        jest.advanceTimersByTime(ms);
+      });
+    }
+
+    const okWord = {
+      courseId: null,
+      selfCheck: null,
+      reading: null,
+      remaining: null,
+      ai: { status: 'ok' },
+      feedback: { summary: '', items: [], words: [{ text: 'Oslo', passageIndex: 0, accuracy: 90, startMs: 100, endMs: 500 }] },
+    };
+
+    it('sends the try once the word is said and the room is quiet again', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      mockCheckSentence.mockResolvedValue(okWord);
+      const mic = createMockRecorder();
+      const r = await mount(fakeCache(), mic);
+      await press(r, `${K}.say`);
+      await hear(mic, 0.1, 450);
+      await hear(mic, 0.8, 500);
+      expect(mockUpload).not.toHaveBeenCalled();
+      await hear(mic, 0.1, 1_000);
+      jest.useRealTimers();
+      await act(async () => {
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+      });
+      expect(mic.calls).toContain('stop');
+      expect(mockUpload).toHaveBeenCalledTimes(1);
+      expect(mockCheckSentence).toHaveBeenCalledTimes(1);
+    });
+
+    it('throws a try with no voice away unsent, and says nothing was heard', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      const mic = createMockRecorder();
+      const r = await mount(fakeCache(), mic);
+      await press(r, `${K}.say`);
+      await hear(mic, 0.1, 7_500);
+      expect(mic.calls).toContain('cancel');
+      expect(mic.recording).toBe(false);
+      expect(mockUpload).not.toHaveBeenCalled();
+      expect(texts(r)).toContain(`${K}.nothingHeard`);
+      expect(buttons(r, `${K}.say`).length).toBeGreaterThan(0);
+    });
+  });
+
+  it('says nothing was heard when the server found no voice in the try', async () => {
+    mockCheckSentence.mockResolvedValue({
+      courseId: null,
+      selfCheck: null,
+      reading: null,
+      remaining: null,
+      ai: { status: 'refused', reason: 'no_speech' },
+      feedback: null,
+    });
+    const r = await mount(fakeCache());
+    await press(r, `${K}.say`);
+    await press(r, `${K}.stop`);
+    expect(texts(r)).toContain(`${K}.nothingHeard`);
+    expect(texts(r)).not.toContain('precheck-panel');
+    expect(mockDelete).toHaveBeenCalledWith('asset-1');
   });
 
   it('takes «Say it» away once the work is handed in, and keeps the take deleted', async () => {

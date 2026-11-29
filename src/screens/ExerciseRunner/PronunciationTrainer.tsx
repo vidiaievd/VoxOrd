@@ -24,6 +24,7 @@ import { DualWave, type WaveTrack } from '../../components/pronunciation/DualWav
 import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
 import { tokenize } from '../../kernel/text';
+import { AUTO_STOP_POLL_MS, createAutoStop } from '../../lib/pronunciationTrainer/autoStop';
 import {
   heardWord,
   referenceMarks,
@@ -48,6 +49,9 @@ import { recordingFilename } from './templates/readAloud';
  * try, which goes up as a `submission_recording` of the attempt, is heard through
  * `sentence-checks` with the word as the sentence and deleted at once — never handed in. The
  * two waves are drawn on one grid; a tap on either plays it with the cursor running along.
+ *
+ * «Say it» stops by itself once the word is said and the room is quiet again (step 13a); a try
+ * with no voice in it is thrown away unsent. The button still stops it by hand.
  *
  * The weak words come first (the server's last review); a try heard as unclear here marks the
  * word too, since the server keeps no tries. Without the network the trainer opens from what
@@ -146,6 +150,10 @@ export function PronunciationTrainer({
   const player = useWavePlayer(sound);
   const port = useRef<RecorderPort | null>(null);
   const live = useRef(true);
+  /** A try is being finished — the automatic stop and the button must not both send it. */
+  const stopping = useRef(false);
+  /** The latest `finish` / `giveUp`, for the automatic stop's timer. */
+  const onAuto = useRef<{ stop: () => void; silent: () => void }>({ stop: () => undefined, silent: () => undefined });
 
   useEffect(() => {
     live.current = true;
@@ -262,10 +270,19 @@ export function PronunciationTrainer({
     setPhase('rec');
   }
 
+  /** No voice in the try: nothing to send, nothing to draw (step 13a). */
+  function giveUp() {
+    if (stopping.current) return;
+    port.current?.cancel();
+    setPhase('idle');
+    setError(t('exerciseRunner.readAloud.trainer.nothingHeard'));
+  }
+
   async function finish() {
     const active = port.current;
     const word = current;
-    if (active === null || !word) return;
+    if (active === null || !word || stopping.current) return;
+    stopping.current = true;
     const key = wordKey(word);
     setPhase('sending');
     let assetId: string | null = null;
@@ -299,7 +316,12 @@ export function PronunciationTrainer({
           recordingAssetId: assetId,
           explanationLanguage: language,
         });
-        recorded.result = result;
+        if (result.ai.status === 'refused' && result.ai.reason === 'no_speech') {
+          // The server found no voice once the silence was cut; the wave stays (Q3).
+          setError(t('exerciseRunner.readAloud.trainer.nothingHeard'));
+        } else {
+          recorded.result = result;
+        }
         recorded.heard = heardWord(result.feedback?.words ?? [], word.word, recorded.totalMs);
         const unclear =
           (recorded.heard?.accuracy !== null && recorded.heard?.accuracy !== undefined && recorded.heard.accuracy < WEAK_BELOW) ||
@@ -316,9 +338,29 @@ export function PronunciationTrainer({
     } finally {
       // A try is not a hand-in: the recording never stays, and a failed delete costs storage only.
       if (assetId !== null) deleteMediaAsset(assetId).catch(() => undefined);
+      stopping.current = false;
       if (live.current) setPhase('idle');
     }
   }
+
+  onAuto.current = { stop: () => void finish(), silent: giveUp };
+
+  // The automatic stop listens while a try records.
+  useEffect(() => {
+    if (phase !== 'rec') return;
+    const auto = createAutoStop();
+    const began = Date.now();
+    const timer = setInterval(() => {
+      const active = port.current;
+      if (active === null) return;
+      const verdict = auto.feed(active.level(), Date.now() - began);
+      if (verdict === 'go') return;
+      clearInterval(timer);
+      if (verdict === 'stop') onAuto.current.stop();
+      else onAuto.current.silent();
+    }, AUTO_STOP_POLL_MS);
+    return () => clearInterval(timer);
+  }, [phase]);
 
   /* ── The waves ─────────────────────────────────────────────────────── */
 
@@ -364,6 +406,8 @@ export function PronunciationTrainer({
   const working = phase === 'sending' || phase === 'checking';
   const canSay = online && !local && !closed;
   const weak = current ? current.weak || weakHere.has(wordKey(current)) : false;
+  /** The model answered, but the word is not in what it heard: nothing about it was measured. */
+  const untimed = attempt !== undefined && attempt.result?.ai.status === 'ok' && attempt.heard === null;
 
   let body: React.ReactNode;
   if (load.state === 'loading') {
@@ -432,9 +476,7 @@ export function PronunciationTrainer({
             {t('exerciseRunner.readAloud.trainer.score', { score: Math.round(attempt.heard.accuracy) })}
           </Text>
         ) : null}
-        {attempt && attempt.result?.ai.status === 'ok' && attempt.heard === null ? (
-          <Text style={styles.note}>{t('exerciseRunner.readAloud.trainer.notTimed')}</Text>
-        ) : null}
+        {untimed ? <Text style={styles.note}>{t('exerciseRunner.readAloud.trainer.notTimed')}</Text> : null}
 
         {closed ? (
           <Text style={styles.note}>{t('exerciseRunner.readAloud.trainer.closed')}</Text>
@@ -464,7 +506,8 @@ export function PronunciationTrainer({
         )}
         {error !== null ? <Text style={styles.note}>{error}</Text> : null}
 
-        {attempt?.result ? <PrecheckPanel result={attempt.result} /> : null}
+        {/* An unmeasured word has no remarks to make — «it reads well» would be a lie (step 13a). */}
+        {attempt?.result && !untimed ? <PrecheckPanel result={attempt.result} /> : null}
       </ScrollView>
     );
   }

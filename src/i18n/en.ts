@@ -1783,6 +1783,7 @@ export const en: Translations = {
         noRefHint: 'You can still say it and have it heard.',
         score: 'Heard: {score} of 100',
         notTimed: "The word wasn't found in the recording — the whole try is shown.",
+        nothingHeard: 'Nothing was heard — say the word again, closer to the phone.',
         offline: 'No connection: listening works, saying needs the network.',
         offlineNoRef: 'No connection, and this reference is not on the phone yet.',
         offlineNoWords: 'The trainer needs the network the first time it opens.',
