@@ -47,3 +47,8 @@ jest.mock('react-native-localize', () => ({
     { languageCode: 'ru', countryCode: 'RU', languageTag: 'ru-RU', isRTL: false },
   ]),
 }));
+
+// The network state is native too. The package's own mock: connected, unless a test mocks it.
+jest.mock('@react-native-community/netinfo', () =>
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);

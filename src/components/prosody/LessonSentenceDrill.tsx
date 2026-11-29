@@ -26,8 +26,8 @@ export interface LessonSentenceDrillProps {
 /**
  * One sentence of a lesson text at a time, read in the chosen lens (platform plan 86, step 7f).
  * The body of a lesson has no attempt, so there is nothing to say into: the card only shows —
- * the recorded counterpart is `ReadAloudSentenceDrill`. Sentences never cross a paragraph, and
- * each is drawn from its paragraph's own layer with its first token as the offset.
+ * the recorded counterpart is a reading's pronunciation trainer (`PronunciationTrainer`).
+ * Sentences never cross a paragraph, and each is drawn from its paragraph's own layer with its first token as the offset.
  */
 export function LessonSentenceDrill({ layers, lens }: LessonSentenceDrillProps) {
   const { t } = useTranslation();

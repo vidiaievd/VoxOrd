@@ -7,7 +7,7 @@ import type { ExerciseBodyProps } from './ExerciseBody';
 import { ReadAloudBody } from './ReadAloudBody';
 
 /**
- * (Drill file.) The body is the whole solver on the phone — the card, the recorder, the uploads, the draft,
+ * (Trainer file.) The body is the whole solver on the phone — the card, the recorder, the uploads, the draft,
  * the hand-in and what follows it — so its rules are tested here against a mock microphone and
  * mocked services, the way the web tests `read-aloud-solver.tsx`.
  */
@@ -73,23 +73,14 @@ jest.mock('./audio', () => ({
 }));
 
 
-/* The sentence card stands in for itself: what matters here is which passage it is of. */
-const mockDrillMounts: string[] = [];
-const mockDrillUnmounts: string[] = [];
-jest.mock('./ReadAloudSentenceDrill', () => {
-  const ReactActual = jest.requireActual('react');
-  return {
-    ReadAloudSentenceDrill: ({ prompt }: { prompt: { id: string } }) => {
-      ReactActual.useEffect(() => {
-        mockDrillMounts.push(prompt.id);
-        return () => {
-          mockDrillUnmounts.push(prompt.id);
-        };
-      }, []);
-      return null;
-    },
-  };
-});
+/* The trainer stands in for itself: what matters here is that the hand-in screen opens it. */
+const mockTrainer: Array<{ prompts: { id: string; text: string }[]; onClose: () => void }> = [];
+jest.mock('./PronunciationTrainer', () => ({
+  PronunciationTrainer: (props: { prompts: { id: string; text: string }[]; onClose: () => void }) => {
+    mockTrainer.push(props);
+    return null;
+  },
+}));
 jest.mock('../../hooks/useProsody', () => ({
   wantsProsody: () => true,
   useExerciseProsody: () => null,
@@ -156,17 +147,14 @@ const twoPassages = (): ExerciseDisplay => {
   return d;
 };
 
-describe('ReadAloudBody — the sentence card', () => {
+describe('ReadAloudBody — the hand-in screen and the trainer (plan 95, П-8)', () => {
   beforeEach(() => {
-    mockDrillMounts.length = 0;
-    mockDrillUnmounts.length = 0;
+    mockTrainer.length = 0;
     mockRecentAttempts.mockResolvedValue([]);
     mockSaveDraft.mockResolvedValue(undefined);
   });
 
-  // Moving to the next passage left the last passage's sentence and the model's word on it
-  // under the new one (OQ-S3 s19): the card is the passage's own and goes with it.
-  it('starts afresh on every passage', async () => {
+  it('draws the passage whole with no sentence card, and opens the trainer over it', async () => {
     const mic: MockRecorder = createMockRecorder();
     const props: ExerciseBodyProps = {
       display: twoPassages(),
@@ -193,19 +181,30 @@ describe('ReadAloudBody — the sentence card', () => {
         b.props.onPress();
       });
     };
-    await press('readAloud.card.start');
-    expect(mockDrillMounts).toEqual(['p1']);
-    // The passage to record is drawn whole beside the drill, not replaced by its first sentence.
     const texts = () =>
       renderer.root
         .findAllByType(Text)
         .map(t => [t.props.children].flat().join(''))
         .join('\n');
+    await press('readAloud.card.start');
+    // The stored «By sentence» mode no longer brings a card: the passage is the text to record.
     expect(texts()).toContain('Jeg heter Kari.');
+    expect(texts()).not.toContain('prosody.drill');
+    expect(mockTrainer).toHaveLength(0);
 
-    await press('readAloud.next');
-    expect(mockDrillUnmounts).toEqual(['p1']);
-    expect(mockDrillMounts).toEqual(['p1', 'p2']);
-    expect(texts()).toContain('Hun bor i Oslo.');
+    await press('readAloud.trainer.open');
+    // Every passage of the exercise goes to the trainer, not only the one on screen.
+    expect(mockTrainer.at(-1)?.prompts).toEqual([
+      { id: 'p1', text: 'Jeg heter Kari.' },
+      { id: 'p2', text: 'Hun bor i Oslo.' },
+    ]);
+
+    // Closing it leaves the hand-in where it was.
+    const rendered = mockTrainer.length;
+    await act(async () => {
+      mockTrainer.at(-1)?.onClose();
+    });
+    expect(mockTrainer).toHaveLength(rendered);
+    expect(texts()).toContain('Jeg heter Kari.');
   });
 });

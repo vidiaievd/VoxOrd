@@ -32,6 +32,8 @@ jest.mock('../../api/aiReview', () => ({
   getAiReview: (...a: unknown[]) => mockGetAiReview(...a),
 }));
 
+// The trainer's kept references live on disk; this file never opens the trainer.
+jest.mock('../../services/trainerCache', () => ({ trainerCache: {} }));
 jest.mock('../../api/media', () => ({
   getMediaAsset: (...a: unknown[]) => mockGetMediaAsset(...a),
   uploadRecording: (...a: unknown[]) => mockUploadRecording(...a),
