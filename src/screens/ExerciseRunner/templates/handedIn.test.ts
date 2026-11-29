@@ -7,6 +7,7 @@ import {
   handedInLines,
   handedInState,
   handedInVerdictOf,
+  outcomeUnderVerdict,
 } from './handedIn';
 
 const row = (over: Partial<AttemptRow> = {}): AttemptRow => ({
@@ -168,5 +169,30 @@ describe('handedInLines', () => {
     expect(handedInLines('short_answer', { question: 'Hvor bor hun?' }, { text: 'I Oslo.' })).toEqual([
       { key: 'text', prompt: 'Hvor bor hun?', text: 'I Oslo.' },
     ]);
+  });
+});
+
+describe('outcomeUnderVerdict (platform plan 91, 1a.5)', () => {
+  const v = (over: Record<string, unknown>) =>
+    ({ attemptId: 'a', correct: false, score: null, requiresReview: true, feedback: { summary: '' }, ...over }) as never;
+
+  it('under the three footer hand-ins, whoever reads them — but not a model, which draws its own', () => {
+    for (const code of ['writing_task', 'error_correction', 'translate_to_target', 'translate_from_target']) {
+      expect(outcomeUnderVerdict(code, v({ reviewer: 'none' }))).toBe(true);
+      expect(outcomeUnderVerdict(code, v({ reviewer: 'teacher' }))).toBe(true);
+      expect(outcomeUnderVerdict(code, v({ requiresReview: false, correct: true }))).toBe(true);
+      expect(outcomeUnderVerdict(code, v({ reviewer: 'ai' }))).toBe(false);
+    }
+  });
+
+  it('never for work kept on the phone', () => {
+    expect(outcomeUnderVerdict('writing_task', v({ onPhone: true }))).toBe(false);
+  });
+
+  it('short_answer only when nobody reviews the set; other templates never', () => {
+    expect(outcomeUnderVerdict('short_answer', v({ reviewer: 'none' }))).toBe(true);
+    expect(outcomeUnderVerdict('short_answer', v({ reviewer: 'teacher' }))).toBe(false);
+    expect(outcomeUnderVerdict('short_answer', v({ requiresReview: false, correct: true }))).toBe(false);
+    expect(outcomeUnderVerdict('multiple_choice', v({ requiresReview: false }))).toBe(false);
   });
 });

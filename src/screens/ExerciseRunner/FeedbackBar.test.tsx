@@ -42,8 +42,8 @@ describe('FeedbackBar for work that goes to review', () => {
     expect(texts(verdict({ reviewer: 'teacher' }))).toContain(translate('exerciseRunner.sentForReview'));
   });
 
-  it('says nobody will when the server found no reviewer', () => {
-    expect(texts(verdict({ reviewer: 'none' }))).toContain(translate('exerciseRunner.noReviewer'));
+  it('says only «Done» when nobody reviews it — the comparison and the rating follow (plan 91, 1a.5)', () => {
+    expect(texts(verdict({ reviewer: 'none' }))).toContain(translate('exerciseRunner.selfReview.done'));
   });
 });
 

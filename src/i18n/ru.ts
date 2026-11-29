@@ -1169,8 +1169,6 @@ export const ru: Translations = {
     keptForReview: 'Сохранено на телефоне · уйдёт на проверку, когда появится связь',
     expectedAnswer: 'Правильно: {answer}',
     reviewNote: 'Преподаватель посмотрит работу.',
-    noReviewer: 'Сохранено — проверить некому',
-    noReviewerNote: 'Вы занимаетесь без учителя, а проверки ИИ в вашем тарифе нет.',
     aiHandedIn: 'Отправлено на проверку ИИ',
     aiHandedInNote: 'Модель уже читает работу — разбор появится выше.',
     aiReview: {

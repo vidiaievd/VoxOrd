@@ -1161,8 +1161,6 @@ export const en: Translations = {
     keptForReview: "Saved on the phone · it goes for review once you're back online",
     expectedAnswer: 'Correct answer: {answer}',
     reviewNote: 'Your teacher will look at it.',
-    noReviewer: 'Saved — nobody will check it',
-    noReviewerNote: "You're studying without a teacher, and AI review isn't part of your plan.",
     aiHandedIn: 'Handed in to the AI',
     aiHandedInNote: 'A model is reading it now — its review appears above.',
     aiReview: {

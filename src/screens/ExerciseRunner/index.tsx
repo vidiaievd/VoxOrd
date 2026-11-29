@@ -32,7 +32,8 @@ import { footerButtonShown, footerLabelKey } from './footerLabel';
 import { FeedbackBar } from './FeedbackBar';
 import { SetResultsScreen } from './SetResultsScreen';
 import { HandedInWork } from './HandedInWork';
-import { againAllowed } from './templates/handedIn';
+import { WorkOutcome } from './WorkOutcome';
+import { againAllowed, outcomeUnderVerdict } from './templates/handedIn';
 import type { Screen } from '../../navigation/screens';
 
 interface ExerciseRunnerScreenProps {
@@ -329,6 +330,20 @@ function ExerciseRunnerBody({
                 attemptId={state.verdict.attemptId}
                 templateCode={state.display.templateCode}
                 aiFirst={state.verdict.reviewer === 'teacher'}
+              />
+            ) : null}
+            {/* The end of free-form work (platform plan 91, 1a.5): the author's answer, and for
+                work nobody reviews the learner's own rating. Under a model's own reading it is
+                drawn by `AiVerdict`, once the verdict is in. */}
+            {state.phase === 'feedback' &&
+            state.verdict !== null &&
+            !state.handedIn &&
+            outcomeUnderVerdict(state.display.templateCode, state.verdict) ? (
+              <WorkOutcome
+                key={`outcome:${state.verdict.attemptId}`}
+                exerciseId={state.exerciseIds[state.idx]}
+                attemptId={state.verdict.attemptId}
+                revision={state.verdict.reviewer ?? 'scored'}
               />
             ) : null}
           </ScrollView>

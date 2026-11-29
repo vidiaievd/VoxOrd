@@ -6,6 +6,7 @@ import { ColorScheme } from '../../theme/colors';
 import { criterionNames } from '../../api/aiReview';
 import { useAiVerdictWait } from '../../hooks/useAiVerdictWait';
 import { AiReviewPanel } from './AiReviewPanel';
+import { WorkOutcome } from './WorkOutcome';
 
 interface AiVerdictProps {
   exerciseId: string;
@@ -63,6 +64,8 @@ export function AiVerdict({ exerciseId, attemptId, templateCode, aiFirst = false
         <Text style={[styles.title, { color: colors.neutral300 }]}>
           {t('exerciseRunner.aiReview.dropped')}
         </Text>
+        {/* Nobody else reads it: the author's answer and the learner's own rating (plan 91, 1a.5). */}
+        <WorkOutcome exerciseId={exerciseId} attemptId={attemptId} revision={attempt.status} />
       </View>
     );
   }
@@ -111,6 +114,8 @@ export function AiVerdict({ exerciseId, attemptId, templateCode, aiFirst = false
         templateCode={templateCode}
         criteria={criterionNames(attempt.rubricSnapshot)}
       />
+      {/* The model's verdict is the verdict: the author's answer opens with it (plan 91, 1a.5). */}
+      <WorkOutcome exerciseId={exerciseId} attemptId={attemptId} revision={attempt.status} />
     </View>
   );
 }

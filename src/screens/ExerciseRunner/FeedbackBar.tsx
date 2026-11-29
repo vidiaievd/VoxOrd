@@ -59,15 +59,17 @@ export function FeedbackBar({ verdict }: FeedbackBarProps) {
         ? t('exerciseRunner.expectedAnswer', { answer: line.answer })
         : t('exerciseRunner.incorrect')
       : tone === 'unread'
-      ? t('exerciseRunner.noReviewer')
+      ? t('exerciseRunner.selfReview.done')
       : tone === 'ai'
       ? t('exerciseRunner.aiHandedIn')
       : tone === 'onPhone'
       ? t('exerciseRunner.keptForReview')
       : t('exerciseRunner.sentForReview');
   const body =
+    // Nobody reviews it: the author's answer and the learner's own rating follow under the work
+    // (platform plan 91, 1a.5) — the bar only says it is done, not that nobody will look.
     tone === 'unread'
-      ? text ?? t('exerciseRunner.noReviewerNote')
+      ? text
       : tone === 'ai'
       ? text ?? t('exerciseRunner.aiHandedInNote')
       : tone === 'passed' && line.kind === 'expected'

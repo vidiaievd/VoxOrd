@@ -8,6 +8,7 @@ import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { AiVerdict } from './AiVerdict';
 import { TeacherReview } from './TeacherReview';
+import { WorkOutcome } from './WorkOutcome';
 import { handedInLines, handedInState } from './templates/handedIn';
 
 interface HandedInWorkProps {
@@ -74,6 +75,13 @@ export function HandedInWork({ display, attempt, onPhone }: HandedInWorkProps) {
 
       {state.kind === 'autoPassed' ? (
         <Tag label={t('today.status.passed')} variant="accent" />
+      ) : null}
+
+      {/* The author's answer, and for work nobody reviewed the learner's own rating — asked
+          here too when the set was closed earlier and not rated (plan 91, 1a.5). A model's
+          verdict draws it inside `AiVerdict`, once the verdict is in. */}
+      {!onPhone && !(state.kind === 'reviewed' && state.by === 'ai') && state.kind !== 'waitingAi' ? (
+        <WorkOutcome exerciseId={display.id} attemptId={attempt.id} revision={attempt.status} />
       ) : null}
     </View>
   );

@@ -1183,9 +1183,6 @@ export interface Translations {
     keptForReview: string;
     expectedAnswer: string; // '{answer}'
     reviewNote: string;
-    /** Free-form work with nobody to read it — `reviewer: none` (plan 79, step 2.1c). */
-    noReviewer: string;
-    noReviewerNote: string;
     /** Free-form work a model reads — `reviewer: ai` (plan 79, step 2.3d). */
     aiHandedIn: string;
     aiHandedInNote: string;
