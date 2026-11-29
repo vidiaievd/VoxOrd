@@ -208,8 +208,9 @@ export interface Translations {
     /** Block 10. */
     soloWriting: {
       title: string;
+      /** Before the body, when the plan has «Check» (`ai.practice`). */
+      precheck: string;
       body: string;
-      connectAi: string;
       findSchool: string;
     };
     /** A submission's state, as a tag. The engine has two verdicts, so no «partial» or «failed». */

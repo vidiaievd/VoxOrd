@@ -6,19 +6,21 @@ import { useTheme } from '../../../providers/ThemeProvider';
 import { dismissSoloWriting, isSoloWritingDismissed } from '../../../store/soloWritingNoticeStore';
 
 interface SoloWritingProps {
-  /** Until plan 07 adds the subscription screen: Profile. */
-  onConnectAi: () => void;
+  /** The learner's own plan carries «Check» before hand-in (`ai.practice`). */
+  precheck: boolean;
   /** The catalogue segment of Courses (it has no school filter — the web's school search is not ported). */
   onFindSchool: () => void;
 }
 
 /**
- * Block 10 (variant B): without a teacher, writing and speaking are checked against a sample
- * answer. The spec shows it only when the learner's courses hold such tasks; the phone's course
- * list carries no exercise templates, so a solo learner with AI review off sees it until they
- * close it.
+ * Block 10 (variants B and, without a model reviewing hand-ins, D): how writing and speaking end
+ * without a teacher — «Check» before the hand-in where the plan has it, then the author's answer
+ * and the learner's own rating (platform plan 91, 1a.5). A reference, not an offer: no button to
+ * buy or connect anything (plan 91, phase 1a, point 7 — no paywall on the home screen). The spec
+ * shows it only when the learner's courses hold such tasks; the phone's course list carries no
+ * exercise templates, so a solo learner sees it until they close it.
  */
-export function SoloWriting({ onConnectAi, onFindSchool }: SoloWritingProps) {
+export function SoloWriting({ precheck, onFindSchool }: SoloWritingProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const [dismissed, setDismissed] = useState<boolean | null>(null);
@@ -64,10 +66,9 @@ export function SoloWriting({ onConnectAi, onFindSchool }: SoloWritingProps) {
         </Pressable>
       </View>
       <Text style={[typography.secondary, { color: colors.neutral400 }]}>
-        {t('today.soloWriting.body')}
+        {precheck ? `${t('today.soloWriting.precheck')} ${t('today.soloWriting.body')}` : t('today.soloWriting.body')}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 }}>
-        {link(t('today.soloWriting.connectAi'), onConnectAi)}
         {link(t('today.soloWriting.findSchool'), onFindSchool)}
       </View>
     </Card>

@@ -59,7 +59,10 @@ export const HOME_LAYOUT: Record<HomeVariant, readonly HomeBlockId[]> = {
     'nextClass',
     'assignment',
   ],
-  solo_ai: ['offline', 'header', 'aiPlan', 'aiReviewed', 'assistSuggestions', 'aiCredits'],
+  // «Writing and speaking» here too: a learner on the free plan has «Check» (`ai.practice`) and so
+  // is solo_ai, yet nobody reviews their hand-in (platform plan 91, 1a.5). Left out by the screen
+  // when the model reviews hand-ins itself (`ai.review_direct`).
+  solo_ai: ['offline', 'header', 'aiPlan', 'aiReviewed', 'soloWriting', 'assistSuggestions', 'aiCredits'],
 };
 
 /** What stands in for a block that has nothing: no plan for today means Continue and Review. */

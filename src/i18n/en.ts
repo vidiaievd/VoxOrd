@@ -200,8 +200,8 @@ export const en: Translations = {
     },
     soloWriting: {
       title: 'Writing and speaking',
-      body: 'Without a teacher, tasks like these are checked against a sample answer. A model or a school can check them for you.',
-      connectAi: 'Connect AI review',
+      precheck: 'Before you hand in, tap “Check” — the AI points out what to fix (free, a few times a month).',
+      body: "After handing in, compare your work with the author's answer and rate yourself — your rating decides when the exercise comes back for review.",
       findSchool: 'Find a school',
     },
     status: {
