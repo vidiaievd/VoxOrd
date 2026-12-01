@@ -389,6 +389,7 @@ export const ru: Translations = {
     locked: 'Слишком много попыток. Попробуйте позже.',
     deleteFailed: 'Не удалось удалить аккаунт. Попробуйте ещё раз.',
     deleteDone: 'Удаление запрошено',
+    deletionCancelled: 'Удаление аккаунта отменено — вы снова с нами.',
   },
   subscription: {
     title: 'Подписка',

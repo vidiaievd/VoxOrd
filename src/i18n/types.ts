@@ -392,6 +392,7 @@ export interface Translations {
     locked: string;
     deleteFailed: string;
     deleteDone: string;
+    deletionCancelled: string;
   };
 
   subscription: {

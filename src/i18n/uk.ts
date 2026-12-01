@@ -389,6 +389,7 @@ export const uk: Translations = {
     locked: 'Забагато спроб. Спробуйте пізніше.',
     deleteFailed: 'Не вдалося видалити акаунт. Спробуйте ще раз.',
     deleteDone: 'Видалення запрошено',
+    deletionCancelled: 'Видалення акаунта скасовано — ви знову з нами.',
   },
   subscription: {
     title: 'Підписка',

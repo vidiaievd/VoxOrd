@@ -381,6 +381,7 @@ export const en: Translations = {
     locked: 'Too many attempts. Try again later.',
     deleteFailed: 'Could not delete the account. Try again.',
     deleteDone: 'Deletion requested',
+    deletionCancelled: 'Account deletion cancelled — welcome back.',
   },
   subscription: {
     title: 'Subscription',
