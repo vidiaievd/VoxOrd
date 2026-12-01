@@ -92,6 +92,8 @@ export const en: Translations = {
       enrollmentRejected: 'Course enrolment declined',
       groupJoined: 'You were added to a group',
       groupJoinedNamed: 'You were added to group {group}',
+      tutorJoined: 'You’re studying with a tutor',
+      groupWithTutor: 'Tutor: {tutor}',
     },
   },
   today: {

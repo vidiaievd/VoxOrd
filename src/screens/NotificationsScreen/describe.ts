@@ -156,11 +156,18 @@ export function describeNotification(
       };
     }
     case 'enrollment_approved':
-      return {
-        icon: 'GraduationCap',
-        title: t('notifications.row.enrollmentApproved'),
-        body: item.params.schoolName,
-      };
+      // A tutor's learner applied for no course; the workspace's name is not news (1.8-49).
+      return item.params.solo
+        ? {
+            icon: 'GraduationCap',
+            title: t('notifications.row.tutorJoined'),
+            body: item.params.tutorName,
+          }
+        : {
+            icon: 'GraduationCap',
+            title: t('notifications.row.enrollmentApproved'),
+            body: item.params.schoolName,
+          };
     case 'enrollment_rejected':
       return {
         icon: 'GraduationCap',
@@ -175,7 +182,11 @@ export function describeNotification(
               group: item.params.groupName,
             })
           : t('notifications.row.groupJoined'),
-        body: item.params.schoolName,
+        body: item.params.solo
+          ? item.params.tutorName
+            ? t('notifications.row.groupWithTutor', { tutor: item.params.tutorName })
+            : null
+          : item.params.schoolName,
       };
   }
 }

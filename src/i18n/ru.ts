@@ -100,6 +100,8 @@ export const ru: Translations = {
       enrollmentRejected: 'Запись на курс отклонена',
       groupJoined: 'Вас добавили в группу',
       groupJoinedNamed: 'Вас добавили в группу {group}',
+      tutorJoined: 'Вы занимаетесь с репетитором',
+      groupWithTutor: 'Репетитор: {tutor}',
     },
   },
   today: {

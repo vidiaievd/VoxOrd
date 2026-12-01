@@ -103,6 +103,8 @@ export interface Translations {
       enrollmentRejected: string;
       groupJoined: string;
       groupJoinedNamed: string; // '{group}'
+      tutorJoined: string;
+      groupWithTutor: string; // '{tutor}'
     };
   };
 

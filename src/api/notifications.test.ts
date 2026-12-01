@@ -228,6 +228,20 @@ describe('adaptNotification', () => {
     });
   });
 
+  // Plan 91, 1.8-49: a tutor's workspace carries the tutor, the clients hide the workspace.
+  it('marks a tutor’s workspace and keeps the tutor’s name', () => {
+    const approved = row('n-approved');
+    expect(
+      adaptNotification({
+        ...approved,
+        templateData: { ...approved.templateData, schoolKind: 'SOLO', tutorName: 'Kari Nordmann' },
+      }),
+    ).toMatchObject({ params: { solo: true, tutorName: 'Kari Nordmann' } });
+    expect(adaptNotification(approved)).toMatchObject({
+      params: { solo: false, tutorName: null },
+    });
+  });
+
   it('drops school news without names', () => {
     const group = row('n-group');
     expect(
