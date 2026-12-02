@@ -1,7 +1,7 @@
 import { apiClient } from './client';
 import { isRecord, isString } from './guards';
 import { isLocalAttempt } from './exercises';
-import { parseFeedback, PrecheckUnavailableError, type PrecheckResult } from './precheck';
+import { parseFeedback, periodEndOf, PrecheckUnavailableError, type PrecheckResult } from './precheck';
 
 /* ─────────────────────────────────────────────────────────────────────────
  * One sentence of a reading, heard on its own (platform plan 86, steps 6g.2 and 7e.2).
@@ -50,7 +50,7 @@ export function parseSentenceCheck(raw: unknown): SentenceCheckAnswer | null {
     case 'refused':
       return {
         ...base,
-        ai: { status: 'refused', reason: isString(raw.reason) ? raw.reason : 'unknown' },
+        ai: { status: 'refused', reason: isString(raw.reason) ? raw.reason : 'unknown', periodEnd: periodEndOf(raw) },
         feedback: null,
       };
     case 'failed':

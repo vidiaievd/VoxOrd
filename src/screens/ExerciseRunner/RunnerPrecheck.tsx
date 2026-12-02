@@ -15,15 +15,18 @@ export function RunnerPrecheck({
   answer,
   disabled,
   openAttempt,
+  ownPlan = false,
 }: {
   exerciseId: string;
   /** The body's draft, as it would be submitted; null while there is nothing to read. */
   answer: unknown;
   disabled: boolean;
   openAttempt: () => Promise<string>;
+  /** The learner's own plan pays (no school): spent credits close «Check» to the period's end. */
+  ownPlan?: boolean;
 }) {
   const { t } = useTranslation();
-  const check = usePrecheckRun(exerciseId, openAttempt);
+  const check = usePrecheckRun(exerciseId, openAttempt, ownPlan);
   if (check.closed) return null;
   return (
     <>
@@ -34,7 +37,7 @@ export function RunnerPrecheck({
         error={check.error}
         onPress={() => void check.run(answer)}
       />
-      {check.result !== null ? <PrecheckPanel result={check.result} /> : null}
+      {check.result !== null ? <PrecheckPanel result={check.result} ownPlan={ownPlan} /> : null}
     </>
   );
 }

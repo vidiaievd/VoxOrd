@@ -25,7 +25,7 @@ import { useRecordMistakes } from '../../hooks/useRecordMistakes';
 import { isPassedVerdict } from '../../lib/mistakes';
 import { usePrecheckAvailability } from '../../hooks/usePrecheckAvailability';
 import { useSchoolLearner } from '../../hooks/useSchoolLearner';
-import { isPrecheckMonthSpent } from '../../store/precheckMonthStore';
+import { isPrecheckSpent } from '../../store/precheckMonthStore';
 import { bodyOwnsCheck, ExerciseBody, type FooterAction } from './ExerciseBody';
 import { AiVerdict } from './AiVerdict';
 import { RunnerPrecheck } from './RunnerPrecheck';
@@ -201,10 +201,10 @@ function ExerciseRunnerBody({
     91, 1a.5): where the body draws «Check» above the footer, it is the main button and «Done» the
     quieter one beside it. At a school the hand-in stays the main button.
   */
-  // A month of checks reported spent draws no «Check» (`usePrecheckRun`): the hand-in leads again.
+  // A period of checks reported spent draws no «Check» (`usePrecheckRun`): the hand-in leads again.
   const checkLeads =
     inItem &&
-    !isPrecheckMonthSpent() &&
+    !isPrecheckSpent() &&
     checkLeadsFooter(state.display!.templateCode, { precheckAvailable, schoolLearner });
 
   return (
@@ -325,6 +325,7 @@ function ExerciseRunnerBody({
                 answer={state.answer}
                 disabled={false}
                 openAttempt={openAttempt}
+                ownPlan={!schoolLearner}
               />
             ) : null}
             {/* A model reads the work of a learner nobody reviews (plan 79, 2.3d): its

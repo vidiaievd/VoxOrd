@@ -6,6 +6,7 @@ import {
   noticeOf,
   precheckCapable,
   rulesToRevisit,
+  spentUntil,
   wordsByPassage,
 } from './precheck';
 
@@ -72,10 +73,10 @@ describe('parsePrecheckResult', () => {
 });
 
 describe('noticeOf', () => {
-  const of = (ai: unknown, extra: object = {}) => {
+  const of = (ai: unknown, extra: object = {}, ownPlan = false) => {
     const result = parsePrecheckResult({ ...base, ai, ...extra });
     if (result === null) throw new Error('unreadable');
-    return noticeOf(result);
+    return noticeOf(result, ownPlan);
   };
 
   it('shows remarks when the model answered', () => {
@@ -87,6 +88,11 @@ describe('noticeOf', () => {
     expect(of({ status: 'refused', reason: 'learner_limit' })).toEqual({ kind: 'line', key: 'learnerLimit' });
     expect(of({ status: 'refused', reason: 'pool_empty' })).toEqual({ kind: 'line', key: 'poolEmpty' });
     expect(of({ status: 'refused', reason: 'unaskable' })).toEqual({ kind: 'line', key: 'emptyAnswer' });
+  });
+
+  it('names a spent pool as the own plan when the learner pays (1.8-25)', () => {
+    expect(of({ status: 'refused', reason: 'pool_empty' }, {}, true)).toEqual({ kind: 'line', key: 'planEmpty' });
+    expect(of({ status: 'refused', reason: 'learner_limit' }, {}, true)).toEqual({ kind: 'line', key: 'learnerLimit' });
   });
 
   it('says a recording is not ready, and anything else that failed is just a failure', () => {
@@ -173,5 +179,39 @@ describe('rule atoms of remarks (plan 85, step 7)', () => {
       feedback: { summary: 's', items: [item(atomRef('b', 'covered')), item(null), item(atomRef('a', 'in_queue')), item(atomRef('b', 'covered'))] },
     });
     expect(rulesToRevisit(result!.feedback!).map((r) => r.atomId)).toEqual(['b', 'a']);
+  });
+});
+
+describe('spentUntil (platform plan 96, step 5)', () => {
+  const read = (ai: unknown) => {
+    const result = parsePrecheckResult({ ...base, ai });
+    if (result === null) throw new Error('unreadable');
+    return result;
+  };
+
+  it('reads periodEnd off a refusal, and only a date', () => {
+    expect(read({ status: 'refused', reason: 'pool_empty', periodEnd: '2026-12-15T08:00:00Z' }).ai).toEqual({
+      status: 'refused',
+      reason: 'pool_empty',
+      periodEnd: '2026-12-15T08:00:00Z',
+    });
+    expect(read({ status: 'refused', reason: 'pool_empty', periodEnd: 'soon' }).ai).toMatchObject({ periodEnd: null });
+    expect(read({ status: 'refused', reason: 'pool_empty' }).ai).toMatchObject({ periodEnd: null });
+  });
+
+  it("the own plan's spent pool closes «Check» to its period end", () => {
+    const end = '2026-12-15T08:00:00Z';
+    expect(spentUntil(read({ status: 'refused', reason: 'pool_empty', periodEnd: end }), true)).toEqual({ periodEnd: end });
+    expect(spentUntil(read({ status: 'refused', reason: 'pool_empty' }), true)).toEqual({ periodEnd: null });
+  });
+
+  it("a school's spent pool leaves no mark — the school may refill it any day", () => {
+    expect(spentUntil(read({ status: 'refused', reason: 'pool_empty', periodEnd: '2026-12-15T08:00:00Z' }), false)).toBeNull();
+  });
+
+  it("the school's limit per learner runs by UTC month; anything else marks nothing", () => {
+    expect(spentUntil(read({ status: 'refused', reason: 'learner_limit' }), false)).toEqual({ periodEnd: null });
+    expect(spentUntil(read({ status: 'refused', reason: 'exercise_limit' }), true)).toBeNull();
+    expect(spentUntil(read({ status: 'ok' }), true)).toBeNull();
   });
 });

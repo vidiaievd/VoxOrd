@@ -1129,6 +1129,7 @@ export const en: Translations = {
         exerciseLimit: 'You have used all the checks for this exercise. You can still hand it in.',
         learnerLimit: "You have used this month's checks. They come back next month.",
         poolEmpty: "Your school's checks have run out for now. You can still send it to your teacher.",
+        planEmpty: "Your plan's checks have run out for this period. You can still finish the work.",
         emptyAnswer: 'Write or record something first, then check.',
         notReady: 'The recording is not ready yet — wait a moment and check again.',
         sentenceLimit: "That's enough for this sentence today — come back tomorrow.",

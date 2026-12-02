@@ -28,6 +28,7 @@ export function PrecheckPanel({
   passageLabel,
   itemLabel,
   heardItemIds,
+  ownPlan = false,
 }: {
   result: PrecheckResult;
   /** Names a passage of a reading by its place in the exercise (0-based); absent for a text. */
@@ -39,11 +40,13 @@ export function PrecheckPanel({
    * recorded yet would read as «0%» — which is not what was heard, so only these are drawn.
    */
   heardItemIds?: ReadonlySet<string>;
+  /** The learner's own plan pays, not a school: a spent pool is named as the plan's (1.8-25). */
+  ownPlan?: boolean;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  const notice = noticeOf(result);
+  const notice = noticeOf(result, ownPlan);
   if (notice.kind === 'none') return null;
 
   const left = checksLeft(result.remaining);

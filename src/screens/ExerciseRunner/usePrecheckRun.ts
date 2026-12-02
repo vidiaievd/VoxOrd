@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { checkAttempt, PrecheckUnavailableError, type PrecheckResult } from '../../api/precheck';
 import { useTranslation } from '../../i18n';
-import { isPrecheckMonthSpent, loadPrecheckMonth, markPrecheckMonthSpent } from '../../store/precheckMonthStore';
+import { isPrecheckSpent, loadPrecheckMonth, markPrecheckSpent } from '../../store/precheckMonthStore';
+import { spentUntil } from './templates/precheck';
 
 export interface PrecheckRun {
   /** A request is in flight. */
@@ -23,25 +24,28 @@ export interface PrecheckRun {
  * panel. Shared by every template that has one.
  *
  * A refusal that will not change on its own — 403 `PRECHECK_NOT_AVAILABLE` — closes the
- * control; a network or server trouble leaves it, with a line to try again. A month's checks
- * spent (`learner_limit`) is told under this exercise and closes «Check» everywhere until the
- * next UTC month (`precheckMonthStore`).
+ * control; a network or server trouble leaves it, with a line to try again. Checks spent for
+ * the period — the school's monthly limit per learner (`learner_limit`), or the own plan's
+ * credits (`pool_empty` with `ownPlan`) — are told under this exercise and close «Check»
+ * everywhere until the period renews (`precheckMonthStore`, platform plan 96, step 5).
  */
 export function usePrecheckRun(
   exerciseId: string,
   openAttempt: () => Promise<string>,
+  /** The learner rehearses on their own plan, not a school's (platform plan 91, step 1a.2). */
+  ownPlan = false,
 ): PrecheckRun {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<PrecheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // A month already reported spent draws no button at all — not a button that is refused
+  // A period already reported spent draws no button at all — not a button that is refused
   // (platform plan 91, phase 1a, point 7).
-  const [closed, setClosed] = useState(() => isPrecheckMonthSpent());
+  const [closed, setClosed] = useState(() => isPrecheckSpent());
   useEffect(() => {
     let live = true;
     void loadPrecheckMonth().then(() => {
-      if (live && isPrecheckMonthSpent()) setClosed(true);
+      if (live && isPrecheckSpent()) setClosed(true);
     });
     return () => {
       live = false;
@@ -62,7 +66,8 @@ export function usePrecheckRun(
         const answer = await checkAttempt(exerciseId, attemptId, draftAnswer);
         setResult(answer);
         // Told once, here: the line stays under this exercise, the next ones draw no button.
-        if (answer.ai.status === 'refused' && answer.ai.reason === 'learner_limit') markPrecheckMonthSpent();
+        const spent = spentUntil(answer, ownPlan);
+        if (spent !== null) markPrecheckSpent(spent.periodEnd);
         return answer;
       } catch (e) {
         if (e instanceof ApiError && e.status === 403) {
@@ -81,7 +86,7 @@ export function usePrecheckRun(
         setBusy(false);
       }
     },
-    [exerciseId, openAttempt, t],
+    [exerciseId, openAttempt, ownPlan, t],
   );
 
   return { busy, result, error, closed, run };

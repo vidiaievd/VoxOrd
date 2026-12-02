@@ -40,13 +40,18 @@ export type PrecheckLine =
   | 'exerciseLimit'
   | 'learnerLimit'
   | 'poolEmpty'
+  | 'planEmpty'
   | 'emptyAnswer'
   | 'notReady'
   | 'sentenceLimit'
   | 'inaudible'
   | 'failed';
 
-export function noticeOf(result: PrecheckResult): PrecheckNotice {
+/**
+ * `ownPlan` — the learner rehearses on their own plan, not a school's (platform plan 91, step
+ * 1a.2): a spent pool is then their plan's credits, and there is no school to name (1.8-25).
+ */
+export function noticeOf(result: PrecheckResult, ownPlan = false): PrecheckNotice {
   const ai = result.ai;
   switch (ai.status) {
     case 'ok':
@@ -66,13 +71,27 @@ export function noticeOf(result: PrecheckResult): PrecheckNotice {
     case 'refused':
       if (ai.reason === 'exercise_limit') return { kind: 'line', key: 'exerciseLimit' };
       if (ai.reason === 'learner_limit') return { kind: 'line', key: 'learnerLimit' };
-      if (ai.reason === 'pool_empty') return { kind: 'line', key: 'poolEmpty' };
+      if (ai.reason === 'pool_empty') return { kind: 'line', key: ownPlan ? 'planEmpty' : 'poolEmpty' };
       if (ai.reason === 'unaskable') return { kind: 'line', key: 'emptyAnswer' };
       if (ai.reason === 'attempt_limit') return { kind: 'line', key: 'sentenceLimit' };
       return { kind: 'line', key: 'failed' };
     case 'not_asked':
       return ai.reason === 'key_settles' ? { kind: 'line', key: 'keySettles' } : { kind: 'none' };
   }
+}
+
+/**
+ * The refusal that ends the asking until the period renews (platform plan 96, step 5), and the
+ * renewal when it is known; null for any other answer. A school's spent pool is the school's to
+ * refill, any day, so it leaves no mark; the own plan's renews at its `periodEnd`; the school's
+ * limit per learner runs by UTC month.
+ */
+export function spentUntil(result: PrecheckResult, ownPlan: boolean): { periodEnd: string | null } | null {
+  const ai = result.ai;
+  if (ai.status !== 'refused') return null;
+  if (ai.reason === 'learner_limit') return { periodEnd: null };
+  if (ai.reason === 'pool_empty' && ownPlan) return { periodEnd: ai.periodEnd };
+  return null;
 }
 
 /** Another check of this exercise is worth offering: the limit is not known to be spent. */

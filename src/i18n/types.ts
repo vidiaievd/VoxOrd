@@ -1148,6 +1148,7 @@ export interface Translations {
         exerciseLimit: string;
         learnerLimit: string;
         poolEmpty: string;
+        planEmpty: string;
         emptyAnswer: string;
         notReady: string;
         sentenceLimit: string;
