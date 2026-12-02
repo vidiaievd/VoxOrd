@@ -17,6 +17,7 @@ import { removeMyWord, syncMyWords } from '../../../lib/myWordsSync';
 import { speechLocale } from '../../../lib/speechLocale';
 import { withAlpha } from '../../ui/color';
 import { Button } from '../../ui';
+import { partOfSpeechLabel } from '../../../lib/partOfSpeech';
 
 interface GlossarySheetProps {
   visible: boolean;
@@ -205,7 +206,7 @@ export function GlossarySheet({ visible, entry, capture, onClose }: GlossaryShee
             </Text>
             {entry.partOfSpeech ? (
               <Text style={[typography.meta, { color: colors.neutral500 }]}>
-                {entry.partOfSpeech}
+                {partOfSpeechLabel(entry.partOfSpeech, t)}
               </Text>
             ) : null}
           </View>

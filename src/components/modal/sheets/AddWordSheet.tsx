@@ -23,6 +23,7 @@ import {
 } from '../../../api/personalVocabulary';
 import { wordCaptureQueueStore } from '../../../store/wordCaptureQueueStore';
 import { syncMyWords } from '../../../lib/myWordsSync';
+import { partOfSpeechLabel } from '../../../lib/partOfSpeech';
 
 interface AddWordSheetProps {
   visible: boolean;
@@ -138,7 +139,7 @@ export function AddWordSheet({
             <Text style={styles.word}>{headword}</Text>
             {partOfSpeech && (
               <View style={styles.posBadge}>
-                <Text style={styles.posText}>{partOfSpeech}</Text>
+                <Text style={styles.posText}>{partOfSpeechLabel(partOfSpeech, t)}</Text>
               </View>
             )}
           </View>
