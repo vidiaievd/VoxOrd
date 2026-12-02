@@ -10,6 +10,7 @@ import { AiCredits } from './AiCredits';
 import { AiReviewed } from './AiReviewed';
 import { AssistPinned } from './AssistPinned';
 import { AssistSuggestions } from './AssistSuggestions';
+import { SelfCheck } from './SelfCheck';
 
 /*
  * Plan 03 step 4: variant D's blocks — 6b, D2, D3, D-pin — and D1's fallback.
@@ -93,11 +94,12 @@ function aiReviewed(over: Partial<Submission> = {}): Submission {
     },
     provisional: null,
     canResubmit: true,
+    selfRating: null,
     ...over,
   };
 }
 
-const page = (items: Submission[]): MySubmissions => ({ items, pendingCount: 0, pendingCapped: false });
+const page = (items: Submission[]): MySubmissions => ({ items, pendingCount: 0, pendingCapped: false, self: [] });
 
 beforeEach(() => {
   mockOpen = new Set();
@@ -116,6 +118,7 @@ describe('variant D layout', () => {
       'resume',
       'review',
       'aiReviewed',
+      'selfCheck',
       'soloWriting',
       'assistSuggestions',
       'aiCredits',
@@ -124,6 +127,78 @@ describe('variant D layout', () => {
 
   it('drops «Writing and speaking» when it is hidden (a model reviews the hand-in itself)', () => {
     expect(layoutFor('solo_ai', new Set(['aiPlan', 'soloWriting']))).not.toContain('soloWriting');
+  });
+});
+
+describe('«Self-check» in the layouts (plan 96, П-15)', () => {
+  it('stands in every variant, after the reviews', () => {
+    expect(layoutFor('school').slice(-4)).toEqual(['teacherFeedback', 'selfCheck', 'nextClass', 'workOnThis']);
+    expect(layoutFor('school_ai')).toContain('selfCheck');
+    expect(layoutFor('school_ai').indexOf('selfCheck')).toBe(layoutFor('school_ai').indexOf('teacherFeedback') + 1);
+    expect(layoutFor('solo').indexOf('selfCheck')).toBe(layoutFor('solo').indexOf('review') + 1);
+    expect(layoutFor('solo_ai').indexOf('selfCheck')).toBe(layoutFor('solo_ai').indexOf('aiReviewed') + 1);
+  });
+});
+
+describe('SelfCheck (plan 96, П-15)', () => {
+  const selfRow = (n: number, over: Partial<Submission> = {}): Submission =>
+    aiReviewed({
+      attemptId: `self-${n}`,
+      exerciseId: `ex-${n}`,
+      title: `Oppgave ${n}`,
+      status: 'self',
+      decision: null,
+      canResubmit: false,
+      selfRating: null,
+      ...over,
+    });
+  const withSelf = (self: Submission[]): MySubmissions => ({ ...page([]), self });
+
+  it('draws nothing when no work waits for a rating', () => {
+    mockSubmissions = withSelf([selfRow(1, { selfRating: 'GOOD' })]);
+    expect(render(<SelfCheck onNavigate={jest.fn()} />).toJSON()).toBeNull();
+
+    mockSubmissions = null;
+    expect(render(<SelfCheck onNavigate={jest.fn()} />).toJSON()).toBeNull();
+
+    // A list cached before step 20b has no `self` at all.
+    mockSubmissions = { items: [], pendingCount: 0, pendingCapped: false } as unknown as MySubmissions;
+    expect(render(<SelfCheck onNavigate={jest.fn()} />).toJSON()).toBeNull();
+  });
+
+  it('shows three unrated rows and how many more there are', () => {
+    mockSubmissions = withSelf([1, 2, 3, 4, 5].map((n) => selfRow(n)).concat(selfRow(6, { selfRating: 'HARD' })));
+    const tree = render(<SelfCheck onNavigate={jest.fn()} />);
+    const shown = [...new Set(texts(tree))];
+
+    expect(shown).toContain('Самопроверка');
+    expect(shown.filter((t) => t.startsWith('Oppgave'))).toEqual(['Oppgave 1', 'Oppgave 2', 'Oppgave 3']);
+    expect(shown).toContain('и ещё 2');
+    expect(tree.root.findAll((n) => n.props.accessibilityRole === 'link' && typeof n.props.onPress === 'function')).toHaveLength(3);
+  });
+
+  it('opens the work in the runner, in its unit', () => {
+    mockSubmissions = withSelf([selfRow(1)]);
+    const onNavigate = jest.fn();
+    const tree = render(<SelfCheck onNavigate={onNavigate} />);
+
+    expect(texts(tree)).not.toContain('и ещё 0');
+    pressText(tree, 'Оценить');
+    expect(onNavigate).toHaveBeenCalledWith({
+      name: 'ExerciseRunner',
+      exerciseIds: ['ex-1'],
+      startIndex: 0,
+      unitId: 'unit-7',
+      courseId: 'course-1',
+    });
+  });
+
+  it('shows older work the engine cannot place in a unit without a link', () => {
+    mockSubmissions = withSelf([selfRow(1, { unitId: null }), selfRow(2, { containerId: null })]);
+    const shown = texts(render(<SelfCheck onNavigate={jest.fn()} />));
+
+    expect(shown).toEqual(expect.arrayContaining(['Oppgave 1', 'Oppgave 2']));
+    expect(shown).not.toContain('Оценить');
   });
 });
 

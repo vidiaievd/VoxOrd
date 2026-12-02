@@ -58,6 +58,8 @@ export function statusTag(status: SubmissionStatus): { key: string; variant: Tag
       return { key: 'today.status.rewrite', variant: 'outline' };
     case 'pending':
       return { key: 'today.status.atTeacher', variant: 'neutral' };
+    case 'self':
+      return { key: 'today.status.selfCheck', variant: 'outline' };
   }
 }
 

@@ -56,7 +56,7 @@ describe('TeacherFeedback', () => {
 
   it('opens the latest review, and Back returns to Today', () => {
     const items = parseSubmissionsPage(recordedSubmissions.mine)!;
-    mockSubmissions = { items, pendingCount: 5, pendingCapped: false };
+    mockSubmissions = { items, pendingCount: 5, pendingCapped: false, self: [] };
     const onNavigate = jest.fn();
 
     const tree = render(<TeacherFeedback offline={false} onNavigate={onNavigate} />);
@@ -69,7 +69,7 @@ describe('TeacherFeedback', () => {
   });
 
   it('offline, says new reviews come later instead of a count', () => {
-    mockSubmissions = { items: parseSubmissionsPage(recordedSubmissions.mine)!, pendingCount: 5, pendingCapped: false };
+    mockSubmissions = { items: parseSubmissionsPage(recordedSubmissions.mine)!, pendingCount: 5, pendingCapped: false, self: [] };
     const all = texts(render(<TeacherFeedback offline onNavigate={jest.fn()} />));
     expect(all).toContain('Новые отзывы появятся при подключении');
     expect(all).not.toContain('У преподавателя: 5');
@@ -107,6 +107,7 @@ describe('TeacherFeedback, AI-drafted line', () => {
       ),
       pendingCount: 0,
       pendingCapped: false,
+      self: [],
     };
   };
   const line = 'Черновик отзыва подготовил ИИ, преподаватель проверил';
@@ -130,7 +131,7 @@ describe('TeacherFeedback, a model’s word at a school (plan 80)', () => {
       decision: null,
       provisional: { outcome: 'approved' as const, comment: 'Bra jobbet.', at: '2026-10-24T11:00:00.000Z', countsAt: null },
     };
-    mockSubmissions = { items: [waiting, first, ...rest], pendingCount: 1, pendingCapped: false };
+    mockSubmissions = { items: [waiting, first, ...rest], pendingCount: 1, pendingCapped: false, self: [] };
     const onNavigate = jest.fn();
     const tree = render(<TeacherFeedback offline={false} onNavigate={onNavigate} />);
     const all = texts(tree);
@@ -150,7 +151,7 @@ describe('TeacherFeedback, a model’s word at a school (plan 80)', () => {
       attemptId: 'term',
       decision: { ...first.decision!, by: 'ai' as const, byUserId: null, byName: null, at: '2026-10-24T11:00:00.000Z', acceptedAtTerm: true },
     };
-    mockSubmissions = { items: [atTerm, ...rest], pendingCount: 0, pendingCapped: false };
+    mockSubmissions = { items: [atTerm, ...rest], pendingCount: 0, pendingCapped: false, self: [] };
     const all = texts(render(<TeacherFeedback offline={false} onNavigate={jest.fn()} />));
 
     expect(all).toContain('Засчитано автоматически — преподаватель не ответил в срок');

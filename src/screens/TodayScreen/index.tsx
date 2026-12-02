@@ -16,6 +16,7 @@ import { spacing } from '../../theme/spacing';
 import { AiCredits } from './blocks/AiCredits';
 import { AiPlan } from './blocks/AiPlan';
 import { AiReviewed } from './blocks/AiReviewed';
+import { SelfCheck } from './blocks/SelfCheck';
 import { AssistInline } from './blocks/AssistInline';
 import { AssistPinned } from './blocks/AssistPinned';
 import { AssistSuggestions } from './blocks/AssistSuggestions';
@@ -186,6 +187,8 @@ export function TodayScreen({ due, onNavigate, onOpenTab }: TodayScreenProps) {
         );
       case 'aiPlan':
         return <AiPlan key={id} />;
+      case 'selfCheck':
+        return <SelfCheck key={id} onNavigate={onNavigate} />;
       case 'aiReviewed':
         return home.caps.reviewDirect ? <AiReviewed key={id} onNavigate={onNavigate} /> : null;
       case 'assistSuggestions':

@@ -84,8 +84,12 @@ export interface PrecheckRemaining {
 
 export type PrecheckAi =
   | { status: 'ok' }
-  /** `exercise_limit`, `learner_limit`, `pool_empty`, `unaskable`, `not_available`, … */
-  | { status: 'refused'; reason: string }
+  /**
+   * `exercise_limit`, `learner_limit`, `pool_empty`, `unaskable`, `not_available`, … A
+   * `pool_empty` may name when the payer's allowance renews (`periodEnd`, platform plan 96,
+   * step 5); null when it did not, or the value is not a date.
+   */
+  | { status: 'refused'; reason: string; periodEnd: string | null }
   | { status: 'failed'; errorCode: string }
   /** `key_settles`, or why this school's learner cannot ask a model. */
   | { status: 'not_asked'; reason: string };
@@ -171,13 +175,22 @@ export function parseFeedback(raw: unknown): Feedback | null {
   return { summary: raw.summary, items, words };
 }
 
+/** A refusal's `periodEnd` (platform plan 96, step 5): an ISO date, else null. */
+export function periodEndOf(raw: Record<string, unknown>): string | null {
+  return isString(raw.periodEnd) && !Number.isNaN(Date.parse(raw.periodEnd)) ? raw.periodEnd : null;
+}
+
 function parseAi(raw: unknown): PrecheckAi | null {
   if (!isRecord(raw)) return null;
   switch (raw.status) {
     case 'ok':
       return { status: 'ok' };
     case 'refused':
-      return { status: 'refused', reason: isString(raw.reason) ? raw.reason : 'unknown' };
+      return {
+        status: 'refused',
+        reason: isString(raw.reason) ? raw.reason : 'unknown',
+        periodEnd: periodEndOf(raw),
+      };
     case 'failed':
       return { status: 'failed', errorCode: isString(raw.errorCode) ? raw.errorCode : 'unknown' };
     case 'not_asked':

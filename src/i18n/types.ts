@@ -194,6 +194,13 @@ export interface Translations {
       open: string;
       rewrite: string;
     };
+    /** Work nobody reviews, waiting for the learner's own rating (plan 96, П-15). */
+    selfCheck: {
+      title: string;
+      body: string;
+      more: string; // '{count}'
+      rate: string;
+    };
     /** Block D2: prompts for the assistant, made on the phone. */
     suggest: {
       title: string;
@@ -220,6 +227,7 @@ export interface Translations {
       passed: string;
       rewrite: string;
       atTeacher: string;
+      selfCheck: string;
     };
     /** Block 7. */
     nextClass: {
@@ -395,6 +403,23 @@ export interface Translations {
     deletionCancelled: string;
   };
 
+  /** «Download my data» on the Account screen (ssz-platform plan 96, step 19). */
+  dataExport: {
+    group: string;
+    request: string;
+    requestSub: string;
+    requested: string;
+    preparing: string;
+    preparingSub: string;
+    download: string;
+    availableUntil: string;
+    next: string;
+    soonerSupport: string;
+    lastFailed: string;
+    requestFailed: string;
+    openFailed: string;
+    loadFailed: string;
+  };
   subscription: {
     title: string;
     kicker: string;
@@ -1131,6 +1156,7 @@ export interface Translations {
         exerciseLimit: string;
         learnerLimit: string;
         poolEmpty: string;
+        planEmpty: string;
         emptyAnswer: string;
         notReady: string;
         sentenceLimit: string;

@@ -45,6 +45,7 @@ export function TranslateBody({
   onAnswerChange,
   openAttempt,
   precheckAvailable,
+  schoolLearner,
 }: ExerciseBodyProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -63,7 +64,9 @@ export function TranslateBody({
   const [checkError, setCheckError] = useState<string | null>(null);
   // Where the school lets its learners rehearse, the one button asks the engine's `check` — the
   // same free reading against the key, and a model where the key is not enough (plan 84).
-  const precheck = usePrecheckRun(display.id, openAttempt);
+  // Unknown counts as a school (`useSchoolLearner`): only a known own plan pays itself.
+  const ownPlan = schoolLearner === false;
+  const precheck = usePrecheckRun(display.id, openAttempt, ownPlan);
   const viaCheck = precheckAvailable === true && !precheck.closed;
   const runSelfCheck = async () => {
     if (viaCheck) {
@@ -166,7 +169,7 @@ export function TranslateBody({
           onPress={() => void runSelfCheck()}
         />
       ) : null}
-      {!disabled && viaCheck && precheck.result !== null ? <PrecheckPanel result={precheck.result} /> : null}
+      {!disabled && viaCheck && precheck.result !== null ? <PrecheckPanel result={precheck.result} ownPlan={ownPlan} /> : null}
     </View>
   );
 }
