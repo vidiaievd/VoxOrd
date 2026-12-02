@@ -109,7 +109,7 @@ export function ParagraphView({
     <ReaderCaptureContext.Provider value={capture}>
       <ReaderTextStyleContext.Provider value={textStyle}>
       <ProsodyRunContext.Provider value={run}>
-      <View style={styles.paragraph}>
+      <View style={[styles.paragraph, textStyle.tone === 'current' && styles.paragraphCurrent]}>
         {blocks.map((block, i) => (
           <BlockView key={i} block={block} glossaryIndex={glossaryIndex} />
         ))}
@@ -432,8 +432,22 @@ const makeStyles = (colors: ColorScheme, text: ReaderTextStyle) => {
     unread: colors.neutral500,
   }[text.tone];
   return StyleSheet.create({
+    // Every paragraph has the same frame, so marking the one being read moves no text:
+    // the frame reaches into the screen's margin and is invisible until it is current.
     paragraph: {
       marginBottom: 8,
+      marginHorizontal: -12,
+      paddingLeft: 9,
+      paddingRight: 12,
+      paddingTop: 6,
+      borderLeftWidth: 3,
+      borderLeftColor: 'transparent',
+      borderRadius: 10,
+    },
+    // The paragraph the narration is on (OQ-130 б): an accent bar and a faint ground.
+    paragraphCurrent: {
+      borderLeftColor: colors.accent,
+      backgroundColor: colors.accent900,
     },
     gap: {
       marginBottom: 12,
