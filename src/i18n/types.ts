@@ -395,6 +395,23 @@ export interface Translations {
     deletionCancelled: string;
   };
 
+  /** «Download my data» on the Account screen (ssz-platform plan 96, step 19). */
+  dataExport: {
+    group: string;
+    request: string;
+    requestSub: string;
+    requested: string;
+    preparing: string;
+    preparingSub: string;
+    download: string;
+    availableUntil: string;
+    next: string;
+    soonerSupport: string;
+    lastFailed: string;
+    requestFailed: string;
+    openFailed: string;
+    loadFailed: string;
+  };
   subscription: {
     title: string;
     kicker: string;

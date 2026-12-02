@@ -19,10 +19,11 @@ import { useTranslation } from '../../i18n';
 import { useModal } from '../../providers/ModalProvider';
 import { useTheme } from '../../providers/ThemeProvider';
 import { biometricStore } from '../../store/biometricStore';
+import { DataExportGroup } from './DataExportGroup';
 
 /**
  * Account (Profile §7.1): name, e-mail, biometric sign-in, sign-out (the logic of Settings'
- * old `AccountSection`, unchanged) and deletion. Left out: the password row (auth has no
+ * old `AccountSection`, unchanged), «download my data» (plan 96, step 19) and deletion. Left out: the password row (auth has no
  * change-password route) and Apple / Google rows (auth has neither, G3).
  */
 export function AccountScreen({
@@ -167,6 +168,7 @@ export function AccountScreen({
                 />
               </SettingsGroup>
             ) : null}
+            {offline ? null : <DataExportGroup />}
           </>
         ) : null}
       </SubScreen>
