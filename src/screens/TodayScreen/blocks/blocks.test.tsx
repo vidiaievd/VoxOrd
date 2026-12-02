@@ -162,8 +162,7 @@ describe('SoloWriting', () => {
 
   it('stays quiet until the stored choice is read, then shows and can be closed for good', async () => {
     mockSoloDismissed = false;
-    const onConnectAi = jest.fn();
-    const tree = render(<SoloWriting onConnectAi={onConnectAi} onFindSchool={jest.fn()} />);
+    const tree = render(<SoloWriting precheck={false} onFindSchool={jest.fn()} />);
     expect(tree.toJSON()).toBeNull();
     await flush();
     expect(texts(tree)).toContain('Письмо и речь');
@@ -173,9 +172,23 @@ describe('SoloWriting', () => {
     expect(tree.toJSON()).toBeNull();
   });
 
+  it('is a reference, not an offer: «Check» only where the plan has it, nothing to buy (plan 91, 1a.5)', async () => {
+    mockSoloDismissed = false;
+    const withCheck = render(<SoloWriting precheck onFindSchool={jest.fn()} />);
+    await flush();
+    const shown = texts(withCheck).join('\n');
+    expect(shown).toContain('нажмите «Проверить»');
+    expect(shown).toContain('сравните работу с ответом автора');
+    expect(shown).not.toContain('Подключить');
+
+    const without = render(<SoloWriting precheck={false} onFindSchool={jest.fn()} />);
+    await flush();
+    expect(texts(without).join('\n')).not.toContain('Проверить');
+  });
+
   it('is not drawn once dismissed', async () => {
     mockSoloDismissed = true;
-    const tree = render(<SoloWriting onConnectAi={jest.fn()} onFindSchool={jest.fn()} />);
+    const tree = render(<SoloWriting precheck={false} onFindSchool={jest.fn()} />);
     await flush();
     expect(tree.toJSON()).toBeNull();
   });

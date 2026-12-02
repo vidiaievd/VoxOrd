@@ -469,6 +469,8 @@ export interface AuthTokensResponse {
   accessTokenExpiresAt: string;
   /** ISO 8601 datetime string. */
   refreshTokenExpiresAt: string;
+  /** Set when this sign-in withdrew a pending account deletion (plan 07, step 3). */
+  deletionCancelled?: boolean;
 }
 
 /** Returned by `POST /auth/login` instead of tokens when 2FA is enabled. */

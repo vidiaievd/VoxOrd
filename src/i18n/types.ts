@@ -103,6 +103,8 @@ export interface Translations {
       enrollmentRejected: string;
       groupJoined: string;
       groupJoinedNamed: string; // '{group}'
+      tutorJoined: string;
+      groupWithTutor: string; // '{tutor}'
     };
   };
 
@@ -208,8 +210,9 @@ export interface Translations {
     /** Block 10. */
     soloWriting: {
       title: string;
+      /** Before the body, when the plan has «Check» (`ai.practice`). */
+      precheck: string;
       body: string;
-      connectAi: string;
       findSchool: string;
     };
     /** A submission's state, as a tag. The engine has two verdicts, so no «partial» or «failed». */
@@ -389,6 +392,7 @@ export interface Translations {
     locked: string;
     deleteFailed: string;
     deleteDone: string;
+    deletionCancelled: string;
   };
 
   subscription: {
@@ -1146,6 +1150,27 @@ export interface Translations {
     close: string;
     continue: string;
     finish: string;
+    /** The author's answer and the learner's own rating under closed free-form work (platform plan 91, 1a.5). */
+    selfReview: {
+      done: string;
+      keyTitle: string;
+      points: string;
+      required: string;
+      alsoRight: string;
+      rubric: string;
+      askWithKey: string;
+      askWithoutKey: string;
+      askWhy: string;
+      ratingGood: string;
+      ratingHard: string;
+      ratingAgain: string;
+      ratedAs: string; // '{rating}'
+      ratedWhy: string;
+      rateFailed: string;
+      rateClosed: string;
+      plusHint: string;
+      plusHintClose: string;
+    };
     handedIn: {
       title: string;
       again: string;
@@ -1162,9 +1187,6 @@ export interface Translations {
     keptForReview: string;
     expectedAnswer: string; // '{answer}'
     reviewNote: string;
-    /** Free-form work with nobody to read it — `reviewer: none` (plan 79, step 2.1c). */
-    noReviewer: string;
-    noReviewerNote: string;
     /** Free-form work a model reads — `reviewer: ai` (plan 79, step 2.3d). */
     aiHandedIn: string;
     aiHandedInNote: string;
@@ -1419,6 +1441,8 @@ export interface Translations {
       doneTally: string; // '{pass}', '{partial}', '{fail}'
       doneTeacher: string;
       doneAi: string;
+      /** Nobody reviews the set: compare with the model answers below and rate it (platform plan 91, 1a.5). */
+      doneSelf: string;
       sendFailed: string;
       handedInAlready: string;
       empty: string;
@@ -1703,7 +1727,6 @@ export interface Translations {
       sentBody: string;
       /** Handed in with nobody to listen (plan 79, 2.1c). */
       unreadTitle: string;
-      unreadBody: string;
       /** Handed in to the machine (plan 82). */
       aiTitle: string;
       aiBody: string;

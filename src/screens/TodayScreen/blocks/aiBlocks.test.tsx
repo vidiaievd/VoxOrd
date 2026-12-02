@@ -116,9 +116,14 @@ describe('variant D layout', () => {
       'resume',
       'review',
       'aiReviewed',
+      'soloWriting',
       'assistSuggestions',
       'aiCredits',
     ]);
+  });
+
+  it('drops «Writing and speaking» when it is hidden (a model reviews the hand-in itself)', () => {
+    expect(layoutFor('solo_ai', new Set(['aiPlan', 'soloWriting']))).not.toContain('soloWriting');
   });
 });
 

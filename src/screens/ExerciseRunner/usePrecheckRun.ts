@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/client';
 import { checkAttempt, PrecheckUnavailableError, type PrecheckResult } from '../../api/precheck';
 import { useTranslation } from '../../i18n';
+import { isPrecheckMonthSpent, loadPrecheckMonth, markPrecheckMonthSpent } from '../../store/precheckMonthStore';
 
 export interface PrecheckRun {
   /** A request is in flight. */
@@ -22,7 +23,9 @@ export interface PrecheckRun {
  * panel. Shared by every template that has one.
  *
  * A refusal that will not change on its own — 403 `PRECHECK_NOT_AVAILABLE` — closes the
- * control; a network or server trouble leaves it, with a line to try again.
+ * control; a network or server trouble leaves it, with a line to try again. A month's checks
+ * spent (`learner_limit`) is told under this exercise and closes «Check» everywhere until the
+ * next UTC month (`precheckMonthStore`).
  */
 export function usePrecheckRun(
   exerciseId: string,
@@ -32,7 +35,18 @@ export function usePrecheckRun(
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<PrecheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [closed, setClosed] = useState(false);
+  // A month already reported spent draws no button at all — not a button that is refused
+  // (platform plan 91, phase 1a, point 7).
+  const [closed, setClosed] = useState(() => isPrecheckMonthSpent());
+  useEffect(() => {
+    let live = true;
+    void loadPrecheckMonth().then(() => {
+      if (live && isPrecheckMonthSpent()) setClosed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   // A second press while one is in flight would spend a second check.
   const inFlight = useRef(false);
 
@@ -47,6 +61,8 @@ export function usePrecheckRun(
         const attemptId = await openAttempt();
         const answer = await checkAttempt(exerciseId, attemptId, draftAnswer);
         setResult(answer);
+        // Told once, here: the line stays under this exercise, the next ones draw no button.
+        if (answer.ai.status === 'refused' && answer.ai.reason === 'learner_limit') markPrecheckMonthSpent();
         return answer;
       } catch (e) {
         if (e instanceof ApiError && e.status === 403) {

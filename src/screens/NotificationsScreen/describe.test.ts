@@ -193,4 +193,32 @@ describe('describeNotification', () => {
       'Запис на курс схвалено',
     );
   });
+
+  // Plan 91, 1.8-49: «My students» is the tutor's workspace, not news for the learner.
+  it('words a tutor’s news by the tutor, never by the workspace', () => {
+    const solo = {
+      ...base,
+      type: 'enrollment_approved',
+      target: { kind: 'none' },
+      params: { schoolName: 'My students', groupName: null, solo: true, tutorName: 'Kari Nordmann' },
+    } as NotificationItem;
+    expect(describeNotification(solo, tIn('ru'))).toMatchObject({
+      title: 'Вы занимаетесь с репетитором',
+      body: 'Kari Nordmann',
+    });
+    const joined = {
+      ...solo,
+      type: 'group_joined',
+      params: { ...solo.params, groupName: 'Probe 91' },
+    } as NotificationItem;
+    expect(describeNotification(joined, tIn('en'))).toMatchObject({
+      title: 'You were added to group Probe 91',
+      body: 'Tutor: Kari Nordmann',
+    });
+    const unnamed = {
+      ...joined,
+      params: { ...joined.params, tutorName: null },
+    } as NotificationItem;
+    expect(describeNotification(unnamed, tIn('en')).body).toBeNull();
+  });
 });

@@ -105,6 +105,12 @@ export interface SchoolParams {
   schoolName: string;
   /** Only on `group_joined`. */
   groupName: string | null;
+  /**
+   * A tutor's own workspace (plan 91, 1.8-49): its name ("My students") is not shown, the
+   * tutor is. Null tutor name — the tutor has none yet, or an older row.
+   */
+  solo: boolean;
+  tutorName: string | null;
 }
 
 interface Base {
@@ -387,6 +393,8 @@ function school(
     params: {
       schoolName: data.schoolName,
       groupName: type === 'group_joined' ? groupName : null,
+      solo: data.schoolKind === 'SOLO',
+      tutorName: stringOrNull(data.tutorName),
     },
     target: { kind: 'none' },
   };

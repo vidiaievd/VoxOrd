@@ -72,7 +72,11 @@ class AuthService {
     apiClient.setUnauthorizedHandler(() => this.handleUnauthorized());
   }
 
-  async login(email: string, password: string): Promise<void> {
+  /**
+   * Signs in with a password. `deletionCancelled` tells the caller this sign-in withdrew a
+   * pending account deletion, so the learner can be told so (plan 91, 1.8-54).
+   */
+  async login(email: string, password: string): Promise<{ deletionCancelled: boolean }> {
     // `mobile` buys the phone's session lifetime (ssz-platform ADR-012) — a student's month,
     // so weeks of offline practice end with a sync, not a password prompt.
     const res = await apiClient.post<LoginResponse>(
@@ -86,6 +90,7 @@ class AuthService {
     }
 
     await this.applyTokens(res);
+    return { deletionCancelled: res.deletionCancelled === true };
   }
 
   /**

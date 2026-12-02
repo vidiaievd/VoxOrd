@@ -70,6 +70,7 @@ import { ExerciseAudioPlayer } from './audio';
 import { AiReviewPanel } from './AiReviewPanel';
 import { PronunciationTrainer } from './PronunciationTrainer';
 import { ReadAloudGraded } from './ReadAloudGraded';
+import { WorkOutcome } from './WorkOutcome';
 import type { ExerciseBodyProps } from './ExerciseBody';
 import {
   Clock,
@@ -1490,6 +1491,14 @@ function AfterHandIn({
                   }
                 : {})}
             />
+            {/* The author's answer beside the verdict (platform plan 91, 1a.5); a passage read
+                aloud is its own example and is on the screen already. */}
+            <WorkOutcome
+              exerciseId={exerciseId}
+              attemptId={attemptId}
+              revision="graded"
+              showKey={content.mode !== 'read'}
+            />
             {/* The redo keeps the item open; «Continue» is the way past it without one. */}
             {redo ? skip() : null}
           </>
@@ -1513,11 +1522,17 @@ function AfterHandIn({
             <Text style={styles.sentText}>
               <Text style={styles.bold}>
                 {t('exerciseRunner.readAloud.unreadTitle')}
-              </Text>{' '}
-              {after.dropped
-                ? t('exerciseRunner.readAloud.droppedBody')
-                : t('exerciseRunner.readAloud.unreadBody')}
+              </Text>
+              {after.dropped ? ` ${t('exerciseRunner.readAloud.droppedBody')}` : null}
             </Text>
+            {/* Nobody listens to it: the author's answer and the learner's own rating, which go
+                to spaced repetition (platform plan 91, 1a.5). */}
+            <WorkOutcome
+              exerciseId={exerciseId}
+              attemptId={attemptId}
+              revision={after.dropped ? 'dropped' : 'unread'}
+              showKey={content.mode !== 'read'}
+            />
             {disabled ? null : (
               <TouchableOpacity
                 style={styles.primary}

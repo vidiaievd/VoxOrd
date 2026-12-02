@@ -13,13 +13,22 @@ export type FooterLabelKey =
   | 'exerciseRunner.sendToTeacher'
   | 'exerciseRunner.done';
 
-const HANDED_IN = new Set(['writing_task', 'error_correction', 'translate']);
+const HANDED_IN = new Set(['writing_task', 'error_correction', 'translate_to_target', 'translate_from_target']);
+
+/**
+ * The templates handed in from the footer. Translation's codes are `translate_*` — the set once
+ * held a bare `translate` that no exercise carries, so a translation's footer said «Check» and
+ * a hand-in that could not be made yet was still drawn (found in platform plan 91, 1a.5).
+ */
+export function isFooterHandIn(templateCode: string): boolean {
+  return HANDED_IN.has(templateCode);
+}
 
 export function footerLabelKey(
   templateCode: string,
   { precheckAvailable, schoolLearner }: { precheckAvailable: boolean; schoolLearner: boolean },
 ): FooterLabelKey {
-  if (!HANDED_IN.has(templateCode)) return 'exerciseRunner.check';
+  if (!isFooterHandIn(templateCode)) return 'exerciseRunner.check';
   if (!schoolLearner) return 'exerciseRunner.done';
   return precheckAvailable ? 'exerciseRunner.sendToTeacher' : 'exerciseRunner.send';
 }
@@ -30,5 +39,17 @@ export function footerLabelKey(
  * button checked on the spot stays, dimmed: it is the only control and says where the answer goes.
  */
 export function footerButtonShown(templateCode: string, canSubmit: boolean, busy: boolean): boolean {
-  return !HANDED_IN.has(templateCode) || canSubmit || busy;
+  return !isFooterHandIn(templateCode) || canSubmit || busy;
+}
+
+/**
+ * Whether the body's «Check» leads and the footer's hand-in is the quieter button beside it
+ * (platform plan 91, 1a.5). On one's own nobody reads the hand-in, so the rehearsal is the
+ * review there is; at a school the hand-in stays the main button.
+ */
+export function checkLeadsFooter(
+  templateCode: string,
+  { precheckAvailable, schoolLearner }: { precheckAvailable: boolean; schoolLearner: boolean },
+): boolean {
+  return precheckAvailable && !schoolLearner && isFooterHandIn(templateCode);
 }

@@ -17,6 +17,7 @@ import { ApiError } from '../../api/client';
 import { useModal } from '../../providers/ModalProvider';
 import { biometryAvailable, setBiometricSignIn } from '../../api/biometric';
 import { biometricStore } from '../../store/biometricStore';
+import { useToast } from '../../components/ui';
 
 export function LoginForm() {
   const { t } = useTranslation();
@@ -28,6 +29,7 @@ export function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { show } = useModal();
+  const toast = useToast();
 
   const canSubmit = email.trim().length > 0 && password.length > 0 && !isSubmitting;
 
@@ -36,7 +38,9 @@ export function LoginForm() {
     setIsSubmitting(true);
     setError(null);
     try {
-      await authService.login(email.trim(), password);
+      const { deletionCancelled } = await authService.login(email.trim(), password);
+      // The toast lives above the navigator, so it is still on screen once this form is gone.
+      if (deletionCancelled) toast.show(t('account.deletionCancelled'));
       // Asked once, right after the password worked: the moment it is worth the most.
       // The sheet lives above the navigator, so it outlasts this form.
       if (!biometricStore.wasOffered() && (await biometryAvailable())) {

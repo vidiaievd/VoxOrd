@@ -122,11 +122,14 @@ export function TodayScreen({ due, onNavigate, onOpenTab }: TodayScreenProps) {
   const offerAssist = variant === 'school_ai';
   const planOn = TODAY_FEATURES.aiPlan && home.caps.practicePlan;
   const ids = useMemo(() => {
-    const layout = layoutFor(variant, new Set<HomeBlockId>(planOn ? NOT_BUILT : [...NOT_BUILT, 'aiPlan']));
+    const hidden = new Set<HomeBlockId>(planOn ? NOT_BUILT : [...NOT_BUILT, 'aiPlan']);
+    // A model that reviews the hand-in itself makes «nobody reviews it» untrue.
+    if (home.caps.reviewDirect) hidden.add('soloWriting');
+    const layout = layoutFor(variant, hidden);
     return noCourses
       ? [...layout.filter((id) => KEPT_WITHOUT_COURSES.has(id)), 'first' as const]
       : layout;
-  }, [variant, noCourses, planOn]);
+  }, [variant, noCourses, planOn, home.caps.reviewDirect]);
 
   // AI blocks arrive after the first paint (entitlements load later); ease the others down
   // once instead of jumping. Not on the first layout, and not on every pull.
@@ -179,11 +182,7 @@ export function TodayScreen({ due, onNavigate, onOpenTab }: TodayScreenProps) {
         return <Assignment key={id} />;
       case 'soloWriting':
         return (
-          <SoloWriting
-            key={id}
-            onConnectAi={() => onOpenTab('Profile')}
-            onFindSchool={findSchool}
-          />
+          <SoloWriting key={id} precheck={home.caps.practicePlan} onFindSchool={findSchool} />
         );
       case 'aiPlan':
         return <AiPlan key={id} />;

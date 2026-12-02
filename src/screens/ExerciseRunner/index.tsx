@@ -25,14 +25,16 @@ import { useRecordMistakes } from '../../hooks/useRecordMistakes';
 import { isPassedVerdict } from '../../lib/mistakes';
 import { usePrecheckAvailability } from '../../hooks/usePrecheckAvailability';
 import { useSchoolLearner } from '../../hooks/useSchoolLearner';
+import { isPrecheckMonthSpent } from '../../store/precheckMonthStore';
 import { bodyOwnsCheck, ExerciseBody, type FooterAction } from './ExerciseBody';
 import { AiVerdict } from './AiVerdict';
 import { RunnerPrecheck } from './RunnerPrecheck';
-import { footerButtonShown, footerLabelKey } from './footerLabel';
+import { checkLeadsFooter, footerButtonShown, footerLabelKey } from './footerLabel';
 import { FeedbackBar } from './FeedbackBar';
 import { SetResultsScreen } from './SetResultsScreen';
 import { HandedInWork } from './HandedInWork';
-import { againAllowed } from './templates/handedIn';
+import { WorkOutcome } from './WorkOutcome';
+import { againAllowed, outcomeUnderVerdict } from './templates/handedIn';
 import type { Screen } from '../../navigation/screens';
 
 interface ExerciseRunnerScreenProps {
@@ -194,6 +196,16 @@ function ExerciseRunnerBody({
       footerAction !== null ||
       !bodyOwnsCheck(state.display!.templateCode));
   const onSurface = state.phase === 'feedback' && state.verdict !== null;
+  /*
+    On one's own nobody reads the hand-in, so the rehearsal is the review there is (platform plan
+    91, 1a.5): where the body draws «Check» above the footer, it is the main button and «Done» the
+    quieter one beside it. At a school the hand-in stays the main button.
+  */
+  // A month of checks reported spent draws no «Check» (`usePrecheckRun`): the hand-in leads again.
+  const checkLeads =
+    inItem &&
+    !isPrecheckMonthSpent() &&
+    checkLeadsFooter(state.display!.templateCode, { precheckAvailable, schoolLearner });
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -331,6 +343,20 @@ function ExerciseRunnerBody({
                 aiFirst={state.verdict.reviewer === 'teacher'}
               />
             ) : null}
+            {/* The end of free-form work (platform plan 91, 1a.5): the author's answer, and for
+                work nobody reviews the learner's own rating. Under a model's own reading it is
+                drawn by `AiVerdict`, once the verdict is in. */}
+            {state.phase === 'feedback' &&
+            state.verdict !== null &&
+            !state.handedIn &&
+            outcomeUnderVerdict(state.display.templateCode, state.verdict) ? (
+              <WorkOutcome
+                key={`outcome:${state.verdict.attemptId}`}
+                exerciseId={state.exerciseIds[state.idx]}
+                attemptId={state.verdict.attemptId}
+                revision={state.verdict.reviewer ?? 'scored'}
+              />
+            ) : null}
           </ScrollView>
 
           {footerShown ? (
@@ -426,6 +452,7 @@ function ExerciseRunnerBody({
                     <Button
                       size={52}
                       block
+                      variant={checkLeads ? 'secondary' : 'primary'}
                       label={t(
                         footerLabelKey(state.display.templateCode, {
                           precheckAvailable,

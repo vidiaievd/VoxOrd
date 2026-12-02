@@ -454,10 +454,13 @@ function ShortAnswerSet({
           </Text>
         ) : null}
         {/* Who reads it is the hand-in's answer (plan 79, 2.1c): a model's review lands
-            under the set, and with nobody to read it the footer says so. */}
-        {withTeacher && closingVerdict?.reviewer !== 'none' ? (
+            under the set; with nobody to read it the learner compares and rates it under the
+            set (`WorkOutcome`, platform plan 91, 1a.5). */}
+        {withTeacher ? (
           <Text style={styles.doneNote}>
-            {closingVerdict?.reviewer === 'ai'
+            {closingVerdict?.reviewer === 'none'
+              ? t('exerciseRunner.shortAnswer.doneSelf')
+              : closingVerdict?.reviewer === 'ai'
               ? t('exerciseRunner.shortAnswer.doneAi')
               : t('exerciseRunner.shortAnswer.doneTeacher')}
           </Text>

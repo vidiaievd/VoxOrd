@@ -24,6 +24,28 @@ export const HANDED_IN_TEMPLATES: ReadonlySet<string> = new Set([
   'short_answer',
 ]);
 
+/**
+ * Whether the runner draws the end of free-form work (`WorkOutcome`, platform plan 91, 1a.5)
+ * under a verdict given on this screen. The three templates handed in from the footer, after
+ * any hand-in the server took; `short_answer` only when nobody reviews the set — its questions
+ * already closed one by one with the model answer under each. Not for work kept on the phone
+ * (the server has not seen it), and not under a model's own reading: `AiVerdict` draws it
+ * there once the verdict is in, so the key opens with the verdict.
+ */
+export function outcomeUnderVerdict(templateCode: string, verdict: SubmitAttemptResponse): boolean {
+  if (verdict.onPhone) return false;
+  if (verdict.requiresReview && verdict.reviewer === 'ai') return false;
+  if (templateCode === 'short_answer') return verdict.requiresReview && verdict.reviewer === 'none';
+  return FOOTER_HAND_IN.has(templateCode);
+}
+
+const FOOTER_HAND_IN: ReadonlySet<string> = new Set([
+  'writing_task',
+  'error_correction',
+  'translate_to_target',
+  'translate_from_target',
+]);
+
 /** How many of the newest attempts are looked through — the web BFF's page. */
 export const HANDED_IN_LOOKBACK = 10;
 

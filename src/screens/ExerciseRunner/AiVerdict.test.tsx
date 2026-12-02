@@ -24,6 +24,11 @@ jest.mock('../../api/aiReview', () => ({
   disputeAiReview: (...a: unknown[]) => mockDisputeAiReview(...a),
 }));
 
+const mockWorkOutcome = jest.fn((_props: Record<string, unknown>) => null);
+jest.mock('./WorkOutcome', () => ({
+  WorkOutcome: (props: Record<string, unknown>) => mockWorkOutcome(props),
+}));
+
 jest.mock('../../i18n', () => ({
   useTranslation: () => ({
     t: (key: string, vars?: Record<string, unknown>) =>
@@ -98,6 +103,7 @@ async function tick(ms = AI_VERDICT_POLL_MS) {
 beforeEach(() => {
   jest.useFakeTimers();
   mockGetAttempt.mockReset();
+  mockWorkOutcome.mockClear();
   mockGetAiReview.mockReset().mockResolvedValue(REVIEW);
   mockDisputeAiReview.mockReset().mockResolvedValue({ disputedAt: '2026-10-24T11:00:00.000Z' });
 });
@@ -163,6 +169,26 @@ describe('AiVerdict (plan 79, 2.3d)', () => {
 
     expect(texts(tree)).toContain('exerciseRunner.aiReview.dropped');
     expect(mockGetAiReview).not.toHaveBeenCalled();
+  });
+
+  it('the author answer opens with the verdict, and after a drop the learner rates it (plan 91, 1a.5)', async () => {
+    mockGetAttempt.mockResolvedValueOnce(row({ status: 'ROUTED_FOR_REVIEW', passed: null }));
+    const tree = await render();
+    await tick();
+    expect(mockWorkOutcome).not.toHaveBeenCalled();
+    mockGetAttempt.mockResolvedValue(row({ status: 'NO_REVIEWER', passed: null, reviewedBy: null }));
+    await tick();
+    expect(texts(tree)).toContain('exerciseRunner.aiReview.dropped');
+    expect(mockWorkOutcome).toHaveBeenLastCalledWith(
+      expect.objectContaining({ exerciseId: 'ex-1', attemptId: 'att-1', revision: 'NO_REVIEWER' }),
+    );
+  });
+
+  it('a verdict of the model is followed by the author answer', async () => {
+    mockGetAttempt.mockResolvedValue(row({ status: 'SCORED', passed: true }));
+    await render();
+    await tick();
+    expect(mockWorkOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ revision: 'SCORED' }));
   });
 
   it('stops asking after a while, and asks again on request', async () => {

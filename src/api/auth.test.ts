@@ -122,6 +122,18 @@ describe('authService', () => {
       expect(JSON.parse(mockStorage.get('user')!)).toEqual(STORED_USER);
     });
 
+    it('reports whether the sign-in withdrew a pending account deletion (plan 91, 1.8-54)', async () => {
+      globalThis.fetch = routeFetch({
+        '/auth/login': () => jsonResponse(200, tokensResponse({ deletionCancelled: true })),
+      }) as unknown as typeof fetch;
+      await expect(authService.login('a@b.c', 'pw')).resolves.toEqual({ deletionCancelled: true });
+
+      globalThis.fetch = routeFetch({
+        '/auth/login': () => jsonResponse(200, tokensResponse()),
+      }) as unknown as typeof fetch;
+      await expect(authService.login('a@b.c', 'pw')).resolves.toEqual({ deletionCancelled: false });
+    });
+
     it('signs in as a mobile client, for the phone session lifetime (ADR-012)', async () => {
       const fetchMock = routeFetch({
         '/auth/login': () => jsonResponse(200, tokensResponse()),
