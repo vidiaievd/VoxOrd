@@ -6,6 +6,7 @@ import {
   latestSchoolFeedback,
   parseSubmission,
   parseSubmissionsPage,
+  unratedSelfChecks,
 } from './submissions';
 
 jest.mock('./client', () => ({
@@ -87,6 +88,71 @@ describe('getMySubmissions (recorded from dev)', () => {
     mockGet.mockImplementation(gateway((_p, q) => (q?.status === 'pending' ? full : undefined)));
 
     expect(await getMySubmissions()).toMatchObject({ pendingCount: 100, pendingCapped: true });
+  });
+});
+
+describe('getMySubmissions, self-check work (plan 96, П-15)', () => {
+  const base = recorded.mine.items[0];
+  const selfRow = (attemptId: string, selfRating: string | null) => ({
+    ...base,
+    attemptId,
+    status: 'self',
+    decision: null,
+    selfRating,
+  });
+
+  it('reads the self-check page as its own list', async () => {
+    const selfPage = { items: [selfRow('s-1', null), selfRow('s-2', 'HARD')], nextCursor: null };
+    mockGet.mockImplementation(gateway((_p, q) => (q?.status === 'self' ? selfPage : undefined)));
+
+    const result = (await getMySubmissions())!;
+
+    expect(mockGet).toHaveBeenCalledWith('/api/v1/attempts/mine', { query: { status: 'self', limit: 50 } });
+    expect(result.self.map((s) => [s.attemptId, s.status, s.selfRating])).toEqual([
+      ['s-1', 'self', null],
+      ['s-2', 'self', 'HARD'],
+    ]);
+    expect(result.items).toHaveLength(15);
+  });
+
+  it('keeps the reviews when an older engine refuses the self-check status', async () => {
+    mockGet.mockImplementation(
+      gateway((_p, q) => (q?.status === 'self' ? new ApiError({ message: 'bad status', status: 400 }) : undefined)),
+    );
+
+    const result = (await getMySubmissions())!;
+
+    expect(result.self).toEqual([]);
+    expect(result.items).toHaveLength(15);
+    expect(result.pendingCount).toBe(5);
+  });
+
+  it('throws when the self-check page is out of reach, so the cached list stays', async () => {
+    const offline = new TypeError('Network request failed');
+    mockGet.mockImplementation(gateway((_p, q) => (q?.status === 'self' ? offline : undefined)));
+
+    await expect(getMySubmissions()).rejects.toBe(offline);
+  });
+
+  it('keeps only self-check rows on the self-check page', async () => {
+    // An engine that ignored the status would answer the whole list.
+    mockGet.mockImplementation(gateway());
+
+    expect((await getMySubmissions())!.self).toEqual([]);
+  });
+
+  it('reads a self-check row, its rating only there', () => {
+    expect(parseSubmission(selfRow('s-1', 'GOOD'))).toMatchObject({ status: 'self', selfRating: 'GOOD', decision: null });
+    expect(parseSubmission(selfRow('s-1', 'EASY'))?.selfRating).toBeNull();
+    expect(parseSubmission({ ...base, selfRating: 'GOOD' })?.selfRating).toBeNull();
+  });
+
+  it('lists the unrated ones, and none from a list cached before the field', () => {
+    const self = [selfRow('s-1', null), selfRow('s-2', 'AGAIN'), selfRow('s-3', null)].map((r) => parseSubmission(r)!);
+
+    expect(unratedSelfChecks({ self }).map((s) => s.attemptId)).toEqual(['s-1', 's-3']);
+    expect(unratedSelfChecks({} as never)).toEqual([]);
+    expect(unratedSelfChecks(null)).toEqual([]);
   });
 });
 

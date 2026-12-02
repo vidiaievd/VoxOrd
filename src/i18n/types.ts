@@ -194,6 +194,13 @@ export interface Translations {
       open: string;
       rewrite: string;
     };
+    /** Work nobody reviews, waiting for the learner's own rating (plan 96, П-15). */
+    selfCheck: {
+      title: string;
+      body: string;
+      more: string; // '{count}'
+      rate: string;
+    };
     /** Block D2: prompts for the assistant, made on the phone. */
     suggest: {
       title: string;
@@ -220,6 +227,7 @@ export interface Translations {
       passed: string;
       rewrite: string;
       atTeacher: string;
+      selfCheck: string;
     };
     /** Block 7. */
     nextClass: {

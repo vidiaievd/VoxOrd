@@ -62,6 +62,7 @@ describe('statusTag', () => {
     expect(statusTag('approved')).toEqual({ key: 'today.status.passed', variant: 'accent' });
     expect(statusTag('returned')).toEqual({ key: 'today.status.rewrite', variant: 'outline' });
     expect(statusTag('pending')).toEqual({ key: 'today.status.atTeacher', variant: 'neutral' });
+    expect(statusTag('self')).toEqual({ key: 'today.status.selfCheck', variant: 'outline' });
   });
 });
 

@@ -121,7 +121,7 @@ describe('TeacherFeedback (block 6)', () => {
   afterAll(() => jest.useRealTimers());
 
   it('offers to go over the latest review, in C, when the server says yes', () => {
-    mockSubmissions = { items: items(), pendingCount: 0, pendingCapped: false };
+    mockSubmissions = { items: items(), pendingCount: 0, pendingCapped: false, self: [] };
     const latest = latestSchoolFeedback(mockSubmissions.items)!;
     const ctx: AssistContext = { kind: 'submission', attemptId: latest.attemptId, exerciseId: latest.exerciseId };
     mockOpen.add(contextKey(ctx));
@@ -135,7 +135,7 @@ describe('TeacherFeedback (block 6)', () => {
   });
 
   it('has no link outside C, nor where the server says no', () => {
-    mockSubmissions = { items: items(), pendingCount: 0, pendingCapped: false };
+    mockSubmissions = { items: items(), pendingCount: 0, pendingCapped: false, self: [] };
     expect(texts(render(<TeacherFeedback offline={false} offerAssist onNavigate={jest.fn()} />))).not.toContain(discuss);
     const latest = latestSchoolFeedback(mockSubmissions.items)!;
     mockOpen.add(contextKey({ kind: 'submission', attemptId: latest.attemptId, exerciseId: latest.exerciseId }));

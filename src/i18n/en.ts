@@ -189,6 +189,12 @@ export const en: Translations = {
       open: 'Open the review',
       rewrite: 'Rewrite',
     },
+    selfCheck: {
+      title: 'Self-check',
+      body: 'Rate how it went — your rating decides when the work comes back for review.',
+      more: 'and {count} more',
+      rate: 'Rate',
+    },
     suggest: {
       title: 'Ask the assistant',
       unit: 'What matters most in “{unit}”?',
@@ -210,6 +216,7 @@ export const en: Translations = {
       passed: 'Passed',
       rewrite: 'Rewrite',
       atTeacher: 'With the teacher',
+      selfCheck: 'Self-check',
     },
     nextClass: {
       title: 'Next class',

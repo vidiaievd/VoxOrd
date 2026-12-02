@@ -10,6 +10,7 @@ export type HomeBlockId =
   | 'review'
   | 'teacherFeedback'
   | 'aiReviewed'
+  | 'selfCheck'
   | 'nextClass'
   | 'assignment'
   | 'goal'
@@ -43,11 +44,22 @@ export const HOME_LAYOUT: Record<HomeVariant, readonly HomeBlockId[]> = {
     'resume',
     'review',
     'teacherFeedback',
+    'selfCheck',
     'nextClass',
     ...(HOME_SHOW_ASSIGNMENT ? (['assignment'] as const) : []),
     'workOnThis',
   ],
-  solo: ['offline', 'header', 'resume', 'review', 'goal', 'soloWriting', 'workOnThis', 'catalogPicks'],
+  solo: [
+    'offline',
+    'header',
+    'resume',
+    'review',
+    'selfCheck',
+    'goal',
+    'soloWriting',
+    'workOnThis',
+    'catalogPicks',
+  ],
   school_ai: [
     'offline',
     'header',
@@ -56,13 +68,26 @@ export const HOME_LAYOUT: Record<HomeVariant, readonly HomeBlockId[]> = {
     'resume',
     'review',
     'teacherFeedback',
+    'selfCheck',
     'nextClass',
     'assignment',
   ],
   // «Writing and speaking» here too: a learner on the free plan has «Check» (`ai.practice`) and so
   // is solo_ai, yet nobody reviews their hand-in (platform plan 91, 1a.5). Left out by the screen
   // when the model reviews hand-ins itself (`ai.review_direct`).
-  solo_ai: ['offline', 'header', 'aiPlan', 'aiReviewed', 'soloWriting', 'assistSuggestions', 'aiCredits'],
+  //
+  // «Self-check» in every variant (plan 96, П-15): a school's learner may have work handed in
+  // before the school, which nobody reviews either.
+  solo_ai: [
+    'offline',
+    'header',
+    'aiPlan',
+    'aiReviewed',
+    'selfCheck',
+    'soloWriting',
+    'assistSuggestions',
+    'aiCredits',
+  ],
 };
 
 /** What stands in for a block that has nothing: no plan for today means Continue and Review. */

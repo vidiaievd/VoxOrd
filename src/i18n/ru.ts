@@ -197,6 +197,12 @@ export const ru: Translations = {
       open: 'Открыть разбор',
       rewrite: 'Переписать',
     },
+    selfCheck: {
+      title: 'Самопроверка',
+      body: 'Оцените, как получилось, — от оценки зависит, когда работа вернётся на повторение.',
+      more: 'и ещё {count}',
+      rate: 'Оценить',
+    },
     suggest: {
       title: 'Спросить помощника',
       unit: 'Что главное в «{unit}»?',
@@ -218,6 +224,7 @@ export const ru: Translations = {
       passed: 'Зачтено',
       rewrite: 'На перезапись',
       atTeacher: 'У преподавателя',
+      selfCheck: 'Самопроверка',
     },
     nextClass: {
       title: 'Следующее занятие',

@@ -2,6 +2,7 @@ import { ApiError, apiClient } from './client';
 import { isRecord, isString, stringOrNull } from './guards';
 import { isServerOutOfReach } from './isNetworkError';
 import type { ProvisionalVerdict } from './exercises';
+import { readSelfRating, type SelfRating } from './learnerKey';
 
 /* ─────────────────────────────────────────────────────────────────────────
  * The learner's work that went to a reviewer (mobile redesign 02, step 5).
@@ -15,11 +16,15 @@ import type { ProvisionalVerdict } from './exercises';
  * `pending` row as `provisional` (a teacher will still read it), and on a closed one as a
  * model's decision with `acceptedAtTerm` when the term ran out with no teacher's answer.
  *
+ * Work nobody reviews (plan 96, П-15): the engine lists a learner's `NO_REVIEWER` hand-ins as
+ * `self`, with the learner's own `selfRating` (null until they rate it). Today's «Self-check»
+ * block asks for the rating of the ones still unrated.
+ *
  * Teachers' names come from user-profile-service `GET /api/v1/profiles?userIds=`, as the
  * web's BFF joins them; a name that cannot be read leaves the review without one.
  * ────────────────────────────────────────────────────────────────────── */
 
-export type SubmissionStatus = 'pending' | 'returned' | 'approved';
+export type SubmissionStatus = 'pending' | 'returned' | 'approved' | 'self';
 
 export interface SubmissionDecision {
   verdict: 'approved' | 'returned';
@@ -56,6 +61,8 @@ export interface Submission {
   /** A model's verdict waiting for the school's teacher (plan 80); only on `pending` rows. */
   provisional: ProvisionalVerdict | null;
   canResubmit: boolean;
+  /** The learner's own rating of a `self` row; null until rated, and on every other row. */
+  selfRating: SelfRating | null;
 }
 
 /** What Today keeps of the list: the newest page, and how much is waiting for a reviewer. */
@@ -64,6 +71,11 @@ export interface MySubmissions {
   pendingCount: number;
   /** The waiting count reached the page ceiling: there may be more than `pendingCount`. */
   pendingCapped: boolean;
+  /**
+   * The newest work nobody reviews (`self`), rated or not. Empty when the engine predates the
+   * status; absent from a list cached before it (plan 96, step 20b) — read it as empty.
+   */
+  self: Submission[];
 }
 
 const PATH = '/api/v1/attempts/mine';
@@ -73,8 +85,10 @@ export const RECENT_PAGE = 50;
 export const PENDING_PAGE = 100;
 /** A review older than this is not news on Today. */
 export const FEEDBACK_HORIZON_DAYS = 14;
+/** Self-check work read for the «Self-check» block. */
+export const SELF_PAGE = 50;
 
-const STATUSES: readonly string[] = ['pending', 'returned', 'approved'];
+const STATUSES: readonly string[] = ['pending', 'returned', 'approved', 'self'];
 
 function isIsoDate(value: unknown): value is string {
   return isString(value) && !Number.isNaN(Date.parse(value));
@@ -147,6 +161,7 @@ export function parseSubmission(raw: unknown): Submission | null {
     decision,
     provisional: raw.status === 'pending' ? parseProvisional(raw.provisional) : null,
     canResubmit: raw.canResubmit === true,
+    selfRating: raw.status === 'self' ? readSelfRating(raw.selfRating) : null,
   };
 }
 
@@ -174,20 +189,38 @@ async function teacherNames(userIds: readonly string[]): Promise<Map<string, str
 }
 
 /**
- * The newest page and the waiting count, with teachers' names. Throws when the engine is out
- * of reach, so a cached answer stays (offline: «show the cache»); a refusal or a malformed
- * answer is `null` — nothing to show.
+ * The self-check page. Tolerant on its own: an engine that predates `self` answers 400, and a
+ * refusal of this one list must not take the reviews away — it is then simply empty. Out of
+ * reach still throws, as the other two would.
+ */
+async function selfPage(): Promise<Submission[]> {
+  try {
+    const raw = await apiClient.get<unknown>(PATH, { query: { status: 'self', limit: SELF_PAGE } });
+    return (parseSubmissionsPage(raw) ?? []).filter((s) => s.status === 'self');
+  } catch (e) {
+    if (isServerOutOfReach(e) || !(e instanceof ApiError)) throw e;
+    return [];
+  }
+}
+
+/**
+ * The newest page, the waiting count and the self-check page, with teachers' names. Throws
+ * when the engine is out of reach, so a cached answer stays (offline: «show the cache»); a
+ * refusal or a malformed answer of the main two is `null` — nothing to show.
  */
 export async function getMySubmissions(): Promise<MySubmissions | null> {
   let recent: Submission[] | null;
   let pending: Submission[] | null;
+  let self: Submission[];
   try {
-    const [recentRaw, pendingRaw] = await Promise.all([
+    const [recentRaw, pendingRaw, selfRows] = await Promise.all([
       apiClient.get<unknown>(PATH, { query: { limit: RECENT_PAGE } }),
       apiClient.get<unknown>(PATH, { query: { status: 'pending', limit: PENDING_PAGE } }),
+      selfPage(),
     ]);
     recent = parseSubmissionsPage(recentRaw);
     pending = parseSubmissionsPage(pendingRaw);
+    self = selfRows;
   } catch (e) {
     if (isServerOutOfReach(e) || !(e instanceof ApiError)) throw e;
     return null;
@@ -202,7 +235,18 @@ export async function getMySubmissions(): Promise<MySubmissions | null> {
       ? { ...s, decision: { ...s.decision, byName: names.get(s.decision.byUserId) ?? null } }
       : s,
   );
-  return { items, pendingCount: pending.length, pendingCapped: pending.length >= PENDING_PAGE };
+  return { items, pendingCount: pending.length, pendingCapped: pending.length >= PENDING_PAGE, self };
+}
+
+/** Rows the «Self-check» block shows at most; the rest is «and N more». */
+export const SELF_CHECK_MAX = 3;
+
+/**
+ * Self-check work still waiting for the learner's rating, newest first (the engine's order).
+ * A list cached before `self` existed has none.
+ */
+export function unratedSelfChecks(submissions: Pick<MySubmissions, 'self'> | null): Submission[] {
+  return (submissions?.self ?? []).filter((s) => s.status === 'self' && s.selfRating === null);
 }
 
 /**

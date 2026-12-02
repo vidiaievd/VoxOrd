@@ -197,6 +197,12 @@ export const uk: Translations = {
       open: 'Відкрити розбір',
       rewrite: 'Переписати',
     },
+    selfCheck: {
+      title: 'Самоперевірка',
+      body: 'Оцініть, як вийшло, — від оцінки залежить, коли робота повернеться на повторення.',
+      more: 'і ще {count}',
+      rate: 'Оцінити',
+    },
     suggest: {
       title: 'Запитати помічника',
       unit: 'Що головне в «{unit}»?',
@@ -218,6 +224,7 @@ export const uk: Translations = {
       passed: 'Зараховано',
       rewrite: 'На переписування',
       atTeacher: 'У викладача',
+      selfCheck: 'Самоперевірка',
     },
     nextClass: {
       title: 'Наступне заняття',
