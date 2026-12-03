@@ -11,6 +11,7 @@ import { SettingsScreen } from '../screens/SettingsScreen';
 import { AccountScreen } from '../screens/AccountScreen';
 import { DeleteAccountScreen } from '../screens/DeleteAccountScreen';
 import { EditNameScreen } from '../screens/EditNameScreen';
+import { IntakeEditScreen } from '../screens/OnboardingScreen/IntakeEditScreen';
 import { SchoolScreen } from '../screens/SchoolScreen';
 import { SubscriptionScreen } from '../screens/SubscriptionScreen';
 import { AppLanguageScreen } from '../screens/AppLanguageScreen';
@@ -504,12 +505,16 @@ function Navigator() {
           <AccountScreen
             onBack={goBack}
             onEditName={() => navigateTo({ name: 'EditName' })}
+            onEditIntake={() => navigateTo({ name: 'Intake' })}
             onDeleteAccount={() => navigateTo({ name: 'DeleteAccount' })}
           />
         );
 
       case 'EditName':
         return <EditNameScreen onBack={goBack} />;
+
+      case 'Intake':
+        return <IntakeEditScreen onBack={goBack} />;
 
       case 'DeleteAccount':
         return <DeleteAccountScreen onBack={goBack} />;

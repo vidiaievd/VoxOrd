@@ -131,6 +131,8 @@ export type Screen =
   | { name: 'AppLanguage' }
   | { name: 'Account' }
   | { name: 'EditName' }
+  /** The onboarding questionnaire, edited (plan 97, step 17). */
+  | { name: 'Intake' }
   | { name: 'DeleteAccount' }
   | { name: 'Subscription' }
   | { name: 'School'; schoolId: string; groupId?: string };
@@ -167,6 +169,7 @@ export function backTarget(screen: Screen): Screen | null {
     case 'AppLanguage':
       return { name: 'Settings' };
     case 'EditName':
+    case 'Intake':
     case 'DeleteAccount':
       return { name: 'Account' };
     case 'CourseHome':

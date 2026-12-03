@@ -36,6 +36,7 @@ const CASES: {
   AppLanguage: [[{ name: 'AppLanguage' }, { name: 'Settings' }, 'Profile']],
   Account: [[{ name: 'Account' }, { name: 'Profile' }, 'Profile']],
   EditName: [[{ name: 'EditName' }, { name: 'Account' }, 'Profile']],
+  Intake: [[{ name: 'Intake' }, { name: 'Account' }, 'Profile']],
   DeleteAccount: [
     [{ name: 'DeleteAccount' }, { name: 'Account' }, 'Profile'],
   ],

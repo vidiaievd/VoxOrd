@@ -64,13 +64,17 @@ async function pressButton(labelKey: string) {
 }
 const shown = () => JSON.stringify(r.toJSON());
 
-async function mount(onSaved = jest.fn(), mode: 'onboarding' | 'edit' = 'onboarding') {
+async function mount(
+  onSaved = jest.fn(),
+  mode: 'onboarding' | 'edit' = 'onboarding',
+  initialDraft = draftFromIntake(null, { displayName: '', uiLocale: 'ru' }),
+) {
   await act(async () => {
     r = ReactTestRenderer.create(
       <IntakeFlow
         mode={mode}
         userId="u1"
-        initialDraft={draftFromIntake(null, { displayName: '', uiLocale: 'ru' })}
+        initialDraft={initialDraft}
         catalog={['nb']}
         onSaved={onSaved}
         onCancel={mode === 'edit' ? jest.fn() : undefined}
@@ -166,5 +170,34 @@ describe('IntakeFlow (plan 97, step 16)', () => {
     expect(mockToast).toHaveBeenCalledWith('intake.saveFailed');
     expect(shown()).toContain('intake.rhythm.title');
     expect(mockStorage.has('done:u1')).toBe(false);
+  });
+
+  it('edits a saved questionnaire from the profile: «Save» at the end, no done screen (step 17)', async () => {
+    const saved = {
+      onboardingCompletedAt: '2026-12-01T10:00:00Z',
+      displayName: 'Olena',
+      uiLocale: 'uk',
+      explanationLanguage: 'uk',
+      nativeLanguage: 'uk',
+      languages: [{ code: 'nb', level: 'A2' as const, goal: 'life' as const, goalDetail: null, goalNote: null, deadline: null }],
+      languagesOfInterest: [],
+      interests: ['travel'],
+      interestNote: null,
+      dailyGoalMin: 15,
+    };
+    mockSave.mockImplementation(async (input) => ({ ...saved, ...input }));
+    const onSaved = await mount(jest.fn(), 'edit', draftFromIntake(saved, { displayName: '', uiLocale: 'ru' }));
+
+    for (let i = 0; i < 5; i++) await pressButton('intake.next');
+    // The settings' 15 minutes stay on offer.
+    expect(shown()).toContain('intake.rhythm.option {\\"minutes\\":15}');
+    await pressButton('intake.save');
+
+    expect(mockSave.mock.calls[0][0]).toMatchObject({ dailyGoalMin: 15, interests: ['travel'] });
+    expect(onSaved).toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith('intake.saved');
+    expect(shown()).not.toContain('intake.done.title');
+    // Editing keeps no draft of its own.
+    expect(mockStorage.has('draft:u1')).toBe(false);
   });
 });
