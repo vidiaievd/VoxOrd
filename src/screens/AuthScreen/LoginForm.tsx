@@ -4,27 +4,38 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
 } from 'react-native';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
-import { ColorScheme } from '../../theme/colors';
 import { authService, MfaNotSupportedError } from '../../api/auth';
 import { ApiError } from '../../api/client';
 import { useModal } from '../../providers/ModalProvider';
 import { biometryAvailable, setBiometricSignIn } from '../../api/biometric';
 import { biometricStore } from '../../store/biometricStore';
 import { useToast } from '../../components/ui';
+import { webPageUrl } from '../../lib/legal';
+import { makeFormStyles } from './formStyles';
 
-export function LoginForm() {
-  const { t } = useTranslation();
+interface Props {
+  /** The address to start from — the one just confirmed or registered. */
+  initialEmail?: string;
+  /** Shown above the fields (the address turned out confirmed: sign in). */
+  notice?: string | null;
+  onCreateAccount?: () => void;
+  /** The password was right but the address is not confirmed yet: ask for the code. */
+  onNeedsVerification?: (email: string) => void;
+}
+
+export function LoginForm({ initialEmail = '', notice, onCreateAccount, onNeedsVerification }: Props = {}) {
+  const { t, language } = useTranslation();
   const { colors } = useTheme();
-  const styles = makeStyles(colors);
+  const styles = makeFormStyles(colors);
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +72,8 @@ export function LoginForm() {
     } catch (e) {
       if (e instanceof MfaNotSupportedError) {
         setError(t('courses.loginMfaNotSupported'));
+      } else if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED' && onNeedsVerification) {
+        onNeedsVerification(email.trim());
       } else if (e instanceof ApiError) {
         setError(e.message);
       } else {
@@ -77,6 +90,7 @@ export function LoginForm() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <View style={styles.form}>
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
         <TextInput
           style={styles.input}
           value={email}
@@ -118,51 +132,26 @@ export function LoginForm() {
             <Text style={styles.buttonText}>{t('courses.loginSubmit')}</Text>
           )}
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.centered}
+          // Reset happens on the website (plan 97, Р1): the letter's link leads there anyway.
+          onPress={() => Linking.openURL(webPageUrl(language, 'forgot-password')).catch(() => {})}
+          accessibilityRole="link"
+          testID="login-forgot-password"
+        >
+          <Text style={styles.link}>{t('auth.signIn.forgotPassword')}</Text>
+        </TouchableOpacity>
+
+        {onCreateAccount && (
+          <View style={styles.linkRow}>
+            <Text style={styles.linkRowText}>{t('auth.signIn.noAccount')}</Text>
+            <Text style={styles.link} onPress={onCreateAccount} accessibilityRole="button" testID="login-create-account">
+              {t('auth.signIn.createAccount')}
+            </Text>
+          </View>
+        )}
       </View>
     </KeyboardAvoidingView>
   );
 }
-
-const makeStyles = (colors: ColorScheme) =>
-  StyleSheet.create({
-    flex: {
-      flex: 1,
-      justifyContent: 'center',
-    },
-    form: {
-      paddingHorizontal: 24,
-    },
-    input: {
-      backgroundColor: colors.backgroundInput,
-      borderRadius: 12,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      fontSize: 15,
-      color: colors.textPrimary,
-      marginBottom: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    error: {
-      color: colors.danger,
-      fontSize: 13,
-      marginBottom: 12,
-      lineHeight: 18,
-    },
-    button: {
-      backgroundColor: colors.accent,
-      borderRadius: 12,
-      paddingVertical: 14,
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: 48,
-    },
-    buttonDisabled: {
-      opacity: 0.5,
-    },
-    buttonText: {
-      color: colors.textInverted,
-      fontSize: 15,
-      fontWeight: '700',
-    },
-  });

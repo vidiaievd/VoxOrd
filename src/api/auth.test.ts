@@ -1,4 +1,5 @@
-import { authService, MfaNotSupportedError } from './auth';
+import { authService, MfaNotSupportedError, VerifyCodeError } from './auth';
+import { PRIVACY_VERSION, TERMS_VERSION } from '../lib/legal';
 import { apiClient } from './client';
 import { apiSettingsStore } from '../store/apiSettingsStore';
 import { authStore } from '../store/authStore';
@@ -172,6 +173,90 @@ describe('authService', () => {
         status: 401,
       });
       expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('registration (plan 97)', () => {
+    function bodyOf(fetchMock: jest.Mock, n = 0) {
+      const init = (fetchMock.mock.calls[n] as unknown[])[1] as RequestInit;
+      return JSON.parse(String(init.body));
+    }
+
+    it('registers a student from the phone with the consent versions and the letters\' language', async () => {
+      const fetchMock = routeFetch({ '/auth/register': () => jsonResponse(201, { userId: 'u', email: 'a@b.c' }) });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      await authService.register({ email: 'a@b.c', password: 'Lang-Norsk-2026', locale: 'uk' });
+
+      expect(bodyOf(fetchMock)).toEqual({
+        email: 'a@b.c',
+        password: 'Lang-Norsk-2026',
+        role: 'student',
+        clientType: 'mobile',
+        locale: 'uk',
+        consent: { termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION },
+        ageConfirmed: true,
+      });
+      // No session before the address is confirmed.
+      expect(authStore.getState().status).not.toBe('signedIn');
+      expect(Keychain.setGenericPassword).not.toHaveBeenCalled();
+    });
+
+    it('leaves out a language the letters are not written in', async () => {
+      const fetchMock = routeFetch({ '/auth/register': () => jsonResponse(201, {}) });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      await authService.register({ email: 'a@b.c', password: 'x', locale: 'de' });
+
+      expect(bodyOf(fetchMock)).not.toHaveProperty('locale');
+    });
+
+    it('opens a mobile session with the code from the letter', async () => {
+      const fetchMock = routeFetch({ '/auth/email/verify/code': () => jsonResponse(200, tokensResponse()) });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      await authService.verifyEmailCode('a@b.c', '123456');
+
+      expect(bodyOf(fetchMock)).toEqual({ email: 'a@b.c', code: '123456', clientType: 'mobile' });
+      expect(authStore.getState().status).toBe('signedIn');
+      expect(Keychain.setGenericPassword).toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ code: 'VERIFICATION_CODE_INVALID', attemptsLeft: 3 }, 400, { kind: 'invalid', attemptsLeft: 3 }],
+      // The last wrong try burns the code: ask for a new letter, not for another try.
+      [{ code: 'VERIFICATION_CODE_INVALID', attemptsLeft: 0 }, 400, { kind: 'expired' }],
+      [{ code: 'VERIFICATION_CODE_EXPIRED' }, 400, { kind: 'expired' }],
+      [{ code: 'VERIFICATION_CODE_UNAVAILABLE' }, 503, { kind: 'unavailable' }],
+      [{ code: 'EMAIL_ALREADY_VERIFIED' }, 409, { kind: 'signIn' }],
+      [{ code: 'SIGN_IN_REQUIRED' }, 409, { kind: 'signIn' }],
+    ])('words the refusal %j', async (body, status, refusal) => {
+      globalThis.fetch = routeFetch({ '/auth/email/verify/code': () => jsonResponse(status, body) }) as unknown as typeof fetch;
+
+      const error = await authService.verifyEmailCode('a@b.c', '000000').catch((e) => e);
+
+      expect(error).toBeInstanceOf(VerifyCodeError);
+      expect((error as VerifyCodeError).refusal).toEqual(refusal);
+      expect(authStore.getState().status).not.toBe('signedIn');
+    });
+
+    it('passes a blocked account on as it came', async () => {
+      globalThis.fetch = routeFetch({
+        '/auth/email/verify/code': () => jsonResponse(403, { code: 'ACCOUNT_BLOCKED' }),
+      }) as unknown as typeof fetch;
+
+      await expect(authService.verifyEmailCode('a@b.c', '000000')).rejects.toMatchObject({ code: 'ACCOUNT_BLOCKED' });
+    });
+
+    it('asks for a new letter without a session', async () => {
+      const fetchMock = routeFetch({ '/auth/email/verify/resend': () => ({ status: 204, ok: true, text: async () => '' }) as Response });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      await authService.resendVerification('a@b.c');
+
+      expect(bodyOf(fetchMock)).toEqual({ email: 'a@b.c', clientType: 'mobile' });
+      const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+      expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
     });
   });
 

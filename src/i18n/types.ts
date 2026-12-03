@@ -16,6 +16,57 @@ export interface Translations {
       offerLater: string;
       settingLabel: string;
     };
+    /** Signing in, from the screen before the app (plan 97: links to the other ways in). */
+    signIn: {
+      forgotPassword: string;
+      noAccount: string;
+      createAccount: string;
+      notVerified: string; // '{email}'
+    };
+    /** Creating a learner's account in the app (plan 97, step 14). */
+    register: {
+      title: string;
+      email: string;
+      password: string;
+      showPassword: string;
+      hidePassword: string;
+      passwordHint: string;
+      acceptTerms: string; // '{terms}', '{privacy}' — the two links' words below
+      terms: string;
+      privacy: string;
+      ageConfirmed: string;
+      submit: string;
+      haveAccount: string;
+      signIn: string;
+      teacherNote: string;
+      problem: {
+        emailInvalid: string;
+        passwordWeak: string;
+        termsRequired: string;
+        ageRequired: string;
+        emailTaken: string;
+        refused: string;
+        offline: string;
+      };
+    };
+    /** «Check your email»: the six-digit code from the letter (plan 97, step 15). */
+    verify: {
+      title: string;
+      sentTo: string; // '{email}'
+      codeLabel: string;
+      submit: string;
+      resend: string;
+      resendIn: string; // '{seconds}'
+      resent: string;
+      changeEmail: string;
+      backToSignIn: string;
+      linkFallback: string;
+      invalid: PluralForms; // '{count}' tries left
+      expired: string;
+      unavailable: string;
+      signInRequired: string;
+      offline: string;
+    };
     subtitle: string;
     offlineTitle: string;
     offlineBody: string;

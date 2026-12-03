@@ -4,10 +4,57 @@ import { clearRefreshToken, loadRefreshToken, saveRefreshToken, BiometricLockedE
 import { clearSessionUser, loadSessionUser, saveSessionUser } from './sessionUser';
 import { authStore, AuthUser } from '../store/authStore';
 import type { AuthTokensResponse } from './types';
+import { PRIVACY_VERSION, TERMS_VERSION } from '../lib/legal';
 
 const LOGIN_PATH = '/api/v1/auth/login';
 const REFRESH_PATH = '/api/v1/auth/refresh';
 const LOGOUT_PATH = '/api/v1/auth/logout';
+const REGISTER_PATH = '/api/v1/auth/register';
+const VERIFY_CODE_PATH = '/api/v1/auth/email/verify/code';
+const RESEND_PATH = '/api/v1/auth/email/verify/resend';
+
+/** Languages auth writes its letters in (plan 97, Р9); any other is dropped by the server. */
+const LETTER_LOCALES = ['uk', 'ru', 'nb', 'en'];
+
+/**
+ * Why a code did not open the session (plan 97, §3). `invalid` — a wrong code, `attemptsLeft`
+ * tries left; `expired` — none left, too old or never sent: a new letter is needed;
+ * `unavailable` — the code store is down (the link in the letter still works); `signIn` — the
+ * address is confirmed already (or sits behind 2FA): sign in with the password.
+ */
+export type VerifyCodeRefusal =
+  | { kind: 'invalid'; attemptsLeft: number }
+  | { kind: 'expired' }
+  | { kind: 'unavailable' }
+  | { kind: 'signIn' };
+
+export class VerifyCodeError extends Error {
+  constructor(readonly refusal: VerifyCodeRefusal) {
+    super(`VERIFY_CODE_${refusal.kind.toUpperCase()}`);
+    this.name = 'VerifyCodeError';
+  }
+}
+
+/** A refusal of `email/verify/code` in words the screen can branch on; null — not one of them. */
+export function verifyCodeRefusal(e: unknown): VerifyCodeRefusal | null {
+  if (!(e instanceof ApiError)) return null;
+  switch (e.code) {
+    case 'VERIFICATION_CODE_INVALID': {
+      const left = (e.body as { attemptsLeft?: unknown } | null)?.attemptsLeft;
+      const attemptsLeft = typeof left === 'number' ? left : 0;
+      return attemptsLeft > 0 ? { kind: 'invalid', attemptsLeft } : { kind: 'expired' };
+    }
+    case 'VERIFICATION_CODE_EXPIRED':
+      return { kind: 'expired' };
+    case 'VERIFICATION_CODE_UNAVAILABLE':
+      return { kind: 'unavailable' };
+    case 'EMAIL_ALREADY_VERIFIED':
+    case 'SIGN_IN_REQUIRED':
+      return { kind: 'signIn' };
+    default:
+      return null;
+  }
+}
 
 /**
  * Thrown when the account has 2FA enabled. The login endpoint answers with an
@@ -91,6 +138,55 @@ class AuthService {
 
     await this.applyTokens(res);
     return { deletionCancelled: res.deletionCancelled === true };
+  }
+
+  /**
+   * Creates a learner's account (plan 97, step 14). The app registers students only; the consent
+   * carries the versions of the texts the learner saw (`lib/legal`), and the interface language
+   * goes along so the letters come in it. No session: the address is confirmed first, by the
+   * code from the letter (`verifyEmailCode`).
+   */
+  async register(input: { email: string; password: string; locale: string }): Promise<void> {
+    await apiClient.post(
+      REGISTER_PATH,
+      {
+        email: input.email,
+        password: input.password,
+        role: 'student',
+        clientType: 'mobile',
+        ...(LETTER_LOCALES.includes(input.locale) ? { locale: input.locale } : {}),
+        consent: { termsVersion: TERMS_VERSION, privacyVersion: PRIVACY_VERSION },
+        ageConfirmed: true,
+      },
+      { skipAuth: true },
+    );
+  }
+
+  /**
+   * Confirms the address with the six-digit code and opens a mobile session (plan 97, step 15).
+   * A refusal the screen words comes as `VerifyCodeError`; anything else as it was thrown.
+   */
+  async verifyEmailCode(email: string, code: string): Promise<void> {
+    let tokens: AuthTokensResponse;
+    try {
+      tokens = await apiClient.post<AuthTokensResponse>(
+        VERIFY_CODE_PATH,
+        { email, code, clientType: 'mobile' },
+        { skipAuth: true },
+      );
+    } catch (e) {
+      const refusal = verifyCodeRefusal(e);
+      throw refusal ? new VerifyCodeError(refusal) : e;
+    }
+    await this.applyTokens(tokens);
+  }
+
+  /**
+   * Asks for a new letter — a new code and link. The server answers the same whatever the
+   * address, and sends nothing within a minute of the last letter.
+   */
+  async resendVerification(email: string): Promise<void> {
+    await apiClient.post(RESEND_PATH, { email, clientType: 'mobile' }, { skipAuth: true });
   }
 
   /**

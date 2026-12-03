@@ -6,10 +6,16 @@ const DEFAULT_BASE_URL = 'http://10.0.2.2:80';
 
 export interface ApiSettings {
   baseUrl: string;
+  /**
+   * The web client's address — the pages the app opens in the browser (terms, password reset).
+   * Empty: worked out from `baseUrl` (`lib/legal.ts` `webBaseUrl`).
+   */
+  webBaseUrl: string;
 }
 
 const DEFAULT_API_SETTINGS: ApiSettings = {
   baseUrl: DEFAULT_BASE_URL,
+  webBaseUrl: '',
 };
 
 const storage = createAsyncStorage('voxord_api_settings');

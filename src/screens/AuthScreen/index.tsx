@@ -8,6 +8,14 @@ import { useAuth } from '../../hooks/useAuth';
 import { usePendingSyncOf } from '../../hooks/usePendingSync';
 import { authService } from '../../api/auth';
 import { LoginForm } from './LoginForm';
+import { RegisterForm } from './RegisterForm';
+import { VerifyEmailForm } from './VerifyEmailForm';
+
+/** Which way in is on screen (plan 97): the password, a new account, or the code from the letter. */
+type Mode =
+  | { kind: 'signIn'; email?: string; confirmed?: boolean }
+  | { kind: 'register' }
+  | { kind: 'verify'; email: string; justSent: boolean };
 
 /**
  * What stands before the app until there is a session: the stored one coming back, a way to
@@ -26,6 +34,7 @@ export function AuthScreen() {
   const styles = makeStyles(colors);
   const { status, offline, endedSession } = useAuth();
   const [retrying, setRetrying] = useState(false);
+  const [mode, setMode] = useState<Mode>({ kind: 'signIn' });
   const unsent = usePendingSyncOf(endedSession?.id ?? null);
 
   const retry = async () => {
@@ -39,7 +48,8 @@ export function AuthScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.brand}>
+      {/* The longer forms keep the brand small, so the fields fit above the keyboard. */}
+      <View style={[styles.brand, mode.kind !== 'signIn' && styles.brandCompact]}>
         <Text style={styles.title}>VoxOrd</Text>
         <Text style={styles.subtitle}>{t('auth.subtitle')}</Text>
       </View>
@@ -80,7 +90,7 @@ export function AuthScreen() {
         </View>
       ) : (
         <>
-          {endedSession && (
+          {mode.kind === 'signIn' && endedSession && (
             <View style={styles.notice} accessibilityRole="alert" testID="session-ended-notice">
               <Text style={styles.noticeTitle}>{t('auth.sessionEndedTitle')}</Text>
               <Text style={styles.noticeBody}>
@@ -92,7 +102,27 @@ export function AuthScreen() {
               </Text>
             </View>
           )}
-          <LoginForm />
+          {mode.kind === 'register' ? (
+            <RegisterForm
+              onRegistered={(email) => setMode({ kind: 'verify', email, justSent: true })}
+              onSignIn={() => setMode({ kind: 'signIn' })}
+            />
+          ) : mode.kind === 'verify' ? (
+            <VerifyEmailForm
+              email={mode.email}
+              justSent={mode.justSent}
+              onChangeEmail={() => setMode({ kind: 'register' })}
+              onSignIn={(confirmed) => setMode({ kind: 'signIn', email: mode.email, confirmed })}
+            />
+          ) : (
+            <LoginForm
+              key={mode.email ?? ''}
+              initialEmail={mode.email}
+              notice={mode.confirmed ? t('auth.verify.signInRequired') : null}
+              onCreateAccount={() => setMode({ kind: 'register' })}
+              onNeedsVerification={(email) => setMode({ kind: 'verify', email, justSent: false })}
+            />
+          )}
         </>
       )}
     </SafeAreaView>
@@ -109,6 +139,9 @@ const makeStyles = (colors: ColorScheme) =>
       alignItems: 'center',
       paddingTop: 72,
       paddingHorizontal: 24,
+    },
+    brandCompact: {
+      paddingTop: 24,
     },
     title: {
       fontSize: 34,
