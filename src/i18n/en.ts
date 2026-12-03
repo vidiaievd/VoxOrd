@@ -1,6 +1,8 @@
 import { Translations } from './types';
+import { intakeEn } from './intake/en';
 
 export const en: Translations = {
+  intake: intakeEn,
   auth: {
     biometric: {
       promptTitle: 'Sign in to VoxOrd',
