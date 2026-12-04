@@ -151,6 +151,8 @@ export const intakeUk: IntakeTranslations = {
     "reminderAt": "О",
     "permissionDenied": "Сповіщення VoxOrd вимкнено. Увімкніть їх у налаштуваннях телефона — час збережено.",
     "notScheduled": "Час збережено. Нагадування запрацюють з оновленням застосунку.",
+    "inexact": "Android може надіслати нагадування із запізненням до години.",
+    "allowExact": "Увімкнути точний час",
     "notificationTitle": "Час позайматися",
     "notificationBody": "{minutes} хвилин сьогодні — потроху щодня найкраще.",
     "channelName": "Нагадування про заняття"

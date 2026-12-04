@@ -63,5 +63,8 @@ jest.mock('@notifee/react-native', () => ({
     createChannel: jest.fn(async (channel) => channel.id),
     createTriggerNotification: jest.fn(async (notification) => notification.id),
     cancelTriggerNotification: jest.fn(async () => undefined),
+    // Exact alarms not allowed unless a test says so (platform plan 91, OQ-136).
+    getNotificationSettings: jest.fn(async () => ({ android: { alarm: 0 } })),
+    openAlarmPermissionSettings: jest.fn(async () => undefined),
   },
 }));

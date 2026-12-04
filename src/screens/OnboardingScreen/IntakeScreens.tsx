@@ -416,6 +416,8 @@ export function RhythmScreen({
   reminder,
   onReminderChange,
   reminderNote,
+  inexact = false,
+  onAllowExact,
 }: {
   draft: StudentIntakeDraft;
   patch: Patch;
@@ -425,6 +427,12 @@ export function RhythmScreen({
   onReminderChange: (next: ReminderSetting) => void;
   /** Why the reminder will not ring (permission refused, no scheduler yet); null — nothing to say. */
   reminderNote: string | null;
+  /**
+   * Android may ring this reminder up to an hour late: exact alarms are not allowed for the app.
+   * One quiet line with a link to the system screen, no dialog (platform plan 91, OQ-136 (b)).
+   */
+  inexact?: boolean;
+  onAllowExact?: () => void;
 }) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
@@ -485,6 +493,21 @@ export function RhythmScreen({
         <>
           <Gap size={10} />
           <Text style={[typography.secondary, { color: colors.neutral400 }]}>{reminderNote}</Text>
+        </>
+      ) : reminder.enabled && inexact && onAllowExact ? (
+        <>
+          <Gap size={10} />
+          <Text style={[typography.secondary, { color: colors.neutral400 }]}>
+            {t('intake.rhythm.inexact')}{' '}
+            <Text
+              style={{ color: colors.accent300, textDecorationLine: 'underline' }}
+              onPress={onAllowExact}
+              accessibilityRole="link"
+              testID="intake-reminder-exact"
+            >
+              {t('intake.rhythm.allowExact')}
+            </Text>
+          </Text>
         </>
       ) : null}
     </View>

@@ -201,3 +201,45 @@ describe('IntakeFlow (plan 97, step 16)', () => {
     expect(mockStorage.has('draft:u1')).toBe(false);
   });
 });
+
+// Platform plan 91, 1.8-73 / OQ-136 (b): an inexact reminder may ring up to an hour late.
+describe('RhythmScreen — exact time of the reminder', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { RhythmScreen } = require('./IntakeScreens') as typeof import('./IntakeScreens');
+  const draft = draftFromIntake(null, { displayName: '', uiLocale: 'ru' });
+
+  async function render(props: { enabled: boolean; inexact: boolean; note?: string | null }) {
+    const onAllowExact = jest.fn();
+    await act(async () => {
+      r = ReactTestRenderer.create(
+        <RhythmScreen
+          draft={draft}
+          patch={jest.fn()}
+          problem={null}
+          reminder={{ enabled: props.enabled, hour: 19, minute: 0 }}
+          onReminderChange={jest.fn()}
+          reminderNote={props.note ?? null}
+          inexact={props.inexact}
+          onAllowExact={onAllowExact}
+        />,
+      );
+    });
+    return onAllowExact;
+  }
+
+  it('offers exact time in one quiet line that opens the system screen', async () => {
+    const onAllowExact = await render({ enabled: true, inexact: true });
+    expect(shown()).toContain('intake.rhythm.inexact');
+    await tap('intake-reminder-exact');
+    expect(onAllowExact).toHaveBeenCalled();
+  });
+
+  it('says nothing when exact, when off, or when another note is due', async () => {
+    await render({ enabled: true, inexact: false });
+    expect(shown()).not.toContain('intake.rhythm.inexact');
+    await render({ enabled: false, inexact: true });
+    expect(shown()).not.toContain('intake.rhythm.inexact');
+    await render({ enabled: true, inexact: true, note: 'intake.rhythm.permissionDenied' });
+    expect(shown()).not.toContain('intake.rhythm.inexact');
+  });
+});

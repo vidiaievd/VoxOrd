@@ -1,15 +1,22 @@
+const mockStore = new Map<string, string>();
 jest.mock('@react-native-async-storage/async-storage', () => ({
-  createAsyncStorage: () => ({ getItem: async () => null, setItem: async () => undefined }),
+  createAsyncStorage: () => ({
+    getItem: async (k: string) => mockStore.get(k) ?? null,
+    setItem: async (k: string, v: string) => {
+      mockStore.set(k, v);
+    },
+  }),
 }));
 
-import notifee, { AlarmType, RepeatFrequency, TriggerType } from '@notifee/react-native';
+import { Platform } from 'react-native';
+import notifee, { AlarmType, AndroidNotificationSetting, RepeatFrequency, TriggerType } from '@notifee/react-native';
 import {
   createNotifeeReminderScheduler,
   nextDailyTimestamp,
   REMINDER_CHANNEL_ID,
   REMINDER_NOTIFICATION_ID,
 } from './notifeeReminder';
-import { saveReminder, setReminderScheduler } from './reminder';
+import { refreshReminder, saveReminder, setReminderScheduler } from './reminder';
 
 const mocked = notifee as jest.Mocked<typeof notifee>;
 
@@ -100,5 +107,76 @@ describe('saveReminder through notifee', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     await expect(saveReminder({ enabled: true, hour: 21, minute: 0 }, text)).resolves.toBe(false);
     warn.mockRestore();
+  });
+});
+
+// Platform plan 91, 1.8-73 / OQ-136 (b): an inexact alarm set a day ahead rang 25 minutes late.
+describe('exact when «Alarms & reminders» is allowed', () => {
+  const text = { title: 't', body: 'b' };
+  const now = () => new Date(2026, 11, 4, 10, 0);
+  const alarmIs = (alarm: AndroidNotificationSetting) =>
+    mocked.getNotificationSettings.mockResolvedValue({ android: { alarm } } as never);
+  const lastType = () =>
+    (mocked.createTriggerNotification.mock.calls.at(-1)?.[1] as { alarmManager: { type: AlarmType } }).alarmManager
+      .type;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockStore.clear();
+    jest.replaceProperty(Platform, 'OS', 'android');
+    setReminderScheduler(createNotifeeReminderScheduler(now));
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+  afterAll(() => setReminderScheduler(null));
+
+  it('sets an exact alarm when allowed, and an inexact one when not or unreadable', async () => {
+    const scheduler = createNotifeeReminderScheduler(now);
+    alarmIs(AndroidNotificationSetting.ENABLED);
+    await expect(scheduler.scheduleDaily(19, 0, text)).resolves.toEqual({ exact: true });
+    expect(lastType()).toBe(AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE);
+
+    alarmIs(AndroidNotificationSetting.DISABLED);
+    await expect(scheduler.scheduleDaily(19, 0, text)).resolves.toEqual({ exact: false });
+    expect(lastType()).toBe(AlarmType.SET_AND_ALLOW_WHILE_IDLE);
+
+    mocked.getNotificationSettings.mockRejectedValueOnce(new Error('no module'));
+    await expect(scheduler.scheduleDaily(19, 0, text)).resolves.toEqual({ exact: false });
+  });
+
+  it('is never exact off Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    alarmIs(AndroidNotificationSetting.ENABLED);
+    await expect(createNotifeeReminderScheduler(now).scheduleDaily(19, 0, text)).resolves.toEqual({ exact: false });
+  });
+
+  it('opens the system screen of exact alarms', async () => {
+    await createNotifeeReminderScheduler(now).openExactSettings();
+    expect(mocked.openAlarmPermissionSettings).toHaveBeenCalled();
+  });
+
+  it('sets the reminder again only when the right changed since it was set', async () => {
+    alarmIs(AndroidNotificationSetting.DISABLED);
+    await saveReminder({ enabled: true, hour: 19, minute: 0 }, text);
+    expect(mocked.createTriggerNotification).toHaveBeenCalledTimes(1);
+
+    await refreshReminder(); // nothing changed
+    expect(mocked.createTriggerNotification).toHaveBeenCalledTimes(1);
+
+    alarmIs(AndroidNotificationSetting.ENABLED); // back from «Alarms & reminders»
+    await refreshReminder();
+    expect(mocked.createTriggerNotification).toHaveBeenCalledTimes(2);
+    expect(lastType()).toBe(AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE);
+    expect(mocked.createTriggerNotification.mock.calls[1][0]).toEqual(expect.objectContaining({ title: 't', body: 'b' }));
+
+    await refreshReminder();
+    expect(mocked.createTriggerNotification).toHaveBeenCalledTimes(2);
+  });
+
+  it('sets nothing again when the reminder is off', async () => {
+    await saveReminder({ enabled: false, hour: 19, minute: 0 }, text);
+    alarmIs(AndroidNotificationSetting.ENABLED);
+    await refreshReminder();
+    expect(mocked.createTriggerNotification).not.toHaveBeenCalled();
   });
 });

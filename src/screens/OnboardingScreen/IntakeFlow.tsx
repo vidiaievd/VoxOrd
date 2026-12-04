@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { getTimeZone } from 'react-native-localize';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Button, Icon, ProgressTrack, useToast } from '../../components/ui';
@@ -19,6 +19,8 @@ import { languageName } from '../../lib/intake/languageNames';
 import {
   hasReminderScheduler,
   loadReminder,
+  openExactReminderSettings,
+  reminderIsExact,
   requestNotificationPermission,
   saveReminder,
   DEFAULT_REMINDER,
@@ -70,8 +72,21 @@ export function IntakeFlow({ mode, userId, initialDraft, initialStep = 0, catalo
   const step = steps[Math.min(stepIndex, steps.length - 1)]!;
   const questionCount = mode === 'onboarding' ? steps.length - 1 : steps.length;
 
+  /** Whether the reminder would ring minute-true; false — Android may be up to an hour late (OQ-136). */
+  const [exact, setExact] = useState<boolean | null>(null);
+
   useEffect(() => {
     loadReminder().then(setReminder);
+  }, []);
+
+  // Read again on coming back from the system screen of exact alarms.
+  useEffect(() => {
+    const read = () => reminderIsExact().then(setExact);
+    read();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') read();
+    });
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {
@@ -230,6 +245,8 @@ export function IntakeFlow({ mode, userId, initialDraft, initialStep = 0, catalo
             reminder={reminder}
             onReminderChange={changeReminder}
             reminderNote={reminderNote}
+            inexact={exact === false}
+            onAllowExact={() => openExactReminderSettings()}
           />
         )}
       </ScrollView>

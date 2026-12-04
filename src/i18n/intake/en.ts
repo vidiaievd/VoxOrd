@@ -149,6 +149,8 @@ export const intakeEn = {
     "reminderAt": "At",
     "permissionDenied": "Notifications are off for VoxOrd. Turn them on in the phone settings — the time is kept.",
     "notScheduled": "The time is saved. Reminders start working in an app update.",
+    "inexact": "Android may send the reminder up to an hour late.",
+    "allowExact": "Turn on exact time",
     "notificationTitle": "Time to practise",
     "notificationBody": "{minutes} minutes today — a little every day works best.",
     "channelName": "Study reminders"
