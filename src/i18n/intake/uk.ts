@@ -152,7 +152,8 @@ export const intakeUk: IntakeTranslations = {
     "permissionDenied": "Сповіщення VoxOrd вимкнено. Увімкніть їх у налаштуваннях телефона — час збережено.",
     "notScheduled": "Час збережено. Нагадування запрацюють з оновленням застосунку.",
     "notificationTitle": "Час позайматися",
-    "notificationBody": "{minutes} хвилин сьогодні — потроху щодня найкраще."
+    "notificationBody": "{minutes} хвилин сьогодні — потроху щодня найкраще.",
+    "channelName": "Нагадування про заняття"
   },
   "done": {
     "title": "Усе готово, {name}!",

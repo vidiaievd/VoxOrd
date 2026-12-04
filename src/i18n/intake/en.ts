@@ -150,7 +150,8 @@ export const intakeEn = {
     "permissionDenied": "Notifications are off for VoxOrd. Turn them on in the phone settings — the time is kept.",
     "notScheduled": "The time is saved. Reminders start working in an app update.",
     "notificationTitle": "Time to practise",
-    "notificationBody": "{minutes} minutes today — a little every day works best."
+    "notificationBody": "{minutes} minutes today — a little every day works best.",
+    "channelName": "Study reminders"
   },
   "done": {
     "title": "All set, {name}!",

@@ -153,6 +153,7 @@ export function IntakeFlow({ mode, userId, initialDraft, initialStep = 0, catalo
       await saveReminder(reminder, {
         title: t('intake.rhythm.notificationTitle'),
         body: t('intake.rhythm.notificationBody', { minutes: input.dailyGoalMin }),
+        channelName: t('intake.rhythm.channelName'),
       });
       if (mode === 'onboarding') {
         await onboardingStore.markDone(userId);

@@ -14,6 +14,11 @@ import { assistantThreadStore } from './src/store/assistantThreadStore';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { AppProviders } from './src/providers/AppProviders';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { setReminderScheduler } from './src/lib/reminder';
+import { createNotifeeReminderScheduler } from './src/lib/notifeeReminder';
+
+// The daily study reminder rings through notifee (plan 97, step 16b).
+setReminderScheduler(createNotifeeReminderScheduler());
 
 export default function App() {
   const [ready, setReady] = useState(false);

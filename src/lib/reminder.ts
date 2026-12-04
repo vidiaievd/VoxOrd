@@ -3,9 +3,9 @@ import { createAsyncStorage } from '@react-native-async-storage/async-storage';
 
 /*
  * The daily study reminder (plan 97, Р10): a time the learner picks on the onboarding's rhythm
- * screen, kept on the phone only — no server logic. The notification itself is scheduled by a
- * local-notification library, which is not installed yet (see `ReminderScheduler`); until it is,
- * the choice and the permission are kept and nothing rings.
+ * screen, kept on the phone only — no server logic. The notification itself is scheduled by
+ * notifee (`notifeeReminder.ts`, wired in App.tsx — step 16b); without a scheduler the choice and
+ * the permission are kept and nothing rings.
  */
 
 export interface ReminderSetting {
@@ -30,15 +30,22 @@ export function formatReminderTime(hour: number, minute: number): string {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
+/** Words of the notification; `channelName` names it in the phone's notification settings. */
+export interface ReminderText {
+  title: string;
+  body: string;
+  channelName?: string;
+}
+
 /** Schedules or cancels the one daily notification. */
 export interface ReminderScheduler {
-  scheduleDaily(hour: number, minute: number, text: { title: string; body: string }): Promise<void>;
+  scheduleDaily(hour: number, minute: number, text: ReminderText): Promise<void>;
   cancel(): Promise<void>;
 }
 
 let scheduler: ReminderScheduler | null = null;
 
-/** Wired at start-up once a local-notification library is installed (plan 97, step 16b). */
+/** Wired at start-up (App.tsx, plan 97 step 16b); tests swap it. */
 export function setReminderScheduler(next: ReminderScheduler | null): void {
   scheduler = next;
 }
@@ -65,7 +72,7 @@ export async function loadReminder(): Promise<ReminderSetting> {
  */
 export async function saveReminder(
   setting: ReminderSetting,
-  text: { title: string; body: string },
+  text: ReminderText,
 ): Promise<boolean> {
   try {
     await storage.setItem('setting', JSON.stringify(setting));
