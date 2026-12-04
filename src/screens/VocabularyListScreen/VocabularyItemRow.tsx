@@ -12,6 +12,7 @@ import {
   formatTranslation,
   type VocabularyItemDisplay,
 } from '../../api/vocabulary';
+import { partOfSpeechLabel } from '../../lib/partOfSpeech';
 
 interface VocabularyItemRowProps {
   item: VocabularyItemDisplay;
@@ -188,30 +189,6 @@ export function VocabularyItemRow({
       )}
     </View>
   );
-}
-
-/**
- * Part-of-speech values come from content-service's `PartOfSpeech` enum. Any
- * value outside the known set (or a future addition) falls back to the raw
- * string rather than rendering blank.
- */
-function partOfSpeechLabel(pos: string, t: (path: string) => string): string {
-  const known: Record<string, string> = {
-    noun: 'vocabulary.posNoun',
-    verb: 'vocabulary.posVerb',
-    adjective: 'vocabulary.posAdjective',
-    adverb: 'vocabulary.posAdverb',
-    pronoun: 'vocabulary.posPronoun',
-    preposition: 'vocabulary.posPreposition',
-    conjunction: 'vocabulary.posConjunction',
-    interjection: 'vocabulary.posInterjection',
-    numeral: 'vocabulary.posNumeral',
-    particle: 'vocabulary.posParticle',
-    phrase: 'vocabulary.posPhrase',
-    other: 'vocabulary.posOther',
-  };
-  const key = known[pos.toLowerCase()];
-  return key ? t(key) : pos;
 }
 
 const makeStyles = (colors: ColorScheme) =>

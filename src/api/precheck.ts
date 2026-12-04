@@ -87,9 +87,11 @@ export type PrecheckAi =
   /**
    * `exercise_limit`, `learner_limit`, `pool_empty`, `unaskable`, `not_available`, … A
    * `pool_empty` may name when the payer's allowance renews (`periodEnd`, platform plan 96,
-   * step 5); null when it did not, or the value is not a date.
+   * step 5); null when it did not, or the value is not a date. `detail` says what an
+   * `unaskable` lacked: `empty_answer`, or `ai_off` / `no_checks` / `machine_cannot_check` —
+   * the author left nothing for a model to read (platform plan 91, 1.8-62).
    */
-  | { status: 'refused'; reason: string; periodEnd: string | null }
+  | { status: 'refused'; reason: string; detail: string | null; periodEnd: string | null }
   | { status: 'failed'; errorCode: string }
   /** `key_settles`, or why this school's learner cannot ask a model. */
   | { status: 'not_asked'; reason: string };
@@ -189,6 +191,7 @@ function parseAi(raw: unknown): PrecheckAi | null {
       return {
         status: 'refused',
         reason: isString(raw.reason) ? raw.reason : 'unknown',
+        detail: isString(raw.detail) ? raw.detail : null,
         periodEnd: periodEndOf(raw),
       };
     case 'failed':

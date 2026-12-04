@@ -586,8 +586,10 @@ function ShortAnswerSet({
       />
 
       {/* «Check» before the answer is final (platform plan 84): the question on screen, read by a
-          model without handing it in. Remounted per question, so a panel never outlives its text. */}
-      {precheckAvailable && phase === 'writing' && !submitted ? (
+          model without handing it in. Remounted per question, so a panel never outlives its text.
+          A set has no key to read before hand-in, so with the author's AI off there is nothing
+          to check: no button (platform plan 91, 1.8-62). */}
+      {precheckAvailable && set.settings.aiStage && phase === 'writing' && !submitted ? (
         <RunnerPrecheck
           key={`precheck:${question.id}`}
           exerciseId={display.id}

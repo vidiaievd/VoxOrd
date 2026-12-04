@@ -90,6 +90,14 @@ describe('noticeOf', () => {
     expect(of({ status: 'refused', reason: 'unaskable' })).toEqual({ kind: 'line', key: 'emptyAnswer' });
   });
 
+  it('blames a blank draft on the learner and an exercise without AI on the author (1.8-62)', () => {
+    const unaskable = (detail: string) => of({ status: 'refused', reason: 'unaskable', detail });
+    expect(unaskable('empty_answer')).toEqual({ kind: 'line', key: 'emptyAnswer' });
+    expect(unaskable('ai_off')).toEqual({ kind: 'line', key: 'aiOff' });
+    expect(unaskable('no_checks')).toEqual({ kind: 'line', key: 'aiOff' });
+    expect(unaskable('machine_cannot_check')).toEqual({ kind: 'line', key: 'aiOff' });
+  });
+
   it('names a spent pool as the own plan when the learner pays (1.8-25)', () => {
     expect(of({ status: 'refused', reason: 'pool_empty' }, {}, true)).toEqual({ kind: 'line', key: 'planEmpty' });
     expect(of({ status: 'refused', reason: 'learner_limit' }, {}, true)).toEqual({ kind: 'line', key: 'learnerLimit' });
@@ -193,6 +201,7 @@ describe('spentUntil (platform plan 96, step 5)', () => {
     expect(read({ status: 'refused', reason: 'pool_empty', periodEnd: '2026-12-15T08:00:00Z' }).ai).toEqual({
       status: 'refused',
       reason: 'pool_empty',
+      detail: null,
       periodEnd: '2026-12-15T08:00:00Z',
     });
     expect(read({ status: 'refused', reason: 'pool_empty', periodEnd: 'soon' }).ai).toMatchObject({ periodEnd: null });

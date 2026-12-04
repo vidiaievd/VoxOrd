@@ -1212,6 +1212,7 @@ export interface Translations {
         poolEmpty: string;
         planEmpty: string;
         emptyAnswer: string;
+        aiOff: string;
         notReady: string;
         sentenceLimit: string;
         inaudible: string;

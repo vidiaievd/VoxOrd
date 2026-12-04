@@ -140,6 +140,8 @@ export function useExerciseAudio(
   const [src, setSrc] = useState<string | null>(null);
   const [trackDuration, setTrackDuration] = useState(0);
   const [speed, setSpeed] = useState<number>(1);
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
   const [failed, setFailed] = useState(false);
   const [failedOffline, setFailedOffline] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -273,6 +275,8 @@ export function useExerciseAudio(
         if (success) send({ type: 'ended' });
         else setFailed(true);
       });
+      // Android starts a paused player on `setSpeed`: set only once it plays (useNarration).
+      sound.setSpeed(speedRef.current);
     }
     // Applied once per transition, which is what `seq` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,9 +297,17 @@ export function useExerciseAudio(
     return () => clearInterval(timer);
   }, [playback.state.playing, send]);
 
+  /*
+    A speed picked while the clip stands still waits for the next `play` (above). Set on a
+    paused Android player it started the track behind the kernel's back; the press on «play»
+    then found it playing, returned without a completion callback, and the end never came —
+    the questions stayed locked under a clip at 2:27 / 2:27 (plan 91, finding 1.8-61).
+  */
   useEffect(() => {
-    soundRef.current?.setSpeed(speed);
-  }, [speed, src]);
+    if (playback.state.playing) soundRef.current?.setSpeed(speed);
+    // Only a change of speed is applied here; a start applies it itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [speed]);
 
   const state = playback.state;
   const unplayable = failed || (src === null && audio.enabled);

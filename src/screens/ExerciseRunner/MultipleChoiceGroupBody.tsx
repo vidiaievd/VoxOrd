@@ -21,6 +21,7 @@ import {
   type MultipleChoiceGroupVerdict,
 } from './templates/multipleChoiceGroup';
 import { stepSendError } from './errorMessage';
+import { PassageMarkdown } from './PassageMarkdown';
 
 /**
  * `multiple_choice_group` — a table of statements sharing one set of answer columns,
@@ -356,7 +357,7 @@ function MultipleChoiceGroupTableBody({
           {table.source.label.trim() !== '' && (
             <Text style={styles.passageLabel}>{table.source.label}</Text>
           )}
-          <Text style={styles.passageText}>{passage}</Text>
+          <PassageMarkdown markdown={passage} textStyle={styles.passageText} />
         </View>
       )}
 

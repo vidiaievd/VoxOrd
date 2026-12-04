@@ -1192,6 +1192,7 @@ export const en: Translations = {
         poolEmpty: "Your school's checks have run out for now. You can still send it to your teacher.",
         planEmpty: "Your plan's checks have run out for this period. You can still finish the work.",
         emptyAnswer: 'Write or record something first, then check.',
+        aiOff: 'The author has not switched on AI checking for this exercise.',
         notReady: 'The recording is not ready yet — wait a moment and check again.',
         sentenceLimit: "That's enough for this sentence today — come back tomorrow.",
         inaudible: 'The recording is too quiet to hear — move closer and try again.',

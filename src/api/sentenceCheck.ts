@@ -50,7 +50,7 @@ export function parseSentenceCheck(raw: unknown): SentenceCheckAnswer | null {
     case 'refused':
       return {
         ...base,
-        ai: { status: 'refused', reason: isString(raw.reason) ? raw.reason : 'unknown', periodEnd: periodEndOf(raw) },
+        ai: { status: 'refused', reason: isString(raw.reason) ? raw.reason : 'unknown', detail: null, periodEnd: periodEndOf(raw) },
         feedback: null,
       };
     case 'failed':

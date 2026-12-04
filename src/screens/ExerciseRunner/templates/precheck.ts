@@ -42,6 +42,7 @@ export type PrecheckLine =
   | 'poolEmpty'
   | 'planEmpty'
   | 'emptyAnswer'
+  | 'aiOff'
   | 'notReady'
   | 'sentenceLimit'
   | 'inaudible'
@@ -72,7 +73,11 @@ export function noticeOf(result: PrecheckResult, ownPlan = false): PrecheckNotic
       if (ai.reason === 'exercise_limit') return { kind: 'line', key: 'exerciseLimit' };
       if (ai.reason === 'learner_limit') return { kind: 'line', key: 'learnerLimit' };
       if (ai.reason === 'pool_empty') return { kind: 'line', key: ownPlan ? 'planEmpty' : 'poolEmpty' };
-      if (ai.reason === 'unaskable') return { kind: 'line', key: 'emptyAnswer' };
+      // Only a blank draft is the learner's to fix; any other `unaskable` is the author's
+      // exercise leaving a model nothing to read (1.8-62).
+      if (ai.reason === 'unaskable') {
+        return { kind: 'line', key: ai.detail === 'empty_answer' || ai.detail === null ? 'emptyAnswer' : 'aiOff' };
+      }
       if (ai.reason === 'attempt_limit') return { kind: 'line', key: 'sentenceLimit' };
       return { kind: 'line', key: 'failed' };
     case 'not_asked':
