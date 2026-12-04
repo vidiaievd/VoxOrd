@@ -19,6 +19,7 @@ import type { ExerciseBodyProps } from './ExerciseBody';
 import { ShortAnswerLegacyBody } from './ShortAnswerLegacyBody';
 import { RunnerPrecheck } from './RunnerPrecheck';
 import { stepSendError } from './errorMessage';
+import { PassageMarkdown } from './PassageMarkdown';
 import {
   buildShortAnswerSubmission,
   canHandIn,
@@ -556,7 +557,12 @@ function ShortAnswerSet({
 
       {/* `reading` only. A `listening` transcript is the author's own and the projection
           never sends it; an `opinion` question has no passage to send. */}
-      {question.passage ? <Text style={styles.passage}>{question.passage}</Text> : null}
+      {/* The passage is the lesson's Markdown — quotes, lists, bold (plan 91, 1.8-64). */}
+      {question.passage ? (
+        <View style={styles.passage}>
+          <PassageMarkdown markdown={question.passage} textStyle={styles.passageText} />
+        </View>
+      ) : null}
 
       <Text style={styles.prompt}>{question.prompt}</Text>
 
@@ -734,9 +740,6 @@ const makeStyles = (colors: ColorScheme) =>
       lineHeight: 19,
     },
     passage: {
-      fontSize: 14,
-      color: colors.neutral400,
-      lineHeight: 22,
       paddingHorizontal: 12,
       paddingVertical: 10,
       marginBottom: 12,
@@ -744,6 +747,11 @@ const makeStyles = (colors: ColorScheme) =>
       borderLeftColor: colors.neutral800,
       backgroundColor: colors.surface,
       borderRadius: 8,
+    },
+    passageText: {
+      fontSize: 14,
+      color: colors.neutral400,
+      lineHeight: 22,
     },
     prompt: {
       fontSize: 18,
