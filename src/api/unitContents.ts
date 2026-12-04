@@ -1,3 +1,4 @@
+import { templateName } from '../i18n';
 import { apiClient } from './client';
 import { getGrammarRuleMastery } from './mastery';
 import type {
@@ -22,8 +23,25 @@ function normalizeContentType(wire: string): UnitContentsItemType {
   return wire.toLowerCase() as UnitContentsItemType;
 }
 
+/**
+ * An untitled exercise is named by its template (plan 91, 1.8-72). Named here, once, because
+ * every screen reads titles off this payload (the unit, the set results, Resume, mistakes).
+ * The name is in the language of the moment the unit was fetched; a cached unit keeps it
+ * until the next fetch.
+ */
+function titleOf(item: UnitContentsItem): string | null {
+  if (item.title !== null || !item.templateCode) return item.title;
+  return templateName(item.templateCode);
+}
+
 function normalizeItem(item: UnitContentsItem): UnitContentsItem {
-  return { ...item, contentType: normalizeContentType(item.contentType), masteryPercent: null };
+  return {
+    ...item,
+    contentType: normalizeContentType(item.contentType),
+    title: titleOf(item),
+    templateCode: item.templateCode ?? null,
+    masteryPercent: null,
+  };
 }
 
 /**

@@ -394,6 +394,8 @@ export interface Translations {
     grammar_rule: string;
     exercise: string;
   };
+  /** The type of an untitled exercise, by its template code (plan 91, 1.8-72). */
+  templateName: Record<string, string>;
   home: {
     appSubtitle: string;
     learned: string;
