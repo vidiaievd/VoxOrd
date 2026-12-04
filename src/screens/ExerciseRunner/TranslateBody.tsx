@@ -166,6 +166,7 @@ export function TranslateBody({
                 })
           }
           error={viaCheck ? precheck.error : checkError}
+          busyNote={viaCheck ? t('exerciseRunner.precheck.busy') : undefined}
           onPress={() => void runSelfCheck()}
         />
       ) : null}

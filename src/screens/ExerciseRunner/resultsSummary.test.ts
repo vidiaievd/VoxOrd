@@ -28,6 +28,8 @@ describe('buildResultsSummary', () => {
       correct: 0,
       needsReview: 0,
       incorrect: 0,
+      selfChecked: 0,
+      selfCheckedIds: [],
       accuracy: null,
       tone: 'HandedIn',
       totalTimeSpentSeconds: 0,
@@ -107,9 +109,27 @@ describe('buildResultsSummary — rows and waiting', () => {
       result({ requiresReview: true, reviewer: 'ai' }, 5, 'c'),
       result({ requiresReview: true, reviewer: 'none' }, 5, 'd'),
     ]);
-    expect(summary.needsReview).toBe(4);
+    expect(summary.needsReview).toBe(3);
+    expect(summary.reviewIds).toEqual(['a', 'b', 'c']);
     expect(summary.waitingTeacher).toBe(2);
     expect(summary.waitingAi).toBe(1);
+  });
+
+  // Platform plan 91, 1.8-69: «Under review — 2» over two self-rated pieces nobody will read.
+  it('keeps work nobody reads out of «under review», of the accuracy and of the counted', () => {
+    const summary = buildResultsSummary([
+      result({ correct: true, score: 100 }, 5, 'mc'),
+      result({ requiresReview: true, reviewer: 'none' }, 5, 'sa'),
+      result({ requiresReview: true, reviewer: 'none' }, 5, 'ra'),
+      result({ requiresReview: true, reviewer: 'none' }, 5, 'sa'),
+    ]);
+    expect(summary.needsReview).toBe(0);
+    expect(summary.reviewIds).toEqual([]);
+    expect(summary.selfChecked).toBe(3);
+    expect(summary.selfCheckedIds).toEqual(['sa', 'ra']);
+    expect(summary.correct).toBe(1);
+    expect(summary.accuracy).toBe(1);
+    expect(summary.tone).toBe('Excellent');
   });
 });
 

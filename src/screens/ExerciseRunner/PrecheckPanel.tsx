@@ -252,12 +252,15 @@ export function PrecheckButton({
   busy,
   disabled,
   error,
+  busyNote,
   onPress,
 }: {
   label: string;
   busy: boolean;
   disabled: boolean;
   error: string | null;
+  /** Said under the button while the model reads. */
+  busyNote?: string;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -278,6 +281,13 @@ export function PrecheckButton({
           <Text style={styles.buttonText}>{label}</Text>
         )}
       </TouchableOpacity>
+      {/* A model reads the work for 20–30 s; a spinning icon alone looked like nothing was
+          happening (platform plan 91, 1.8-15 on the web, 1.8-67 here). */}
+      {busy && busyNote ? (
+        <Text style={styles.busyNote} accessibilityLiveRegion="polite">
+          {busyNote}
+        </Text>
+      ) : null}
       {error !== null ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -360,4 +370,5 @@ const makeStyles = (colors: ColorScheme) =>
     buttonOff: { borderColor: colors.neutral800, opacity: 0.6 },
     buttonText: { fontSize: 15, fontWeight: '500', color: colors.accentBase },
     error: { fontSize: 13, color: colors.neutral400 },
+    busyNote: { fontSize: 13, color: colors.neutral400 },
   });

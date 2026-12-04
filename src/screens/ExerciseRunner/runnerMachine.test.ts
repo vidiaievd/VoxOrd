@@ -224,6 +224,34 @@ describe('retry transitions', () => {
     expect(runnerReducer(s, { type: 'RETRY_ITEM' })).toBe(s);
   });
 
+  // Platform plan 91, 1.8-67: a writing_task nobody reads may be written anew at once.
+  it('starts a writing_task handed in to nobody afresh, but not one a teacher will read', () => {
+    const handIn = (reviewer: 'none' | 'teacher') => {
+      let s = initRunnerState(['w1'], 0);
+      s = runnerReducer(s, {
+        type: 'LOAD_SUCCESS',
+        display: { ...display('w1'), templateCode: 'writing_task' },
+      });
+      s = runnerReducer(s, { type: 'ANSWER_CHANGE', answer: { text: 'Hei' }, canSubmit: true });
+      s = runnerReducer(s, { type: 'CHECK_START' });
+      return runnerReducer(s, {
+        type: 'CHECK_SUCCESS',
+        verdict: { ...verdict(false, true), reviewer },
+        timeSpentSeconds: 30,
+      });
+    };
+
+    const unread = handIn('none');
+    const again = runnerReducer(unread, { type: 'RETRY_ITEM' });
+    expect(again.phase).toBe('answering');
+    expect(again.answer).toBeNull();
+    expect(again.verdict).toBeNull();
+    expect(again.attemptSeq).toBe(unread.attemptSeq + 1);
+
+    const toTeacher = handIn('teacher');
+    expect(runnerReducer(toTeacher, { type: 'RETRY_ITEM' })).toBe(toTeacher);
+  });
+
   it('is a no-op outside the feedback phase', () => {
     const answering = toAnswering(['e1']);
     expect(runnerReducer(answering, { type: 'RETRY_ITEM' })).toBe(answering);

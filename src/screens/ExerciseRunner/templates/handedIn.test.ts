@@ -1,4 +1,4 @@
-import type { AttemptRow } from '../../../api/exercises';
+import type { AttemptRow, SubmitAttemptResponse } from '../../../api/exercises';
 import { isPassedVerdict } from '../../../lib/mistakes';
 import {
   againAllowed,
@@ -8,6 +8,7 @@ import {
   handedInState,
   handedInVerdictOf,
   outcomeUnderVerdict,
+  rewriteUnread,
 } from './handedIn';
 
 const row = (over: Partial<AttemptRow> = {}): AttemptRow => ({
@@ -112,6 +113,13 @@ describe('againAllowed', () => {
     expect(againAllowed('writing_task', writing('once'), failed)).toBe(false);
   });
 
+  // Platform plan 91, 1.8-67 (the web's 1.8-56): nobody will ask for a rewrite of work nobody reads.
+  it('lets writing_task nobody reads be written anew, even under «once»', () => {
+    const unread = row({ status: 'NO_REVIEWER', schoolId: null });
+    expect(againAllowed('writing_task', writing(), unread)).toBe(true);
+    expect(againAllowed('writing_task', writing('once'), unread)).toBe(true);
+  });
+
   it('always lets a short_answer set be walked again', () => {
     expect(againAllowed('short_answer', {}, row())).toBe(true);
   });
@@ -194,5 +202,24 @@ describe('outcomeUnderVerdict (platform plan 91, 1a.5)', () => {
     expect(outcomeUnderVerdict('short_answer', v({ reviewer: 'teacher' }))).toBe(false);
     expect(outcomeUnderVerdict('short_answer', v({ requiresReview: false, correct: true }))).toBe(false);
     expect(outcomeUnderVerdict('multiple_choice', v({ requiresReview: false }))).toBe(false);
+  });
+});
+
+describe('rewriteUnread (platform plan 91, 1.8-67)', () => {
+  const v = (over: Partial<SubmitAttemptResponse>): SubmitAttemptResponse => ({
+    attemptId: 'a1',
+    correct: false,
+    score: null,
+    requiresReview: true,
+    feedback: { summary: '' },
+    ...over,
+  });
+
+  it('is offered for a writing_task handed in to nobody only', () => {
+    expect(rewriteUnread('writing_task', v({ reviewer: 'none' }))).toBe(true);
+    expect(rewriteUnread('writing_task', v({ reviewer: 'teacher' }))).toBe(false);
+    expect(rewriteUnread('writing_task', v({ reviewer: 'ai' }))).toBe(false);
+    expect(rewriteUnread('read_aloud', v({ reviewer: 'none' }))).toBe(false);
+    expect(rewriteUnread('writing_task', null)).toBe(false);
   });
 });

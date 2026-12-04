@@ -1190,6 +1190,8 @@ export interface Translations {
     /** «Check» before hand-in — a rehearsal with a model (platform plan 84). */
     precheck: {
       button: string;
+      /** Under «Check» while the model reads (plan 91, 1.8-15 / 1.8-67). */
+      busy: string;
       offline: string;
       failed: string;
       title: string;
@@ -1255,6 +1257,8 @@ export interface Translations {
     handedIn: {
       title: string;
       again: string;
+      /** A writing_task nobody reads, written anew (plan 91, 1.8-67). */
+      rewriteUnread: string;
     };
     tryAgain: string;
     correct: string;
@@ -1495,6 +1499,8 @@ export interface Translations {
       irreversible: string;
       next: string;
       last: string;
+      /** The last button of one's own set: nobody reviews it (plan 91, 1.8-67). */
+      finishOwn: string;
       /** Pass over a question and come back to it — nothing is sent. */
       skip: string;
       backToSkipped: string; // '{count}'
@@ -1846,6 +1852,10 @@ export interface Translations {
         modeDialogue: string;
         rules: PluralForms; // '{count}'
         rulesListen: PluralForms; // '{count}'
+        /** The learner's own work: nobody grades it, nobody answers in 48 hours (plan 91, 1.8-67). */
+        factsOwn: PluralForms; // '{mode}', '{count}'
+        rulesOwn: PluralForms; // '{count}'
+        rulesListenOwn: PluralForms; // '{count}'
         start: string;
       };
       /** Plan 95, phase 2: the pronunciation trainer, word by word. */
@@ -2055,6 +2065,8 @@ export interface Translations {
     resultsHandedInTitle: string;
     resultsHandedInMessage: string;
     resultsNeedsReview: string;
+    /** Work nobody reads, compared with the author's answer (plan 91, 1.8-69). */
+    resultsSelfChecked: string;
     resultsKicker: string; // '{n}'
     resultsKickerNoUnit: string;
     resultsWaiting: PluralForms; // '{count}'

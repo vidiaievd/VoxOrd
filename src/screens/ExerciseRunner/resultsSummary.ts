@@ -12,8 +12,17 @@ export function toneOf(accuracy: number | null): ResultsTone {
 export interface ResultsSummary {
   total: number;
   correct: number;
+  /** Handed in to a reader (a teacher or a model) and waiting for one. */
   needsReview: number;
   incorrect: number;
+  /**
+   * Handed in with nobody to read it (`reviewer: 'none'`): the learner compared it with the
+   * author's answer and rated it. Not «under review» — nobody will review it (platform plan 91,
+   * 1.8-69) — and, like work under review, neither a pass nor a fail on the spot.
+   */
+  selfChecked: number;
+  /** Those exercises, in set order, each once. */
+  selfCheckedIds: string[];
   /**
    * 0..1 over the items checked on the spot (correct + incorrect); `null` when none was — a set
    * of handed-in work only. needsReview items are neither a pass nor a fail yet, so they stay out
@@ -33,8 +42,8 @@ export interface ResultsSummary {
   /** The exercises answered wrong, in set order, each once — a «try again» row apiece. */
   wrongIds: string[];
   /**
-   * Who the handed-in work waits for (plan 79's `reviewer`). An attempt closed as `none` waits
-   * for nobody; an engine that does not say is read as a teacher, as before plan 79.
+   * Who the handed-in work waits for (plan 79's `reviewer`). An engine that does not say is read
+   * as a teacher, as before plan 79; `none` is `selfChecked`, not waiting.
    */
   waitingTeacher: number;
   waitingAi: number;
@@ -51,20 +60,25 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
   let correct = 0;
   let needsReview = 0;
   let incorrect = 0;
+  let selfChecked = 0;
   let totalTimeSpentSeconds = 0;
   let waitingTeacher = 0;
   let waitingAi = 0;
   const reviewIds: string[] = [];
   const wrongIds: string[] = [];
+  const selfCheckedIds: string[] = [];
 
   for (const { exerciseId, verdict, timeSpentSeconds } of results) {
     totalTimeSpentSeconds += timeSpentSeconds;
     if (isPassedVerdict(verdict)) correct += 1;
-    else if (verdict.requiresReview) {
+    else if (verdict.requiresReview && verdict.reviewer === 'none') {
+      selfChecked += 1;
+      if (!selfCheckedIds.includes(exerciseId)) selfCheckedIds.push(exerciseId);
+    } else if (verdict.requiresReview) {
       needsReview += 1;
       if (!reviewIds.includes(exerciseId)) reviewIds.push(exerciseId);
       if (verdict.reviewer === 'ai') waitingAi += 1;
-      else if (verdict.reviewer !== 'none') waitingTeacher += 1;
+      else waitingTeacher += 1;
     } else {
       incorrect += 1;
       if (!wrongIds.includes(exerciseId)) wrongIds.push(exerciseId);
@@ -78,6 +92,8 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
     correct,
     needsReview,
     incorrect,
+    selfChecked,
+    selfCheckedIds,
     accuracy,
     tone: toneOf(accuracy),
     totalTimeSpentSeconds,

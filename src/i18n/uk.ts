@@ -1179,6 +1179,7 @@ export const uk: Translations = {
     sendToTeacher: 'Надіслати вчителю',
     precheck: {
       button: 'Перевірити',
+      busy: 'ШІ розбирає вашу відповідь — зазвичай це займає близько пів хвилини.',
       offline: 'Для перевірки потрібна мережа',
       failed: 'Зараз не вдалося перевірити — спробуйте трохи згодом',
       title: 'Підказка ШІ',
@@ -1241,6 +1242,7 @@ export const uk: Translations = {
     handedIn: {
       title: 'Ви здали цю роботу',
       again: 'Зробити ще раз',
+      rewriteUnread: 'Написати заново та здати',
     },
     tryAgain: 'Спробувати ще раз',
     correct: 'Правильно',
@@ -1495,6 +1497,7 @@ export const uk: Translations = {
       irreversible: 'Здану відповідь змінити не можна',
       next: 'Наступне запитання',
       last: 'Надіслати на перевірку',
+      finishOwn: 'Готово',
       skip: 'Пропустити',
       backToSkipped: 'Повернутися до пропущених ({count})',
       reviewTitle: 'Залишилися запитання без відповіді',
@@ -1857,6 +1860,21 @@ export const uk: Translations = {
           few: '{count} спроби на завдання, себе можна прослухати · відповідь протягом 48 годин',
           many: '{count} спроб на завдання, себе можна прослухати · відповідь протягом 48 годин',
         },
+        factsOwn: {
+          one: '{mode} · {count} запис · самоперевірка',
+          few: '{mode} · {count} записи · самоперевірка',
+          many: '{mode} · {count} записів · самоперевірка',
+        },
+        rulesOwn: {
+          one: '{count} спроба на завдання',
+          few: '{count} спроби на завдання',
+          many: '{count} спроб на завдання',
+        },
+        rulesListenOwn: {
+          one: '{count} спроба на завдання, себе можна прослухати',
+          few: '{count} спроби на завдання, себе можна прослухати',
+          many: '{count} спроб на завдання, себе можна прослухати',
+        },
         start: 'Почати',
       },
       trainer: {
@@ -2098,6 +2116,7 @@ export const uk: Translations = {
     resultsHandedInTitle: 'Роботу здано',
     resultsHandedInMessage: 'Вашу роботу надіслано.',
     resultsNeedsReview: 'На перевірці',
+    resultsSelfChecked: 'Звірено з відповіддю автора',
     resultsKicker: 'Юніт {n} · Вправи',
     resultsKickerNoUnit: 'Вправи',
     resultsWaiting: {

@@ -1171,6 +1171,7 @@ export const en: Translations = {
     sendToTeacher: 'Send to teacher',
     precheck: {
       button: 'Check',
+      busy: 'The AI is reading your answer — this usually takes about half a minute.',
       offline: 'Checking needs a connection',
       failed: "Couldn't check just now — try again in a moment",
       title: 'AI hint',
@@ -1233,6 +1234,7 @@ export const en: Translations = {
     handedIn: {
       title: 'You handed this in',
       again: 'Do it again',
+      rewriteUnread: 'Write again and hand in',
     },
     tryAgain: 'Try again',
     correct: 'Correct',
@@ -1487,6 +1489,7 @@ export const en: Translations = {
       irreversible: 'An answer cannot be changed once handed in',
       next: 'Next question',
       last: 'Send for checking',
+      finishOwn: 'Done',
       skip: 'Skip',
       backToSkipped: 'Back to skipped ({count})',
       reviewTitle: 'Some questions have no answer',
@@ -1854,6 +1857,21 @@ export const en: Translations = {
           few: '{count} recordings per task, you can hear yourself first · answer within 48 hours',
           many: '{count} recordings per task, you can hear yourself first · answer within 48 hours',
         },
+        factsOwn: {
+          one: '{mode} · {count} recording · you check yourself',
+          few: '{mode} · {count} recordings · you check yourself',
+          many: '{mode} · {count} recordings · you check yourself',
+        },
+        rulesOwn: {
+          one: '{count} recording per task',
+          few: '{count} recordings per task',
+          many: '{count} recordings per task',
+        },
+        rulesListenOwn: {
+          one: '{count} recording per task, you can hear yourself first',
+          few: '{count} recordings per task, you can hear yourself first',
+          many: '{count} recordings per task, you can hear yourself first',
+        },
         start: 'Start',
       },
       trainer: {
@@ -2095,6 +2113,7 @@ export const en: Translations = {
     resultsHandedInTitle: 'Handed in',
     resultsHandedInMessage: 'Your work has been sent.',
     resultsNeedsReview: 'Needs review',
+    resultsSelfChecked: 'Compared with the author\'s answer',
     resultsKicker: 'Unit {n} · Exercises',
     resultsKickerNoUnit: 'Exercises',
     resultsWaiting: {

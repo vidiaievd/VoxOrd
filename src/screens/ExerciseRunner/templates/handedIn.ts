@@ -130,8 +130,9 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 /**
  * Whether «Again» is offered under a reopened hand-in — the web's rule per template:
  * `error_correction` / `translate_*` unless the author allows one attempt (`flow.attempts:
- * 'once'`); `writing_task` only to rewrite work a reader failed, and never under `revision:
- * 'once'`; `short_answer` always.
+ * 'once'`); `writing_task` to rewrite work a reader failed, never under `revision: 'once'`, and
+ * always when nobody reads it (`NO_REVIEWER`: nobody will ask for a rewrite, so the learner may
+ * start one — platform plan 91, 1.8-56 on the web, 1.8-67 here); `short_answer` always.
  */
 export function againAllowed(templateCode: string, content: unknown, row: AttemptRow): boolean {
   switch (templateCode) {
@@ -141,6 +142,7 @@ export function againAllowed(templateCode: string, content: unknown, row: Attemp
       return asRecord(asRecord(content).flow).attempts !== 'once';
     case 'writing_task': {
       const state = handedInState(row);
+      if (state.kind === 'unread') return true;
       if (state.kind !== 'reviewed' || state.passed) return false;
       const revision = readWritingTaskContent(content)?.settings.revision ?? 'return';
       return revision !== 'once';
@@ -150,6 +152,21 @@ export function againAllowed(templateCode: string, content: unknown, row: Attemp
     default:
       return false;
   }
+}
+
+/**
+ * A `writing_task` just handed in that nobody will read (`reviewer: 'none'`): the learner may
+ * write it anew and hand it in again — a new attempt with an empty text, as the web's
+ * «Rewrite and hand in» (platform plan 91, 1.8-56 / 1.8-67). Other self-reviewed work has its
+ * own way back (`read_aloud` records again in its body, a set is walked again).
+ */
+export function rewriteUnread(templateCode: string, verdict: SubmitAttemptResponse | null): boolean {
+  return (
+    templateCode === 'writing_task' &&
+    verdict !== null &&
+    verdict.requiresReview === true &&
+    verdict.reviewer === 'none'
+  );
 }
 
 /** One piece of the work as it was sent: what it answered (when there is a prompt) and the answer. */

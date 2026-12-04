@@ -40,7 +40,7 @@ describe('subscriptionCard', () => {
   const fmt = (iso: string) => iso.slice(0, 10);
   it('is plain on the free plan', () => {
     const c = subscriptionCard(
-      { source: 'free_plan', planName: 'Free', status: null, endsAt: null },
+      { source: 'free_plan', planName: 'Free', planCode: null, status: null, endsAt: null },
       t,
       fmt,
     );
@@ -51,11 +51,21 @@ describe('subscriptionCard', () => {
       tag: null,
     });
   });
+  // Plan 91, 1.8-67: registration opens a subscription to the free plan.
+  it('is plain on a subscription to the free plan', () => {
+    const c = subscriptionCard(
+      { source: 'subscription', planName: 'Free', planCode: 'free_individual', status: 'active', endsAt: null },
+      t,
+      fmt,
+    );
+    expect(c.lit).toBe(false);
+  });
   it('names the plan, its end and a trial', () => {
     const c = subscriptionCard(
       {
         source: 'subscription',
         planName: 'Pro',
+        planCode: 'pro',
         status: 'trial',
         endsAt: '2026-12-01T00:00:00Z',
       },

@@ -1179,6 +1179,7 @@ export const ru: Translations = {
     sendToTeacher: 'Отправить учителю',
     precheck: {
       button: 'Проверить',
+      busy: 'ИИ разбирает ваш ответ — обычно это занимает около полуминуты.',
       offline: 'Для проверки нужна сеть',
       failed: 'Сейчас не удалось проверить — попробуйте чуть позже',
       title: 'Подсказка ИИ',
@@ -1241,6 +1242,7 @@ export const ru: Translations = {
     handedIn: {
       title: 'Вы сдали эту работу',
       again: 'Сделать ещё раз',
+      rewriteUnread: 'Написать заново и сдать',
     },
     tryAgain: 'Попробовать снова',
     correct: 'Верно',
@@ -1495,6 +1497,7 @@ export const ru: Translations = {
       irreversible: 'Сданный ответ изменить нельзя',
       next: 'Следующий вопрос',
       last: 'Отправить на проверку',
+      finishOwn: 'Готово',
       skip: 'Пропустить',
       backToSkipped: 'Вернуться к пропущенным ({count})',
       reviewTitle: 'Остались вопросы без ответа',
@@ -1857,6 +1860,21 @@ export const ru: Translations = {
           few: '{count} попытки на задание, себя можно прослушать · ответ в течение 48 часов',
           many: '{count} попыток на задание, себя можно прослушать · ответ в течение 48 часов',
         },
+        factsOwn: {
+          one: '{mode} · {count} запись · самопроверка',
+          few: '{mode} · {count} записи · самопроверка',
+          many: '{mode} · {count} записей · самопроверка',
+        },
+        rulesOwn: {
+          one: '{count} попытка на задание',
+          few: '{count} попытки на задание',
+          many: '{count} попыток на задание',
+        },
+        rulesListenOwn: {
+          one: '{count} попытка на задание, себя можно прослушать',
+          few: '{count} попытки на задание, себя можно прослушать',
+          many: '{count} попыток на задание, себя можно прослушать',
+        },
         start: 'Начать',
       },
       trainer: {
@@ -2098,6 +2116,7 @@ export const ru: Translations = {
     resultsHandedInTitle: 'Работа сдана',
     resultsHandedInMessage: 'Ваша работа отправлена.',
     resultsNeedsReview: 'На проверке',
+    resultsSelfChecked: 'Сверено с ответом автора',
     resultsKicker: 'Юнит {n} · Упражнения',
     resultsKickerNoUnit: 'Упражнения',
     resultsWaiting: {

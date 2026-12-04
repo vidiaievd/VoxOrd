@@ -34,7 +34,7 @@ import { FeedbackBar } from './FeedbackBar';
 import { SetResultsScreen } from './SetResultsScreen';
 import { HandedInWork } from './HandedInWork';
 import { WorkOutcome } from './WorkOutcome';
-import { againAllowed, outcomeUnderVerdict } from './templates/handedIn';
+import { againAllowed, outcomeUnderVerdict, rewriteUnread } from './templates/handedIn';
 import type { Screen } from '../../navigation/screens';
 
 interface ExerciseRunnerScreenProps {
@@ -387,10 +387,23 @@ function ExerciseRunnerBody({
                         variant="secondary"
                         size={44}
                         block
-                        label={t('exerciseRunner.handedIn.again')}
+                        label={
+                          rewriteUnread(state.display.templateCode, state.verdict)
+                            ? t('exerciseRunner.handedIn.rewriteUnread')
+                            : t('exerciseRunner.handedIn.again')
+                        }
                         onPress={retryAttempt}
                       />
                     ) : null
+                  ) : rewriteUnread(state.display.templateCode, state.verdict) ? (
+                    // Nobody will ask for a rewrite, so the learner may start one (plan 91, 1.8-67).
+                    <Button
+                      variant="secondary"
+                      size={44}
+                      block
+                      label={t('exerciseRunner.handedIn.rewriteUnread')}
+                      onPress={retryAttempt}
+                    />
                   ) : !isPassedVerdict(state.verdict) && !state.verdict.requiresReview ? (
                     <Button
                       variant="secondary"

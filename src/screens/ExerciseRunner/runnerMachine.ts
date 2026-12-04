@@ -1,6 +1,6 @@
 import type { ExerciseDisplay } from '../../api/types';
 import type { AttemptRow, SubmitAttemptResponse } from '../../api/exercises';
-import { handedInVerdictOf } from './templates/handedIn';
+import { handedInVerdictOf, rewriteUnread } from './templates/handedIn';
 
 /**
  * Pure state machine driving the exercise runner. All side effects (fetching
@@ -247,7 +247,9 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
       // «Again» under a reopened hand-in is a new attempt at the work, whatever its verdict —
       // the shell offers it only where the template allows one (`againAllowed`).
       const reopened = state.handedIn !== null;
-      if (!reopened && (state.verdict.correct || state.verdict.requiresReview)) return state;
+      // A writing_task nobody reads may be written anew at once (`rewriteUnread`).
+      const rewrite = rewriteUnread(state.display?.templateCode ?? '', state.verdict);
+      if (!reopened && !rewrite && (state.verdict.correct || state.verdict.requiresReview)) return state;
       // Drop this item's just-recorded wrong result — the retry's outcome
       // replaces it (only the latest attempt counts toward progress).
       const exerciseId = currentExerciseId(state);

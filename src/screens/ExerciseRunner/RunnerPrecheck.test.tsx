@@ -81,6 +81,22 @@ it('the refusal is told under this exercise; the next one draws no button', asyn
   expect(checkButton(next)).toBeUndefined();
 });
 
+// Platform plan 91, 1.8-67 (the web's 1.8-15): a 25-second check showed only a spinning icon.
+it('says the model is reading while the check runs, and stops when it is back', async () => {
+  let answer: (v: unknown) => void = () => {};
+  mockCheckAttempt.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+  const tree = await mount();
+  await act(async () => {
+    checkButton(tree).props.onPress();
+  });
+  expect(texts(tree)).toContain('exerciseRunner.precheck.busy');
+
+  await act(async () => {
+    answer(SPENT);
+  });
+  expect(texts(tree)).not.toContain('exerciseRunner.precheck.busy');
+});
+
 it('a mark from an earlier month leaves the button', async () => {
   mockData.set('precheck.spentMonth', '2000-01');
   const tree = await mount();

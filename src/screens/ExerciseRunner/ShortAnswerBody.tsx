@@ -143,11 +143,21 @@ function ShortAnswerSet({
   precheckAvailable,
   set,
   verdict: closingVerdict,
+  schoolLearner,
 }: ExerciseBodyProps & { set: Set }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const { show } = useModal();
+  /**
+   * The learner's own work: no school, so no teacher. The author's `teacherReview` is a
+   * school's setting, untrue on one's own — the per-question «a teacher reads it» line goes and
+   * the set ends on «Done» (platform plan 91, findings 1.8-18 and 1.8-67).
+   */
+  const ownWork = schoolLearner === false;
+  const lastLabel = ownWork
+    ? t('exerciseRunner.shortAnswer.finishOwn')
+    : t('exerciseRunner.shortAnswer.last');
 
   const [index, setIndex] = useState(0);
   /** Questions handed in and questions skipped, by id — see `ShortAnswerWalk`. */
@@ -381,11 +391,11 @@ function ShortAnswerSet({
         onPress: backToSkipped,
         busy: closing,
         error,
-        secondary: { label: t('exerciseRunner.shortAnswer.last'), onPress: send },
+        secondary: { label: lastLabel, onPress: send },
       });
     } else {
       setFooterAction({
-        label: t('exerciseRunner.shortAnswer.last'),
+        label: lastLabel,
         onPress: send,
         busy: closing,
         error,
@@ -411,6 +421,7 @@ function ShortAnswerSet({
     skip,
     backToSkipped,
     send,
+    lastLabel,
     t,
   ]);
 
@@ -433,7 +444,7 @@ function ShortAnswerSet({
   }
 
   if (phase === 'done') {
-    const withTeacher = set.settings.teacherReview !== 'none';
+    const withTeacher = set.settings.teacherReview !== 'none' && !ownWork;
     return (
       <View style={styles.done}>
         <View style={styles.doneEmoji}>
@@ -457,7 +468,7 @@ function ShortAnswerSet({
         {/* Who reads it is the hand-in's answer (plan 79, 2.1c): a model's review lands
             under the set; with nobody to read it the learner compares and rates it under the
             set (`WorkOutcome`, platform plan 91, 1a.5). */}
-        {withTeacher ? (
+        {withTeacher || closingVerdict?.reviewer === 'none' ? (
           <Text style={styles.doneNote}>
             {closingVerdict?.reviewer === 'none'
               ? t('exerciseRunner.shortAnswer.doneSelf')
@@ -602,6 +613,7 @@ function ShortAnswerSet({
           answer={value.trim() ? { answers: [{ questionId: question.id, text: value.trim() }] } : null}
           disabled={disabled || sending || locked}
           openAttempt={openAttempt}
+          ownPlan={ownWork}
         />
       ) : null}
 
@@ -649,7 +661,7 @@ function ShortAnswerSet({
             </Text>
           ) : null}
 
-          {set.settings.teacherReview !== 'none' ? (
+          {set.settings.teacherReview !== 'none' && !ownWork ? (
             <Text style={styles.routing}>
               {set.settings.teacherReview === 'flagged' && result?.verdict === 'pass'
                 ? t('exerciseRunner.shortAnswer.routingIfUnclear')

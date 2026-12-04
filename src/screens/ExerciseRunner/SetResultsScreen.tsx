@@ -100,10 +100,13 @@ export function SetResultsScreen({
           .join(' ')
       : t(`exerciseRunner.results${tone}Message`);
 
-  const reviewTitles = summary.reviewIds
-    .map(titleOf)
-    .filter((title): title is string => title !== null)
-    .join(', ');
+  const titlesOf = (ids: string[]) =>
+    ids
+      .map(titleOf)
+      .filter((title): title is string => title !== null)
+      .join(', ');
+  const reviewTitles = titlesOf(summary.reviewIds);
+  const selfCheckedTitles = titlesOf(summary.selfCheckedIds);
 
   const stats = [
     {
@@ -165,6 +168,17 @@ export function SetResultsScreen({
               label={t('exerciseRunner.resultsNeedsReview')}
               sub={reviewTitles || null}
               value={String(summary.needsReview)}
+            />
+          ) : null}
+          {/* Nobody reads it: the learner compared it with the author's answer (platform plan
+              91, 1.8-69) — no hourglass, nothing is coming. */}
+          {summary.selfChecked > 0 ? (
+            <OutcomeRow
+              styles={styles}
+              icon="ListChecks"
+              label={t('exerciseRunner.resultsSelfChecked')}
+              sub={selfCheckedTitles || null}
+              value={String(summary.selfChecked)}
             />
           ) : null}
           {summary.wrongIds.map(id => {

@@ -308,6 +308,7 @@ export function ReadAloudBody({
           title={title}
           instruction={instruction}
           onStart={() => start(stage.opening)}
+          ownWork={!schoolLearner}
           t={t}
           styles={styles}
         />
@@ -383,6 +384,7 @@ function ReaderCard({
   title,
   instruction,
   onStart,
+  ownWork,
   t,
   styles,
 }: {
@@ -390,6 +392,11 @@ function ReaderCard({
   title: string;
   instruction: string;
   onStart: () => void;
+  /**
+   * No school, so no teacher to grade it or answer in 48 hours — the recording ends on
+   * self-review (platform plan 91, findings 1.8-18 and 1.8-67).
+   */
+  ownWork: boolean;
   t: T;
   styles: Styles;
 }) {
@@ -410,7 +417,7 @@ function ReaderCard({
         <View style={styles.flex}>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.sub}>
-            {t('exerciseRunner.readAloud.card.facts', {
+            {t(ownWork ? 'exerciseRunner.readAloud.card.factsOwn' : 'exerciseRunner.readAloud.card.facts', {
               mode,
               count: content.prompts.length,
             })}
@@ -422,8 +429,8 @@ function ReaderCard({
       ) : null}
       <Text style={styles.sub}>
         {content.recording.listenBack
-          ? t('exerciseRunner.readAloud.card.rulesListen', { count: takes })
-          : t('exerciseRunner.readAloud.card.rules', { count: takes })}
+          ? t(ownWork ? 'exerciseRunner.readAloud.card.rulesListenOwn' : 'exerciseRunner.readAloud.card.rulesListen', { count: takes })
+          : t(ownWork ? 'exerciseRunner.readAloud.card.rulesOwn' : 'exerciseRunner.readAloud.card.rules', { count: takes })}
       </Text>
       {content.prompts.length === 0 ? (
         <Text style={styles.sub}>
