@@ -36,11 +36,11 @@ const targetRoot = path.join(repoRoot, 'src/kernel');
 const check = process.argv.slice(2).includes('--check');
 
 /** Prepended to every copied file. Regenerated on read, so it never drifts either. */
-function header(relativePath) {
+function header(relativePath, pkg = 'shared-kernel') {
   return [
     '// ---------------------------------------------------------------------------',
     '// GENERATED FILE — DO NOT EDIT.',
-    `// Source: ssz-platform/packages/shared-kernel/src/${relativePath}`,
+    `// Source: ssz-platform/packages/${pkg}/src/${relativePath}`,
     '// Regenerate with `npm run kernel:sync`; verify with `npm run kernel:check`.',
     '// ---------------------------------------------------------------------------',
     '',
@@ -126,9 +126,39 @@ for (const relativePath of targetFiles) {
   }
 }
 
+/*
+ * A few `@ssz/contracts` files are shared the same way: rules the clients must apply exactly as
+ * the services do (plan 97 — the learner questionnaire's codes and `checkLearnerGoal`). Only
+ * files listed here, and only self-contained ones (no imports), so a copy compiles on its own.
+ * A file not yet in the sibling checkout (its branch not merged there) is skipped with a warning.
+ * Mirrors ssz-platform-web's script.
+ */
+const CONTRACT_FILES = ['enums/learner-intake.ts'];
+const contractsSource = path.resolve(sourceRoot, '../../contracts/src');
+const contractsTarget = path.join(repoRoot, 'src/contracts');
+
+for (const relativePath of CONTRACT_FILES) {
+  const sourcePath = path.join(contractsSource, relativePath);
+  if (!existsSync(sourcePath)) {
+    console.warn(`⚠ contracts source not found: ${sourcePath} — skipped.`);
+    continue;
+  }
+  const expected = header(relativePath, 'contracts') + (await readFile(sourcePath, 'utf8'));
+  const targetPath = path.join(contractsTarget, relativePath);
+  const actual = existsSync(targetPath) ? await readFile(targetPath, 'utf8') : null;
+  if (actual === expected) continue;
+  if (check) {
+    drift.push(`${actual === null ? 'missing' : 'stale'}: src/contracts/${relativePath}`);
+    continue;
+  }
+  await mkdir(path.dirname(targetPath), { recursive: true });
+  await writeFile(targetPath, expected, 'utf8');
+  written += 1;
+}
+
 if (check) {
   if (drift.length) {
-    console.error('✗ src/kernel is out of sync with @ssz/shared-kernel:\n');
+    console.error('✗ src/kernel or src/contracts is out of sync with ssz-platform:\n');
     for (const line of drift) console.error(`    ${line}`);
     console.error('\n  Run `npm run kernel:sync` and commit the result.');
     process.exit(1);

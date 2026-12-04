@@ -46,6 +46,7 @@ jest.mock('react-native-localize', () => ({
   getLocales: jest.fn(() => [
     { languageCode: 'ru', countryCode: 'RU', languageTag: 'ru-RU', isRTL: false },
   ]),
+  getTimeZone: jest.fn(() => 'Europe/Oslo'),
 }));
 
 // The network state is native too. The package's own mock: connected, unless a test mocks it.

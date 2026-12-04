@@ -29,10 +29,13 @@ import { DataExportGroup } from './DataExportGroup';
 export function AccountScreen({
   onBack,
   onEditName,
+  onEditIntake,
   onDeleteAccount,
 }: {
   onBack: () => void;
   onEditName: () => void;
+  /** The questionnaire of the onboarding (plan 97, step 17); students only. */
+  onEditIntake?: () => void;
   onDeleteAccount: () => void;
 }) {
   const { t } = useTranslation();
@@ -155,6 +158,14 @@ export function AccountScreen({
                 label={t('account.email')}
                 value={user.email ?? user.id}
               />
+              {onEditIntake && user.roles.includes('student') && !offline ? (
+                <SettingsRow
+                  type="navigate"
+                  icon="ClipboardText"
+                  label={t('intake.edit.row')}
+                  onPress={onEditIntake}
+                />
+              ) : null}
             </SettingsGroup>
             {canBiometric ? (
               <SettingsGroup>

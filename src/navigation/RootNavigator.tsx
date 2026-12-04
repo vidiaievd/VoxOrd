@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { View, StyleSheet, BackHandler, ToastAndroid } from 'react-native';
+import { View, StyleSheet, BackHandler, ToastAndroid, ActivityIndicator } from 'react-native';
 import { useTranslation } from '../i18n';
 import { TodayScreen } from '../screens/TodayScreen';
 import { GrammarReviewScreen } from '../screens/GrammarReviewScreen';
@@ -11,6 +11,7 @@ import { SettingsScreen } from '../screens/SettingsScreen';
 import { AccountScreen } from '../screens/AccountScreen';
 import { DeleteAccountScreen } from '../screens/DeleteAccountScreen';
 import { EditNameScreen } from '../screens/EditNameScreen';
+import { IntakeEditScreen } from '../screens/OnboardingScreen/IntakeEditScreen';
 import { SchoolScreen } from '../screens/SchoolScreen';
 import { SubscriptionScreen } from '../screens/SubscriptionScreen';
 import { AppLanguageScreen } from '../screens/AppLanguageScreen';
@@ -48,6 +49,8 @@ import { TabScrollProvider, useScrollTabToTop } from './tabScroll';
 import { BackInterceptProvider } from './backIntercept';
 import { TrainSoundProvider } from './trainSound';
 import { AuthScreen } from '../screens/AuthScreen';
+import { OnboardingScreen } from '../screens/OnboardingScreen';
+import { useOnboardingGate } from '../hooks/useOnboardingGate';
 import { OfflineSessionBanner } from '../components/OfflineSessionBanner';
 import { useAuth } from '../hooks/useAuth';
 import { setLastCourseId } from '../store/lastCourseStore';
@@ -75,7 +78,9 @@ function Navigator() {
   // Written while rendering, not in an effect: a screen that throws on its first render
   // never reaches an effect, and the crash report must still name it.
   setCurrentScreen(screen.name);
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, user: authUser, offline: authOffline } = useAuth();
+  // The questionnaire a new learner answers before the app (plan 97, step 16).
+  const onboarding = useOnboardingGate(authStatus === 'signedIn' ? authUser : null, authOffline);
   const scrollTabToTop = useScrollTabToTop();
 
   // The Practice badge, fetched again on arrival at a screen when over a minute old.
@@ -500,12 +505,16 @@ function Navigator() {
           <AccountScreen
             onBack={goBack}
             onEditName={() => navigateTo({ name: 'EditName' })}
+            onEditIntake={() => navigateTo({ name: 'Intake' })}
             onDeleteAccount={() => navigateTo({ name: 'DeleteAccount' })}
           />
         );
 
       case 'EditName':
         return <EditNameScreen onBack={goBack} />;
+
+      case 'Intake':
+        return <IntakeEditScreen onBack={goBack} />;
 
       case 'DeleteAccount':
         return <DeleteAccountScreen onBack={goBack} />;
@@ -659,6 +668,25 @@ function Navigator() {
   // Every screen past this point is the learner's own; without a session there is only
   // the way in.
   if (authStatus !== 'signedIn') return <AuthScreen />;
+  if (onboarding.status === 'checking') {
+    return (
+      <View style={[styles.root, styles.center]}>
+        <ActivityIndicator color={colors.accent300} />
+      </View>
+    );
+  }
+  if (onboarding.status === 'needed' && authUser) {
+    return (
+      <OnboardingScreen
+        userId={authUser.id}
+        intake={onboarding.intake}
+        onFinished={() => {
+          onboarding.complete();
+          setScreen({ name: 'Today' });
+        }}
+      />
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -690,5 +718,9 @@ const makeStyles = (colors: ColorScheme) =>
     },
     content: {
       flex: 1,
+    },
+    center: {
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });
