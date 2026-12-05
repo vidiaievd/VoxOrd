@@ -389,11 +389,11 @@ export const ru: Translations = {
   templateName: {
     dictation: 'Диктант',
     error_correction: 'Найти и исправить ошибки',
-    fill_in_blank: 'Заполните пропуск',
+    fill_in_blank: 'Заполнение пропуска',
     highlight_in_text: 'Выделение в тексте',
     inflection_table: 'Таблица форм',
     information_transfer: 'Заполнение формы',
-    match_pairs: 'Сопоставьте пары',
+    match_pairs: 'Сопоставление пар',
     minimal_pairs: 'Послушай и выбери',
     multiple_choice: 'Множественный выбор',
     multiple_choice_group: 'Блок вопросов с выбором',

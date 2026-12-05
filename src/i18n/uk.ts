@@ -389,11 +389,11 @@ export const uk: Translations = {
   templateName: {
     dictation: 'Диктант',
     error_correction: 'Знайти та виправити помилки',
-    fill_in_blank: 'Заповніть пропуск',
+    fill_in_blank: 'Заповнення пропуску',
     highlight_in_text: 'Виділення в тексті',
     inflection_table: 'Таблиця форм',
     information_transfer: 'Заповнення форми',
-    match_pairs: 'З’єднайте пари',
+    match_pairs: 'Зіставлення пар',
     minimal_pairs: 'Послухай і обери',
     multiple_choice: 'Множинний вибір',
     multiple_choice_group: 'Блок питань із вибором',
