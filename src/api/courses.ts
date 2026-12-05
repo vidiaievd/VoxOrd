@@ -26,8 +26,12 @@ export async function getContainer(containerId: string): Promise<Container> {
  * Active enrollments joined with their course container metadata, mirroring
  * the web student dashboard's `getMyCourses` (which also folds in a
  * progress-service feed and school-assigned containers — out of scope here;
- * see Step 2.2 for progress). A container that failed to load (e.g. access
+ * see Step 2.2 for progress). A container the server refuses (403 / 404 — access
  * revoked after enrollment) is dropped rather than failing the whole list.
+ *
+ * Any other failure (network, 5xx) fails the whole list: the result is cached as the
+ * learner's courses (`courses:<userId>`), and a list emptied by a dropped connection
+ * would read offline as «no courses yet» (platform plan 91, 1.8-74).
  */
 export async function getMyCourses(): Promise<CourseListItem[]> {
   const enrollments = await getMyEnrollments();
@@ -41,14 +45,21 @@ export async function getMyCourses(): Promise<CourseListItem[]> {
   results.forEach((result, i) => {
     if (result.status === 'fulfilled') {
       items.push({ enrollment: active[i], container: result.value });
-    } else {
+    } else if (isRefusal(result.reason)) {
       console.warn(
-        `[Courses] Failed to load container ${active[i].containerId}:`,
+        `[Courses] Container ${active[i].containerId} refused:`,
         result.reason,
       );
+    } else {
+      throw result.reason;
     }
   });
   return items;
+}
+
+/** The server saying the course is not the learner's any more — not a failure to reach it. */
+function isRefusal(reason: unknown): boolean {
+  return reason instanceof ApiError && (reason.status === 403 || reason.status === 404);
 }
 
 /** A finished course the learner can look back on: its container, or `null` once it is gone for them. */

@@ -1,4 +1,4 @@
-import { getMyHistory } from './courses';
+import { getMyCourses, getMyHistory } from './courses';
 import { apiClient, ApiError } from './client';
 
 jest.mock('./client', () => {
@@ -44,5 +44,43 @@ describe('getMyHistory', () => {
       ['deleted', null],
       ['old', 'old'],
     ]);
+  });
+});
+
+describe('getMyCourses', () => {
+  beforeEach(() => mockGet.mockReset());
+
+  const serve = (failure: (id: string) => Error | null) =>
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/enrollments') {
+        return [enrollment('a', 'ACTIVE'), enrollment('b', 'ACTIVE'), enrollment('c', 'COMPLETED')];
+      }
+      const id = path.split('/').pop() as string;
+      const error = failure(id);
+      if (error) throw error;
+      return { id, title: id };
+    });
+
+  it('lists the active enrolments with their courses', async () => {
+    serve(() => null);
+    const items = await getMyCourses();
+    expect(items.map(i => i.container.id)).toEqual(['a', 'b']);
+  });
+
+  it('drops a course the server refuses', async () => {
+    serve(id => (id === 'a' ? refused(403) : id === 'b' ? refused(404) : null));
+    expect(await getMyCourses()).toEqual([]);
+  });
+
+  // 1.8-74: an empty list from a dropped connection was cached as «no courses».
+  it('fails the whole list when a course cannot be reached', async () => {
+    const offline = refused(null);
+    serve(id => (id === 'b' ? offline : null));
+    await expect(getMyCourses()).rejects.toBe(offline);
+  });
+
+  it('fails the whole list on a server error', async () => {
+    serve(id => (id === 'a' ? refused(503) : null));
+    await expect(getMyCourses()).rejects.toBeInstanceOf(ApiError);
   });
 });
