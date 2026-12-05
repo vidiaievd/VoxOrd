@@ -2138,6 +2138,7 @@ export const en: Translations = {
     resultsHandedInMessage: 'Your work has been sent.',
     resultsNeedsReview: 'Needs review',
     resultsSelfChecked: 'Compared with the author\'s answer',
+    resultsSelfCheckedMessage: 'Your work counts towards the course and will come back for review in due time.',
     resultsKicker: 'Unit {n} · Exercises',
     resultsKickerNoUnit: 'Exercises',
     resultsWaiting: {

@@ -98,6 +98,9 @@ export function SetResultsScreen({
         ]
           .filter(Boolean)
           .join(' ')
+      : tone === 'HandedIn' && summary.selfChecked > 0
+      ? // Work nobody reads was not «sent» anywhere (1.8-81): it is done and back in review.
+        t('exerciseRunner.resultsSelfCheckedMessage')
       : t(`exerciseRunner.results${tone}Message`);
 
   const titlesOf = (ids: string[]) =>
@@ -116,7 +119,7 @@ export function SetResultsScreen({
     },
     {
       value: t('exerciseRunner.statCountedValue', {
-        counted: summary.correct,
+        counted: summary.counted,
         total: summary.total,
       }),
       label: t('exerciseRunner.statCounted'),

@@ -26,6 +26,7 @@ describe('buildResultsSummary', () => {
     expect(buildResultsSummary([])).toEqual({
       total: 0,
       correct: 0,
+      counted: 0,
       needsReview: 0,
       incorrect: 0,
       selfChecked: 0,
@@ -116,7 +117,7 @@ describe('buildResultsSummary — rows and waiting', () => {
   });
 
   // Platform plan 91, 1.8-69: «Under review — 2» over two self-rated pieces nobody will read.
-  it('keeps work nobody reads out of «under review», of the accuracy and of the counted', () => {
+  it('keeps work nobody reads out of «under review» and of the accuracy', () => {
     const summary = buildResultsSummary([
       result({ correct: true, score: 100 }, 5, 'mc'),
       result({ requiresReview: true, reviewer: 'none' }, 5, 'sa'),
@@ -130,6 +131,20 @@ describe('buildResultsSummary — rows and waiting', () => {
     expect(summary.correct).toBe(1);
     expect(summary.accuracy).toBe(1);
     expect(summary.tone).toBe('Excellent');
+  });
+
+  // Platform plan 91, 1.8-81: the course counts such work done on hand-in (1.8-71); the set's
+  // «counted» tile said «0 of 2» over the same two pieces.
+  it('counts work nobody reads as the course does, and nothing it waits on', () => {
+    const summary = buildResultsSummary([
+      result({ requiresReview: true, reviewer: 'none' }, 5, 'ra'),
+      result({ requiresReview: true, reviewer: 'none' }, 5, 'wt'),
+      result({ requiresReview: true, reviewer: 'teacher' }, 5, 'es'),
+      result({ correct: false, score: 0 }, 5, 'mc'),
+    ]);
+    expect(summary.counted).toBe(2);
+    expect(summary.correct).toBe(0);
+    expect(summary.accuracy).toBe(0);
   });
 });
 

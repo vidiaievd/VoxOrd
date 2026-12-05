@@ -2141,6 +2141,7 @@ export const uk: Translations = {
     resultsHandedInMessage: 'Вашу роботу надіслано.',
     resultsNeedsReview: 'На перевірці',
     resultsSelfChecked: 'Звірено з відповіддю автора',
+    resultsSelfCheckedMessage: 'Роботу зараховано в курс, вона повернеться на повторення у свій час.',
     resultsKicker: 'Юніт {n} · Вправи',
     resultsKickerNoUnit: 'Вправи',
     resultsWaiting: {

@@ -2141,6 +2141,7 @@ export const ru: Translations = {
     resultsHandedInMessage: 'Ваша работа отправлена.',
     resultsNeedsReview: 'На проверке',
     resultsSelfChecked: 'Сверено с ответом автора',
+    resultsSelfCheckedMessage: 'Работа засчитана в курс и вернётся на повторение в свой срок.',
     resultsKicker: 'Юнит {n} · Упражнения',
     resultsKickerNoUnit: 'Упражнения',
     resultsWaiting: {

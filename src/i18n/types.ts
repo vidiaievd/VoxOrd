@@ -2070,6 +2070,7 @@ export interface Translations {
     resultsNeedsReview: string;
     /** Work nobody reads, compared with the author's answer (plan 91, 1.8-69). */
     resultsSelfChecked: string;
+    resultsSelfCheckedMessage: string;
     resultsKicker: string; // '{n}'
     resultsKickerNoUnit: string;
     resultsWaiting: PluralForms; // '{count}'

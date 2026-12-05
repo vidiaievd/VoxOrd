@@ -12,6 +12,12 @@ export function toneOf(accuracy: number | null): ResultsTone {
 export interface ResultsSummary {
   total: number;
   correct: number;
+  /**
+   * What the course counts as done: passed on the spot, plus work nobody reads that was handed
+   * in — the course marks it done on hand-in (platform plan 91, 1.8-71), so the tile says the
+   * same (1.8-81: «0 of 2 counted» over two pieces the unit had just counted).
+   */
+  counted: number;
   /** Handed in to a reader (a teacher or a model) and waiting for one. */
   needsReview: number;
   incorrect: number;
@@ -86,10 +92,12 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
   }
 
   const total = results.length;
+  const counted = correct + selfChecked;
   const accuracy = correct + incorrect > 0 ? correct / (correct + incorrect) : null;
   return {
     total,
     correct,
+    counted,
     needsReview,
     incorrect,
     selfChecked,
