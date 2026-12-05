@@ -1,4 +1,4 @@
-import type { ReplicaCard, ReviewRating, SrsCard, SrsCardState } from '../api/srs';
+import type { ReplicaCard, ReviewRating, SrsCard, SrsCardState, SrsContentType } from '../api/srs';
 import type { SrsCard as EngineCard, SrsEngine } from '../srs/engine.port';
 
 /**
@@ -13,6 +13,8 @@ import type { SrsCard as EngineCard, SrsEngine } from '../srs/engine.port';
 /** One card of the copy. Times the engine reads are epoch ms; the server's stamps stay ISO. */
 export interface ReplicaRow {
   cardId: string;
+  /** Rows kept before migration v13 are words. */
+  contentType: SrsContentType;
   contentId: string;
   state: SrsCardState;
   stability: number;
@@ -52,6 +54,7 @@ function parseTime(iso: string | null): number | null {
 export function fromReplicaCard(card: ReplicaCard): ReplicaRow {
   return {
     cardId: card.id,
+    contentType: card.contentType,
     contentId: card.contentId,
     state: card.state,
     stability: card.stability,
@@ -76,6 +79,7 @@ export function fromReplicaCard(card: ReplicaCard): ReplicaRow {
 export function mergeServerCard(row: ReplicaRow | null, card: SrsCard): ReplicaRow {
   return {
     cardId: card.id,
+    contentType: card.contentType,
     contentId: card.contentId,
     state: card.state,
     stability: card.stability,
@@ -138,6 +142,19 @@ export function applyLocalReview(
   };
 }
 
+/** The exercise an `EXERCISE` or `EXERCISE_GAP` card belongs to; null for a word. */
+export function exerciseIdOf(row: Pick<ReplicaRow, 'contentType' | 'contentId'>): string | null {
+  if (row.contentType === 'EXERCISE') return row.contentId;
+  if (row.contentType === 'EXERCISE_GAP') return row.contentId.split('#')[0] || null;
+  return null;
+}
+
+/** Words and exercises among the due rows, an exercise and its gaps counted as cards. */
+export function splitDue(rows: ReplicaRow[]): { words: number; exercises: number } {
+  const words = rows.filter(row => row.contentType === 'VOCABULARY_WORD').length;
+  return { words, exercises: rows.length - words };
+}
+
 /** Cards due at `now`, earliest first, as the server's due queue orders them. */
 export function dueRows(rows: ReplicaRow[], now: number, limit: number): ReplicaRow[] {
   return rows
@@ -160,7 +177,7 @@ export function toSrsCard(
   return {
     id: row.cardId,
     userId,
-    contentType: 'VOCABULARY_WORD',
+    contentType: row.contentType,
     contentId: row.contentId,
     state: row.state,
     dueAt: new Date(row.dueAt).toISOString(),

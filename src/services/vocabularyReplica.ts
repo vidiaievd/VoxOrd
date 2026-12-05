@@ -1,5 +1,12 @@
 import { isServerOutOfReach } from '../api/isNetworkError';
-import { getVocabularyReplica, type ReviewRating, type SrsCard } from '../api/srs';
+import { ApiError } from '../api/client';
+import {
+  getCardReplica,
+  getVocabularyReplica,
+  type ReviewRating,
+  type SrsCard,
+  type VocabularyReplica,
+} from '../api/srs';
 import {
   applyLocalReview,
   countReview,
@@ -8,7 +15,9 @@ import {
   localDay,
   mergeServerCard,
   quotaToday,
+  splitDue,
   toSrsCard,
+  type ReplicaRow,
 } from '../lib/srsReplica';
 import { srsReplicaRepository } from '../repositories/SrsReplicaRepository';
 import { FsrsAdapter } from '../srs/fsrs-adapter';
@@ -51,7 +60,7 @@ class VocabularyReplicaService {
   async refresh(): Promise<void> {
     const userId = currentUserId();
     if (!userId) return;
-    const replica = await getVocabularyReplica();
+    const replica = await fetchReplica();
     // The answer may have taken long enough for the session to change hands.
     if (currentUserId() !== userId) return;
 
@@ -101,7 +110,9 @@ class VocabularyReplicaService {
     const quota = await srsReplicaRepository.getQuota(userId);
     if (!quota) return null;
 
-    const rows = dueRows(await srsReplicaRepository.getAll(userId), now, DUE_LIMIT);
+    // The session drills words; exercises are opened one by one (`exerciseReview`).
+    const words = (await srsReplicaRepository.getAll(userId)).filter(isWord);
+    const rows = dueRows(words, now, DUE_LIMIT);
     return {
       cards: rows.map(row => toSrsCard(row, userId, this.engine, now)),
       ...quotaToday(quota, now),
@@ -109,14 +120,43 @@ class VocabularyReplicaService {
   }
 
   /**
-   * How many cards are due at `now`, all of them — what the server's `dueNowCount` says
-   * online, not the queue's first hundred. Null when the copy was never taken.
+   * How many cards are due at `now`, all of them and of every type — what the server's
+   * `dueNowCount` says online, not the queue's first hundred. Null when the copy was never
+   * taken.
    */
   async dueCount(now: number = Date.now()): Promise<number | null> {
+    return (await this.dueSplit(now))?.total ?? null;
+  }
+
+  /** The due count split into words and exercise cards; null when the copy was never taken. */
+  async dueSplit(
+    now: number = Date.now(),
+  ): Promise<{ total: number; words: number; exercises: number } | null> {
+    const rows = await this.dueAll(now);
+    if (!rows) return null;
+    return { total: rows.length, ...splitDue(rows) };
+  }
+
+  /** Every due row of the copy, earliest first; null when the copy was never taken. */
+  async dueAll(now: number = Date.now()): Promise<ReplicaRow[] | null> {
     const userId = currentUserId();
     if (!userId) return null;
     if (!(await srsReplicaRepository.getQuota(userId))) return null;
-    return dueRows(await srsReplicaRepository.getAll(userId), now, Infinity).length;
+    return dueRows(await srsReplicaRepository.getAll(userId), now, Infinity);
+  }
+}
+
+function isWord(row: ReplicaRow): boolean {
+  return row.contentType === 'VOCABULARY_WORD';
+}
+
+/** Every card the learner is shown; a server without `cards/replica` gives words only. */
+async function fetchReplica(): Promise<VocabularyReplica> {
+  try {
+    return await getCardReplica();
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return getVocabularyReplica();
+    throw e;
   }
 }
 

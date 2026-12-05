@@ -568,6 +568,16 @@ function Navigator() {
                 origin: 'practice',
               })
             }
+            onOpenDueExercise={row =>
+              navigateTo({
+                name: 'ExerciseRunner',
+                exerciseIds: [row.exerciseId],
+                startIndex: 0,
+                unitId: row.unitId,
+                courseId: row.courseId,
+                origin: 'practice',
+              })
+            }
             onOpenGrammar={row =>
               navigateTo({
                 name: 'GrammarReview',

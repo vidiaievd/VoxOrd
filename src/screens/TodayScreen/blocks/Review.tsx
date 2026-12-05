@@ -27,6 +27,7 @@ interface Split {
 /** Words and exercises among the cards due, or null while unknown or when too many to read. */
 function useSplit(due: DueCount): Split | null {
   const [split, setSplit] = useState<Split | null>(null);
+  const copySplit = due.fromReplica ? (due.split ?? null) : null;
   const count = due.count;
   const worth = count !== null && count > 0 && count <= BREAKDOWN_MAX && !due.fromReplica;
   useEffect(() => {
@@ -46,7 +47,7 @@ function useSplit(due: DueCount): Split | null {
       live = false;
     };
   }, [worth, count]);
-  return split;
+  return copySplit ?? split;
 }
 
 /** Block 5: what is due, and the way in. With nothing due it says so and offers no button. */
@@ -105,11 +106,14 @@ export function Review({ due, onOpenPractice, onStart }: ReviewProps) {
   }
 
   const minutes = Math.ceil((due.count * SECONDS_PER_CARD) / 60);
-  const caption = due.fromReplica
-    ? t('today.reviewOffline')
-    : split
-      ? t('today.reviewSplit', { words: split.words, exercises: split.exercises })
+  const caption = split
+    ? t('today.reviewSplit', { words: split.words, exercises: split.exercises })
+    : due.fromReplica
+      ? t('today.reviewOffline')
       : null;
+  // The session drills words; with none due, «Start» opens the exercises to review instead
+  // of an empty session (platform plan 91, 1.8-75).
+  const start = split && split.words === 0 ? onOpenPractice : onStart;
 
   return (
     <PressableScale
@@ -134,7 +138,7 @@ export function Review({ due, onOpenPractice, onStart }: ReviewProps) {
             <Text style={[typography.meta, { color: colors.neutral500 }]}>{caption}</Text>
           ) : null}
         </View>
-        <Button variant="secondary" size={44} label={t('today.reviewStartShort')} onPress={onStart} />
+        <Button variant="secondary" size={44} label={t('today.reviewStartShort')} onPress={start} />
       </View>
     </PressableScale>
   );

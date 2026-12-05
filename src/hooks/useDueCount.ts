@@ -18,6 +18,11 @@ export interface DueCount {
   status: 'loading' | 'loaded' | 'unavailable';
   /** Reviews done today, when the server has said; `null` otherwise (never from the copy). */
   reviewedToday: number | null;
+  /**
+   * Words and exercise cards among `count`, from the phone's copy — only with `fromReplica`
+   * (online the Review block reads the queue itself). Platform plan 91, 1.8-75.
+   */
+  split?: { words: number; exercises: number } | null;
   /** Fetch the count again — Today's pull-to-refresh. */
   refresh: () => Promise<void>;
 }
@@ -27,8 +32,9 @@ export interface DueCount {
  * Practice hero all show (decision D3), so they never disagree.
  *
  * Online it is the server's `dueNowCount`, under the `srs-stats` key Today already reads.
- * With the server out of reach it is counted from the phone's copy of the cards, which
- * also knows the reviews done offline; without a copy it is unknown.
+ * With the server out of reach it is counted from the phone's copy of every card the learner
+ * is shown — words, exercises and gaps, the same as `dueNowCount` (platform plan 91, 1.8-75) —
+ * which also knows the reviews done offline; without a copy it is unknown.
  *
  * `focusKey` is whatever changes when the learner arrives somewhere new (the navigator
  * passes the screen); on a change the count is fetched again if it is over a minute old.
@@ -43,9 +49,9 @@ export function useDueCount(focusKey?: string): DueCount {
   const offline = srs.error !== null && shouldUseReplica(srs.error);
 
   // undefined while the copy is being read; null when there is no copy.
-  const [fromCopy, setFromCopy] = useState<number | null | undefined>(
-    undefined,
-  );
+  const [fromCopy, setFromCopy] = useState<
+    { total: number; words: number; exercises: number } | null | undefined
+  >(undefined);
   useEffect(() => {
     if (!offline) {
       setFromCopy(undefined);
@@ -53,8 +59,8 @@ export function useDueCount(focusKey?: string): DueCount {
     }
     let live = true;
     vocabularyReplica
-      .dueCount()
-      .then(n => live && setFromCopy(n))
+      .dueSplit()
+      .then(split => live && setFromCopy(split))
       .catch(() => live && setFromCopy(null));
     return () => {
       live = false;
@@ -84,7 +90,14 @@ export function useDueCount(focusKey?: string): DueCount {
       return { count: null, fromReplica: false, status: 'loading', refresh: srs.refresh, reviewedToday: null };
     if (fromCopy === null)
       return { count: null, fromReplica: false, status: 'unavailable', refresh: srs.refresh, reviewedToday: null };
-    return { count: fromCopy, fromReplica: true, status: 'loaded', refresh: srs.refresh, reviewedToday: null };
+    return {
+      count: fromCopy.total,
+      fromReplica: true,
+      status: 'loaded',
+      refresh: srs.refresh,
+      reviewedToday: null,
+      split: { words: fromCopy.words, exercises: fromCopy.exercises },
+    };
   }
   if (srs.data !== null) {
     return {

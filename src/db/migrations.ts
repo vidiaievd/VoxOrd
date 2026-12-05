@@ -433,6 +433,17 @@ export const migrations: Migration[] = [
       await removeDemoData(db);
     },
   },
+  {
+    version: 13,
+    up: async db => {
+      // The copy carries every card the learner is shown, not only words (platform plan 91,
+      // 1.8-75): the count without a connection is the server's, and exercises come back
+      // to review. Rows already kept are words.
+      await db.execute(`
+      ALTER TABLE srs_card_replica ADD COLUMN contentType TEXT NOT NULL DEFAULT 'VOCABULARY_WORD';
+    `);
+    },
+  },
 ];
 
 /**

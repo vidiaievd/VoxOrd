@@ -19,10 +19,13 @@ jest.mock('./useSwrResource', () => ({
 let mockAuth = 'signedIn';
 jest.mock('./useAuth', () => ({ useAuth: () => ({ status: mockAuth }) }));
 
-const mockReplicaCount = jest.fn<Promise<number | null>, []>();
+const mockReplicaCount = jest.fn<
+  Promise<{ total: number; words: number; exercises: number } | null>,
+  []
+>();
 jest.mock('../services/vocabularyReplica', () => ({
   shouldUseReplica: (e: Error) => e.message === 'out of reach',
-  vocabularyReplica: { dueCount: () => mockReplicaCount() },
+  vocabularyReplica: { dueSplit: () => mockReplicaCount() },
 }));
 
 jest.mock('../api/srs', () => ({ getSrsStats: jest.fn() }));
@@ -75,9 +78,15 @@ describe('useDueCount', () => {
       error: new Error('out of reach'),
       stale: true,
     };
-    mockReplicaCount.mockResolvedValue(11);
+    // Words and exercise cards both: the copy counts what dueNowCount counts (1.8-75).
+    mockReplicaCount.mockResolvedValue({ total: 11, words: 4, exercises: 7 });
     await render();
-    expect(seen).toMatchObject({ count: 11, fromReplica: true, status: 'loaded' });
+    expect(seen).toMatchObject({
+      count: 11,
+      fromReplica: true,
+      status: 'loaded',
+      split: { words: 4, exercises: 7 },
+    });
   });
 
   it('offline without a copy: unknown, so no badge', async () => {

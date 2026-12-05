@@ -2142,6 +2142,9 @@ export interface Translations {
     grammarSection: string;
     grammarRowSub: PluralForms; // 'Unit {unit} · {count} days without practice'
     grammarRowNever: string; // 'Unit {unit} · not practised yet'
+    dueExercisesSection: string;
+    dueExerciseSub: string;
+    dueExercisesWaiting: string;
     mistakesSection: string;
     mistakeRowSub: string; // 'Unit {unit} · mistake {when}'
     mistakeUntitled: string;
