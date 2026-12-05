@@ -177,6 +177,82 @@ describe('apiClient', () => {
 
     expect(result).toBeUndefined();
   });
+
+  describe('same GETs in flight (1.8-90)', () => {
+    function deferred() {
+      let resolve!: (r: Response) => void;
+      const promise = new Promise<Response>(r => (resolve = r));
+      return { promise, resolve };
+    }
+
+    it('sends one request for the same GET asked twice at once, each caller with its own copy', async () => {
+      const answer = deferred();
+      (globalThis.fetch as jest.Mock).mockReturnValue(answer.promise);
+
+      const first = apiClient.get<{ items: number[] }>('/api/v1/attempts/mine', { query: { status: 'self' } });
+      const second = apiClient.get<{ items: number[] }>('/api/v1/attempts/mine', { query: { status: 'self' } });
+      await new Promise<void>(r => setTimeout(r, 0));
+      answer.resolve(jsonResponse(200, { items: [1] }));
+      const [a, b] = await Promise.all([first, second]);
+
+      expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+      expect(a).toEqual({ items: [1] });
+      expect(b).toEqual({ items: [1] });
+      a.items.push(2);
+      expect(b.items).toEqual([1]);
+    });
+
+    it('asks again once the first answer is in — nothing is cached', async () => {
+      (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, { ok: true }));
+
+      await apiClient.get('/api/v1/srs/stats/me');
+      await apiClient.get('/api/v1/srs/stats/me');
+
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not join GETs that differ by query or by token', async () => {
+      let token = 'a';
+      apiClient.setAuthHeaderProvider(() => token);
+      const answer = deferred();
+      (globalThis.fetch as jest.Mock).mockReturnValue(answer.promise);
+
+      const one = apiClient.get('/api/v1/attempts/mine', { query: { status: 'self' } });
+      const two = apiClient.get('/api/v1/attempts/mine', { query: { status: 'all' } });
+      await new Promise<void>(r => setTimeout(r, 0));
+      token = 'b';
+      const three = apiClient.get('/api/v1/attempts/mine', { query: { status: 'self' } });
+      await new Promise<void>(r => setTimeout(r, 0));
+      answer.resolve(jsonResponse(200, { ok: true }));
+      await Promise.all([one, two, three]);
+
+      expect(globalThis.fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('never joins writes', async () => {
+      (globalThis.fetch as jest.Mock).mockImplementation(async () => jsonResponse(200, { ok: true }));
+
+      await Promise.all([apiClient.post('/api/v1/things', { a: 1 }), apiClient.post('/api/v1/things', { a: 1 })]);
+
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('a failure reaches every caller that joined it, and the next ask goes out again', async () => {
+      const answer = deferred();
+      (globalThis.fetch as jest.Mock).mockReturnValueOnce(answer.promise);
+
+      const first = apiClient.get('/api/v1/enrollments');
+      const second = apiClient.get('/api/v1/enrollments');
+      await new Promise<void>(r => setTimeout(r, 0));
+      answer.resolve(jsonResponse(503, { message: 'limiting requests' }));
+
+      await expect(first).rejects.toMatchObject({ status: 503 });
+      await expect(second).rejects.toMatchObject({ status: 503 });
+      (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, { ok: true }));
+      await expect(apiClient.get('/api/v1/enrollments')).resolves.toEqual({ ok: true });
+      expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    });
+  });
 });
 
 /**

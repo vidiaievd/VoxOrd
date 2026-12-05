@@ -36,6 +36,7 @@ import { exerciseKeyCacheKey } from '../offline/engine/grading';
 import { ALL_UNITS } from '../store/settingsStore';
 import {
   CourseDownloader,
+  createPacer,
   DOWNLOAD_INTERVAL_MS,
   retryThrottled,
   unitWindow,
@@ -631,5 +632,49 @@ describe('retryThrottled', () => {
     const fn = jest.fn().mockRejectedValue(status(429));
     await expect(retryThrottled(fn, async () => undefined)).rejects.toBeInstanceOf(ApiError);
     expect(fn).toHaveBeenCalledTimes(6);
+  });
+});
+
+describe('walk pace (1.8-90)', () => {
+  it('spaces request starts by the interval, in the order asked', async () => {
+    let clock = 0;
+    const waits: number[] = [];
+    const pace = createPacer(200, () => clock, async ms => void waits.push(ms));
+
+    await Promise.all([pace(), pace(), pace()]);
+    expect(waits).toEqual([200, 400]);
+    clock += 1_000;
+    await pace();
+    expect(waits).toEqual([200, 400]);
+  });
+
+  it('every request of a walk waits for the pace, media included', async () => {
+    const pace = jest.fn(async () => undefined);
+    const { deps, stored, downloaded } = makeDeps({ pace });
+
+    await new CourseDownloader(deps).run();
+
+    // Every stored screen but the course list (read before the walk) and every clip was paced.
+    expect(pace).toHaveBeenCalledTimes(stored.size - 1 + downloaded.length);
+  });
+
+  it('an automatic walk waits for the first screen; one the learner asked for does not', async () => {
+    let release!: () => void;
+    const settle = jest.fn(() => new Promise<void>(r => (release = r)));
+    const { deps, stored } = makeDeps({ settle });
+
+    const forced = new CourseDownloader(deps);
+    await forced.run(true, 'course-1');
+    expect(settle).not.toHaveBeenCalled();
+    expect(stored.size).toBeGreaterThan(0);
+
+    const fresh = makeDeps({ settle });
+    const auto = new CourseDownloader(fresh.deps).run();
+    await new Promise<void>(r => setTimeout(r, 0));
+    expect(settle).toHaveBeenCalledTimes(1);
+    expect(fresh.stored.size).toBe(0);
+    release();
+    await auto;
+    expect(fresh.stored.size).toBeGreaterThan(0);
   });
 });

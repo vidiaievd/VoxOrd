@@ -128,7 +128,39 @@ class ApiClient {
   }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    return this.doRequest<T>(path, options, /* allowUnauthorizedRetry */ true);
+    if ((options.method ?? 'GET') !== 'GET') {
+      return this.doRequest<T>(path, options, /* allowUnauthorizedRetry */ true);
+    }
+    return this.sharedGet<T>(path, options);
+  }
+
+  /**
+   * GETs already in flight, by what they ask for (platform plan 91, 1.8-90). A cold start had
+   * several screens and hooks read the same thing at once — `attempts/mine` six times,
+   * `srs/stats/me` four — and the burst ran into the gateway's rate limit (503). A GET asked for
+   * while the same one (same URL, same token, same extra headers) is on its way joins it and gets
+   * its own copy of the answer; nothing is cached once the answer is in.
+   */
+  private inFlight = new Map<string, Promise<unknown>>();
+
+  private async sharedGet<T>(path: string, options: RequestOptions): Promise<T> {
+    // The token is part of the key, so it is read after the session settles — as the request
+    // itself reads it: an answer is never shared between two sessions.
+    const settling = this.ready(options);
+    if (settling) await settling;
+    const { url, headers } = this.prepare(path, options, 'application/json');
+    const key = `${url}\n${JSON.stringify(headers)}`;
+
+    const running = this.inFlight.get(key);
+    if (running) return copyOf(await running) as T;
+
+    const started = this.doRequest<T>(path, options, /* allowUnauthorizedRetry */ true, /* settled */ true);
+    this.inFlight.set(key, started);
+    const forget = () => {
+      if (this.inFlight.get(key) === started) this.inFlight.delete(key);
+    };
+    started.then(forget, forget);
+    return started;
   }
 
   private prepare(
@@ -160,9 +192,13 @@ class ApiClient {
     path: string,
     options: RequestOptions,
     allowUnauthorizedRetry: boolean,
+    /** The session was settled just now by the caller (`sharedGet`); a retry after 401 settles again. */
+    settled = false,
   ): Promise<T> {
-    const settling = this.ready(options);
-    if (settling) await settling;
+    if (!settled) {
+      const settling = this.ready(options);
+      if (settling) await settling;
+    }
     const { url, headers } = this.prepare(path, options, 'application/json');
 
     const controller = new AbortController();
@@ -321,6 +357,15 @@ class ApiClient {
   delete<T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>): Promise<T> {
     return this.request<T>(path, { ...options, method: 'DELETE' });
   }
+}
+
+/**
+ * A joiner's own copy of a shared answer: screens keep and sometimes change what they read, and
+ * one screen's change must not show up in another's. Answers are parsed JSON, so a JSON round
+ * trip copies them whole.
+ */
+function copyOf(value: unknown): unknown {
+  return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
 /** A response's JSON, or the `ApiError` a non-2xx (or unreadable 2xx) response stands for. */

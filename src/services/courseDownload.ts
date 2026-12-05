@@ -1,5 +1,6 @@
 import { createAsyncStorage } from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
+import { InteractionManager } from 'react-native';
 import { ApiError } from '../api/client';
 import { isNetworkError } from '../api/isNetworkError';
 import { getContainer, getMyCourses, type CourseListItem } from '../api/courses';
@@ -57,6 +58,38 @@ function isThrottled(error: unknown): boolean {
 }
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
+/**
+ * Requests a walk may start per second (platform plan 91, 1.8-90). `CONCURRENCY` bounds how many
+ * are in flight, not how often they start: answered 304 in a few milliseconds, three units' 38
+ * exercises went out in two seconds, beside the screens' own reads, and the gateway's limit
+ * (per IP: 20 r/s in production, shared by every phone behind one NAT) answered 503.
+ */
+export const WALK_REQUESTS_PER_SECOND = 5;
+
+/**
+ * Time after the app starts that an automatic walk leaves to the first screen: its reads are
+ * what the learner is waiting for, the walk's are not.
+ */
+export const WALK_START_DELAY_MS = 8_000;
+
+/**
+ * Spaces the starts of the calls awaiting it at least `minIntervalMs` apart, in the order they
+ * asked. Shared by everything one walk asks the server for.
+ */
+export function createPacer(
+  minIntervalMs: number,
+  now: () => number = Date.now,
+  wait: (ms: number) => Promise<void> = sleep,
+): () => Promise<void> {
+  let nextSlot = 0;
+  return async () => {
+    const at = Math.max(now(), nextSlot);
+    nextSlot = at + minIntervalMs;
+    const delay = at - now();
+    if (delay > 0) await wait(delay);
+  };
+}
 
 /** Runs `fn`, asking again with a growing pause while the server says to slow down. */
 export async function retryThrottled<T>(
@@ -176,6 +209,10 @@ export interface CourseDownloadDeps {
   getOpened(userId: string): Promise<OpenedSet[]>;
   setOpened(userId: string, sets: OpenedSet[]): Promise<void>;
   now(): number;
+  /** Awaited before each request of a walk or of an opened set — its pace (1.8-90). None: no wait. */
+  pace?(): Promise<void>;
+  /** Awaited before an automatic walk starts: the first screen's reads go first (1.8-90). */
+  settle?(): Promise<void>;
 }
 
 /** Stops the whole walk: without the network every next request would fail the same way. */
@@ -416,6 +453,8 @@ export class CourseDownloader {
   }
 
   private async walk(force: boolean, onlyCourse?: string): Promise<void> {
+    // Only the automatic walk waits: one the learner asked for from a course screen starts now.
+    if (!force && onlyCourse === undefined && this.deps.settle) await this.deps.settle();
     const userId = this.deps.getUserId();
     if (!userId) return;
     const langs: Languages = {
@@ -695,7 +734,7 @@ export class CourseDownloader {
   private async downloadMedia(ids: Set<string>): Promise<number> {
     const results = await mapLimit([...ids], MEDIA_CONCURRENCY, async id => {
       try {
-        return await retryThrottled(() => this.deps.media.download(id));
+        return await retryThrottled(() => this.paced(() => this.deps.media.download(id)));
       } catch (e) {
         if (isNetworkError(e)) throw new OfflineAbort();
         console.warn(`[CourseDownload] Media ${id} not kept:`, e);
@@ -708,13 +747,19 @@ export class CourseDownloader {
   /** The value, stored where its screen reads it; null when refused. Offline ends the walk. */
   private async fetch<T>(resource: CourseResource<T>): Promise<T | null> {
     try {
-      const value = await retryThrottled(() => resource.load());
+      const value = await retryThrottled(() => this.paced(() => resource.load()));
       await this.deps.store(resource.key, value);
       return value;
     } catch (e) {
       if (isNetworkError(e)) throw new OfflineAbort();
       return null;
     }
+  }
+
+  /** `fn` once the walk's pace lets another request start. */
+  private async paced<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.deps.pace) await this.deps.pace();
+    return fn();
   }
 
   private setStatus(patch: Partial<CourseDownloadStatus>): void {
@@ -752,6 +797,16 @@ async function mapLimit<T, R>(
 
 const runStorage = createAsyncStorage('voxord_course_download');
 
+const walkPace = createPacer(1000 / WALK_REQUESTS_PER_SECOND);
+const appStartedAt = Date.now();
+
+/** Until the first screen has had its time and the interactions running now are over. */
+async function afterFirstScreen(): Promise<void> {
+  const left = appStartedAt + WALK_START_DELAY_MS - Date.now();
+  if (left > 0) await sleep(left);
+  await new Promise<void>(resolve => InteractionManager.runAfterInteractions(() => resolve()));
+}
+
 export const courseDownloader = new CourseDownloader({
   getUserId: () => authStore.getState().user?.id ?? null,
   getUiLanguage: currentUiLanguage,
@@ -785,7 +840,10 @@ export const courseDownloader = new CourseDownloader({
       }
       if (recorded === translationLanguage) return;
     }
-    const list = await retryThrottled(() => getVocabularyList(listId));
+    const list = await retryThrottled(async () => {
+      await walkPace();
+      return getVocabularyList(listId);
+    });
     const plan = buildImportPlan(list, reader, translationLanguage);
     await vocabularyImportRepository.importList(plan, {
       coursesGroupTitle: translate('vocabulary.coursesGroup'),
@@ -880,4 +938,6 @@ export const courseDownloader = new CourseDownloader({
     }
   },
   now: () => Date.now(),
+  pace: walkPace,
+  settle: afterFirstScreen,
 });
