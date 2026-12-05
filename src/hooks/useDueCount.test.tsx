@@ -23,9 +23,13 @@ const mockReplicaCount = jest.fn<
   Promise<{ total: number; words: number; exercises: number } | null>,
   []
 >();
+const mockRefreshCopy = jest.fn(async (_maxAgeMs: number) => {});
 jest.mock('../services/vocabularyReplica', () => ({
   shouldUseReplica: (e: Error) => e.message === 'out of reach',
-  vocabularyReplica: { dueSplit: () => mockReplicaCount() },
+  vocabularyReplica: {
+    dueSplit: () => mockReplicaCount(),
+    refreshIfOlderThan: (maxAgeMs: number) => mockRefreshCopy(maxAgeMs),
+  },
 }));
 
 jest.mock('../api/srs', () => ({ getSrsStats: jest.fn() }));
@@ -61,6 +65,7 @@ beforeEach(() => {
   mockSwrKeys.length = 0;
   mockRefresh.mockClear();
   mockReplicaCount.mockReset();
+  mockRefreshCopy.mockClear();
 });
 
 describe('useDueCount', () => {
@@ -69,6 +74,20 @@ describe('useDueCount', () => {
     expect(seen).toMatchObject({ count: 18, fromReplica: false, status: 'loaded' });
     expect(mockSwrKeys).toContain('srs-stats');
     expect(mockReplicaCount).not.toHaveBeenCalled();
+  });
+
+  // Platform plan 91, 1.8-77: the copy followed the server only when the session came online.
+  it('online: a fresh server count brings the copy up to date, an old or offline one does not', async () => {
+    await render();
+    expect(mockRefreshCopy).toHaveBeenCalledWith(DUE_COUNT_MAX_AGE_MS);
+
+    mockRefreshCopy.mockClear();
+    mockSwr = { ...mockSwr, stale: true };
+    await render();
+    mockSwr = { ...mockSwr, stale: false, error: new Error('out of reach') };
+    mockReplicaCount.mockResolvedValue(null);
+    await render();
+    expect(mockRefreshCopy).not.toHaveBeenCalled();
   });
 
   it('offline with a copy: the copy count, even over a stale cached one', async () => {

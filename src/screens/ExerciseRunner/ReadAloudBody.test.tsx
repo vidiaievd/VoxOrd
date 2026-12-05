@@ -362,6 +362,22 @@ describe('ReadAloudBody', () => {
     expect(schoolTexts).toContain('readAloud.card.rulesListen ');
   });
 
+  // Platform plan 91, 1.8-78: «The teacher gets the recording you chose» under a self-study take.
+  it('says which take is kept, not who gets it, to a learner on their own', async () => {
+    for (const [schoolLearner, key] of [
+      [false, 'readAloud.chosenNoteOwn'],
+      [true, 'readAloud.chosenNote'],
+    ] as const) {
+      const m = await mount({ overrides: { schoolLearner } });
+      await m.press('readAloud.card.start');
+      await recordTake(m);
+      await recordTake(m, 'readAloud.again');
+      await m.flush();
+      expect(m.texts()).toContain(key);
+      expect(m.texts()).not.toMatch(schoolLearner ? /chosenNoteOwn/ : /chosenNote(?!Own)/);
+    }
+  });
+
   // «1 recording left» on the last prompt gave no clue which one was skipped (OQ-S3-CHECKS П-5).
   it('names the prompt without a recording and offers to go to it', async () => {
     const two = display();

@@ -208,6 +208,26 @@ describe('vocabularyReplica', () => {
     expect(await vocabularyReplica.dueCount(now)).toBe(120);
   });
 
+  // Platform plan 91, 1.8-77: a copy taken in the morning counted the day's work again offline.
+  it('takes the copy afresh only when it is older than asked, and fetches once for two callers', async () => {
+    const now = Date.now();
+    mockGetReplica.mockResolvedValue({
+      serverTime: new Date(now).toISOString(),
+      reviewedToday: 3,
+      dailyLimit: 250,
+      cards: [card('a', now - HOUR)],
+    });
+
+    await Promise.all([vocabularyReplica.refreshIfOlderThan(60_000), vocabularyReplica.refresh()]);
+    expect(mockGetReplica).toHaveBeenCalledTimes(1);
+
+    await vocabularyReplica.refreshIfOlderThan(60_000);
+    expect(mockGetReplica).toHaveBeenCalledTimes(1);
+
+    await vocabularyReplica.refreshIfOlderThan(60_000, Date.now() + 61_000);
+    expect(mockGetReplica).toHaveBeenCalledTimes(2);
+  });
+
   it('does nothing without a session', async () => {
     authStore.setSignedOut();
     await vocabularyReplica.refresh();

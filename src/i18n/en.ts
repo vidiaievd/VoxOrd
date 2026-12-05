@@ -1806,6 +1806,7 @@ export const en: Translations = {
         many: 'You have used all {count} recordings.',
       },
       chosenNote: 'You hand in the recording you have chosen.',
+      chosenNoteOwn: 'The recording you have chosen is the one kept.',
       prev: 'Previous',
       next: 'Next',
       submit: 'Hand in for review',

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { Overline, PressableScale, Skeleton } from '../../components/ui';
 import type { DueCount } from '../../hooks/useDueCount';
+import { useDueSplit } from '../../hooks/useDueSplit';
 import { usePracticeHome } from '../../hooks/usePracticeHome';
 import { useRefreshOnForeground } from '../../hooks/useRefreshOnForeground';
 import { useTranslation } from '../../i18n';
@@ -60,6 +61,7 @@ export function PracticeScreen({
   useTabScrollToTop('Practice', scrollRef);
 
   const home = usePracticeHome();
+  const split = useDueSplit(due);
   const [allDecks, setAllDecks] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -108,12 +110,13 @@ export function PracticeScreen({
           due={due}
           dailyLimit={overview?.dailyLimit ?? 0}
           reviewedToday={overview?.reviewedToday ?? due.reviewedToday ?? 0}
-          // Rules and mistakes sit in the breakdown but not in the big number or the badge
-          // (Practice §10.2).
+          // Words and exercise cards add up to the big number, as on Today; rules sit in the
+          // breakdown but not in the number (Practice §10.2). Exercises with mistakes have their
+          // own section below — counting them here read as the due exercise cards (1.8-77).
           sources={{
-            courseWords: overview?.totalDue ?? null,
+            courseWords: split?.words ?? overview?.totalDue ?? null,
             rules: home.grammar?.total ?? null,
-            exercises: home.mistakes?.total ?? null,
+            exercises: split?.exercises ?? null,
           }}
           forecast={null}
           onStart={onStartReview}

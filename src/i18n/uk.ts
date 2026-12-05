@@ -1809,6 +1809,7 @@ export const uk: Translations = {
         many: 'Ви використали всі {count} записів.',
       },
       chosenNote: 'Викладачеві піде обраний вами запис.',
+      chosenNoteOwn: 'Збережеться обраний вами запис.',
       prev: 'Назад',
       next: 'Далі',
       submit: 'Здати на перевірку',

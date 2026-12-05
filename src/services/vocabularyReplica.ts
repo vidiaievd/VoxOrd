@@ -55,9 +55,35 @@ export function shouldUseReplica(error: unknown): boolean {
  * Every call is for the signed-in learner and does nothing without one.
  */
 class VocabularyReplicaService {
+  /** The refresh under way — a second caller waits for it rather than fetching twice. */
+  private inFlight: Promise<void> | null = null;
+
   constructor(private readonly engine: SrsEngine = new FsrsAdapter()) {}
 
-  async refresh(): Promise<void> {
+  refresh(): Promise<void> {
+    this.inFlight ??= this.fetchAndReplace().finally(() => {
+      this.inFlight = null;
+    });
+    return this.inFlight;
+  }
+
+  /**
+   * Takes the copy afresh when it is older than `maxAgeMs` — or was never taken.
+   *
+   * The sync takes it only when the session comes online; a learner who then reviews and does
+   * exercises online leaves a copy of the morning behind, and the first time the network
+   * drops, the phone counts what was already done (platform plan 91, 1.8-77). The due count
+   * calls this each time the server's own count is read afresh.
+   */
+  async refreshIfOlderThan(maxAgeMs: number, now: number = Date.now()): Promise<void> {
+    const userId = currentUserId();
+    if (!userId) return;
+    const quota = await srsReplicaRepository.getQuota(userId);
+    if (quota && now - quota.syncedAt < maxAgeMs) return;
+    await this.refresh();
+  }
+
+  private async fetchAndReplace(): Promise<void> {
     const userId = currentUserId();
     if (!userId) return;
     const replica = await fetchReplica();

@@ -863,6 +863,7 @@ function ReadAloudSession({
             playback={playback}
             sourceOf={sourceOf}
             onRetryUpload={retryUpload}
+            ownWork={!schoolLearner}
             t={t}
             styles={styles}
             colors={colors}
@@ -951,6 +952,7 @@ function RecorderCard({
   playback,
   sourceOf,
   onRetryUpload,
+  ownWork,
   t,
   styles,
   colors,
@@ -961,6 +963,8 @@ function RecorderCard({
   playback: TakePlayback;
   sourceOf: (take: Take) => TakeSource;
   onRetryUpload: (itemId: string, n: number) => void;
+  /** Work no teacher reads — a learner without a school (platform plan 91, 1.8-78). */
+  ownWork: boolean;
   t: T;
   styles: Styles;
   colors: ColorScheme;
@@ -1229,7 +1233,7 @@ function RecorderCard({
         )}
         {rec.chooseBest && own.length > 1 ? (
           <Text style={styles.clockSub}>
-            {t('exerciseRunner.readAloud.chosenNote')}
+            {t(ownWork ? 'exerciseRunner.readAloud.chosenNoteOwn' : 'exerciseRunner.readAloud.chosenNote')}
           </Text>
         ) : null}
       </>

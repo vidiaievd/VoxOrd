@@ -42,8 +42,10 @@ export interface ExerciseReviewDeps {
  *
  * Online the queue is the server's `/srs/due`; out of reach, the phone's copy of the cards.
  * Where an exercise sits is kept on the phone (`exercise-placements:<userId>`), learned from
- * the runner's own verdicts and, online, asked of the engine for the ones not known yet — so
- * the list still opens offline. Offline only what the download put on the phone opens; the
+ * the runner's own verdicts and, online, asked of the engine for every due one (its title is
+ * the author's, 1.8-76) — so the list still opens offline. The latest verdict is kept with
+ * the place, so an exercise done online stays off the offline list while the copy of the
+ * cards is older than the work (1.8-77). Offline only what the download put on the phone opens; the
  * rest is counted as waiting for the connection.
  */
 export async function loadDueExercises(
@@ -64,31 +66,44 @@ export async function loadDueExercises(
   }
 
   const placements = await deps.readPlacements(userId);
-  const doneAt = new Map<string, number>();
-  let learned = false;
+  let changed = false;
   for (const verdict of await deps.verdicts(userId)) {
     const at = Date.parse(verdict.at);
-    doneAt.set(verdict.exerciseId, Math.max(doneAt.get(verdict.exerciseId) ?? 0, at));
-    if (!placements[verdict.exerciseId]) {
+    const known = placements[verdict.exerciseId];
+    if (!known) {
       const { at: _at, ...placement } = verdict;
-      placements[verdict.exerciseId] = placement;
-      learned = true;
+      placements[verdict.exerciseId] = { ...placement, doneAt: at };
+      changed = true;
+    } else if ((known.doneAt ?? 0) < at) {
+      // Kept with the place, not only in the overlay: the overlay lets a verdict go once the
+      // server has it, while the phone's copy may still hold the cards as due (1.8-77).
+      placements[verdict.exerciseId] = { ...known, doneAt: at };
+      changed = true;
     }
   }
 
-  const unknown = due.map(d => d.exerciseId).filter(id => !placements[id]);
-  if (!offline && unknown.length > 0) {
+  // Online every due exercise is asked again, not only the unknown ones: the engine's title
+  // is the author's, read live, and replaces whatever the phone wrote down earlier — a
+  // template name or an instruction (1.8-76).
+  if (!offline && due.length > 0) {
     try {
-      for (const placement of await deps.fetchPlacements(unknown)) {
-        placements[placement.exerciseId] = placement;
-        learned = true;
+      for (const placement of await deps.fetchPlacements(due.map(d => d.exerciseId))) {
+        const known = placements[placement.exerciseId];
+        placements[placement.exerciseId] =
+          known?.doneAt !== undefined ? { ...placement, doneAt: known.doneAt } : placement;
+        changed = true;
       }
     } catch (e) {
       // Without the places the rows cannot open; the queue itself is still true.
       console.warn('[ExerciseReview] Placements unavailable:', e);
     }
   }
-  if (learned) await deps.writePlacements(userId, placements);
+  if (changed) await deps.writePlacements(userId, placements);
+
+  const doneAt = new Map<string, number>();
+  for (const [id, placement] of Object.entries(placements)) {
+    if (placement.doneAt !== undefined) doneAt.set(id, placement.doneAt);
+  }
 
   const onPhone = new Set<string>();
   if (offline) {

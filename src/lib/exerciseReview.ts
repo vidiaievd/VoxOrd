@@ -31,8 +31,11 @@ export interface ExercisePlacement {
   courseId: string;
   /** Null when the exercise is in no unit any more: it cannot be opened. */
   unitId: string | null;
+  /** The author's own title; null = untitled, named by `templateCode` (1.8-76). */
   title: string | null;
   templateCode: string;
+  /** The runner's latest verdict on it on this phone, epoch ms (1.8-77). */
+  doneAt?: number;
 }
 
 export interface DueExerciseRow extends DueExercise {

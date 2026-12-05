@@ -1794,6 +1794,7 @@ export interface Translations {
       again: string; // '{left}'
       spent: PluralForms; // '{count}'
       chosenNote: string;
+      chosenNoteOwn: string;
       prev: string;
       next: string;
       submit: string;

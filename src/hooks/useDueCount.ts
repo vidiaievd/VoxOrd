@@ -70,7 +70,15 @@ export function useDueCount(focusKey?: string): DueCount {
 
   const fetchedAt = useRef(0);
   useEffect(() => {
-    if (srs.data !== null && !srs.stale) fetchedAt.current = Date.now();
+    if (srs.data === null || srs.stale || offline) return;
+    fetchedAt.current = Date.now();
+    // The server answered afresh: bring the phone's copy up to it too, so what was reviewed
+    // and done online is not due again the moment the network drops (platform plan 91, 1.8-77).
+    vocabularyReplica
+      .refreshIfOlderThan(DUE_COUNT_MAX_AGE_MS)
+      .catch(e => console.warn('[DueCount] Copy not refreshed:', e));
+    // `offline` follows `srs.error`, which changes together with `srs.data`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [srs.data, srs.stale]);
 
   const { refresh } = srs;

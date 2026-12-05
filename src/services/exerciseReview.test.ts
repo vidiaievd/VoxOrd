@@ -38,14 +38,14 @@ function deps(overrides: Partial<ExerciseReviewDeps> = {}) {
 const offlineError = new ApiError({ message: 'Network request failed', status: null });
 
 describe('loadDueExercises', () => {
-  it('online asks the engine for the places it does not know and keeps them', async () => {
+  it('online asks the engine where every due exercise sits and keeps the answers', async () => {
     const { d, stored } = deps({
       readPlacements: async () => ({ 'ex-a': place('ex-a') }),
     });
 
     const result = await loadDueExercises('user-1', 'ru', d);
 
-    expect(d.fetchPlacements).toHaveBeenCalledWith(['ex-b']);
+    expect(d.fetchPlacements).toHaveBeenCalledWith(['ex-a', 'ex-b']);
     expect(result).toMatchObject({ fromReplica: false, waiting: 0 });
     expect(result.rows.map(r => r.exerciseId)).toEqual(['ex-a', 'ex-b']);
     expect(Object.keys(stored()).sort()).toEqual(['ex-a', 'ex-b']);
@@ -53,6 +53,13 @@ describe('loadDueExercises', () => {
 
   it('learns a place from the runner\'s own verdict and skips the exercise done since it came due', async () => {
     const { d } = deps({
+      dueOnline: async () => {
+        throw offlineError;
+      },
+      dueFromCopy: async () => [
+        { exerciseId: 'ex-a', cards: 1, dueAt: 100 },
+        { exerciseId: 'ex-b', cards: 2, dueAt: 200 },
+      ],
       verdicts: async () => [
         { ...place('ex-a'), at: new Date(150).toISOString() },
         { ...place('ex-b'), at: new Date(50).toISOString() },
@@ -62,6 +69,47 @@ describe('loadDueExercises', () => {
     const result = await loadDueExercises('user-1', 'ru', d);
 
     expect(d.fetchPlacements).not.toHaveBeenCalled();
+    expect(result.rows.map(r => r.exerciseId)).toEqual(['ex-b']);
+  });
+
+  // Platform plan 91, 1.8-76: «Gap-Fill» written down by the runner before 1.8-72 stayed for good.
+  it("online replaces a title the phone wrote down earlier with the engine's", async () => {
+    const { d, stored } = deps({
+      readPlacements: async () => ({ 'ex-a': { ...place('ex-a'), title: 'Gap-Fill' } }),
+      fetchPlacements: jest.fn(async (ids: readonly string[]) =>
+        ids.map(id => ({ ...place(id), title: id === 'ex-a' ? null : 'Husker du teksten? — 1A' })),
+      ),
+    });
+
+    const result = await loadDueExercises('user-1', 'ru', d);
+
+    expect(result.rows.map(r => r.title)).toEqual([null, 'Husker du teksten? — 1A']);
+    expect(stored()['ex-a']?.title).toBeNull();
+  });
+
+  // 1.8-77: the overlay lets a verdict go once the server has it; the phone's copy may be older.
+  it('keeps the latest verdict with the place, so a settled one still hides the exercise offline', async () => {
+    const online = deps({
+      verdicts: async () => [{ ...place('ex-a'), at: new Date(150).toISOString() }],
+    });
+    await loadDueExercises('user-1', 'ru', online.d);
+    expect(online.stored()['ex-a']?.doneAt).toBe(150);
+
+    const kept = online.stored();
+    const offline = deps({
+      dueOnline: async () => {
+        throw offlineError;
+      },
+      dueFromCopy: async () => [
+        { exerciseId: 'ex-a', cards: 1, dueAt: 100 },
+        { exerciseId: 'ex-b', cards: 1, dueAt: 200 },
+      ],
+      readPlacements: async () => ({ ...kept }),
+      verdicts: async () => [],
+    });
+
+    const result = await loadDueExercises('user-1', 'ru', offline.d);
+
     expect(result.rows.map(r => r.exerciseId)).toEqual(['ex-b']);
   });
 
