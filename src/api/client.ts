@@ -64,6 +64,15 @@ export type AuthHeaderProvider = () => string | null;
  */
 export type UnauthorizedHandler = () => Promise<boolean>;
 
+/**
+ * Awaited before every authenticated request, before its token is read (platform plan 91,
+ * 1.8-88): a refresh already running, or an access token about to expire, is settled first.
+ * Without it a screen's dozen reads went out with no token (cold start) or a dead one (back from
+ * the background), all came back 401 and were sent twice — a burst the gateway's rate limit
+ * answered with 503. Never awaited for `skipAuth` requests: the refresh itself is one.
+ */
+export type AuthReadiness = () => Promise<void>;
+
 /** What `stream` hands back once the response is complete. */
 export interface StreamResult {
   /** True when the server answered with `text/event-stream` — its text went to `onText`. */
@@ -92,6 +101,7 @@ function buildQueryString(query?: RequestOptions['query']): string {
 class ApiClient {
   private authHeaderProvider: AuthHeaderProvider | null = null;
   private unauthorizedHandler: UnauthorizedHandler | null = null;
+  private authReadiness: AuthReadiness | null = null;
 
   setAuthHeaderProvider(provider: AuthHeaderProvider | null): void {
     this.authHeaderProvider = provider;
@@ -99,6 +109,22 @@ class ApiClient {
 
   setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
     this.unauthorizedHandler = handler;
+  }
+
+  setAuthReadiness(readiness: AuthReadiness | null): void {
+    this.authReadiness = readiness;
+  }
+
+  /**
+   * Settles the session before an authenticated request reads its token; null when there is
+   * nothing to wait for, so such a request starts in the same tick as before.
+   */
+  private ready(options: Pick<RequestOptions, 'skipAuth'>): Promise<void> | null {
+    if (options.skipAuth || !this.authReadiness) return null;
+    return this.authReadiness().catch(e => {
+      // The request still goes: a 401 takes the usual way, a network failure is reported as one.
+      console.warn('[ApiClient] Session readiness failed:', e);
+    });
   }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -135,6 +161,8 @@ class ApiClient {
     options: RequestOptions,
     allowUnauthorizedRetry: boolean,
   ): Promise<T> {
+    const settling = this.ready(options);
+    if (settling) await settling;
     const { url, headers } = this.prepare(path, options, 'application/json');
 
     const controller = new AbortController();
@@ -197,6 +225,8 @@ class ApiClient {
     options: StreamOptions,
     allowUnauthorizedRetry: boolean,
   ): Promise<StreamResult> {
+    const settling = this.ready(options);
+    if (settling) await settling;
     const { url, headers } = this.prepare(path, options, 'text/event-stream, application/json');
     const idleMs = options.idleTimeoutMs ?? DEFAULT_TIMEOUT_MS;
 

@@ -96,4 +96,67 @@ describe('useRefreshOnSync (platform plan 91, 1.8-85)', () => {
     flushed('exercise attempts');
     expect(refresh).not.toHaveBeenCalled();
   });
+
+  describe('one read at a time (1.8-89)', () => {
+    /** A refresh that stays open until the test lets it land. */
+    function heldRefresh() {
+      const lands: Array<() => void> = [];
+      const refresh = jest.fn(
+        () =>
+          new Promise<void>(resolve => {
+            lands.push(resolve);
+          }),
+      );
+      const land = async () => {
+        await act(async () => {
+          lands.shift()?.();
+        });
+      };
+      return { refresh, land };
+    }
+
+    it('a stale screen read once, however many drains report while its read runs', async () => {
+      const { refresh, land } = heldRefresh();
+      render(<Probe refresh={refresh} stale />);
+
+      flushed('exercise attempts');
+      flushed('exercise attempts');
+      flushed('exercise attempts');
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      await land();
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('work delivered during a read gets one more read after it', async () => {
+      const { refresh, land } = heldRefresh();
+      render(<Probe refresh={refresh} stale />);
+
+      flushed('exercise attempts');
+      queueChanged(1);
+      flushed('exercise attempts');
+      queueChanged(0);
+      flushed('exercise attempts');
+      expect(refresh).toHaveBeenCalledTimes(1);
+
+      await land();
+      expect(refresh).toHaveBeenCalledTimes(2);
+      await land();
+      expect(refresh).toHaveBeenCalledTimes(2);
+    });
+
+    it('a failed read does not stop the next report', async () => {
+      const refresh = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+      render(<Probe refresh={refresh} stale />);
+
+      await act(async () => {
+        mockFlushed.forEach(l => l('exercise attempts'));
+      });
+      await act(async () => {
+        mockFlushed.forEach(l => l('exercise attempts'));
+      });
+
+      expect(refresh).toHaveBeenCalledTimes(2);
+    });
+  });
 });

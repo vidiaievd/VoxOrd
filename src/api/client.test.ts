@@ -14,6 +14,7 @@ describe('apiClient', () => {
     jest.spyOn(apiSettingsStore, 'get').mockReturnValue('http://10.0.2.2:80');
     apiClient.setAuthHeaderProvider(null);
     apiClient.setUnauthorizedHandler(null);
+    apiClient.setAuthReadiness(null);
     globalThis.fetch = jest.fn();
   });
 
@@ -127,6 +128,42 @@ describe('apiClient', () => {
       apiClient.get('/api/v1/auth/login', { skipAuth: true }),
     ).rejects.toMatchObject({ status: 401 });
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('settles the session before reading the token of an authenticated request (1.8-88)', async () => {
+    (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, {}));
+    let token: string | null = null;
+    apiClient.setAuthHeaderProvider(() => token);
+    const readiness = jest.fn(async () => {
+      token = 'fresh-token';
+    });
+    apiClient.setAuthReadiness(readiness);
+
+    await apiClient.get('/api/v1/enrollments');
+
+    expect(readiness).toHaveBeenCalledTimes(1);
+    const [, init] = (globalThis.fetch as jest.Mock).mock.calls[0];
+    expect(init.headers.Authorization).toBe('Bearer fresh-token');
+  });
+
+  it('does not wait for the session on a skipAuth request — the refresh is one', async () => {
+    (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, {}));
+    const readiness = jest.fn(() => new Promise<void>(() => {}));
+    apiClient.setAuthReadiness(readiness);
+
+    await apiClient.post('/api/v1/auth/refresh', {}, { skipAuth: true });
+
+    expect(readiness).not.toHaveBeenCalled();
+  });
+
+  it('still sends the request when the readiness check fails', async () => {
+    (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(200, { ok: true }));
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    apiClient.setAuthReadiness(async () => {
+      throw new Error('boom');
+    });
+
+    await expect(apiClient.get('/api/v1/enrollments')).resolves.toEqual({ ok: true });
   });
 
   it('returns undefined for 204 No Content', async () => {
