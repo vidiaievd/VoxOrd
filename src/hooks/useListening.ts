@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useSyncState } from './useSyncState';
 import Tts from 'react-native-tts';
 import { sessionRepository } from '../repositories/SessionRepository';
 import { wordModeStrengthRepository } from '../repositories/WordModeStrengthRepository';
@@ -54,7 +55,7 @@ export function useListening(
   // selectOption.
   const trackingRef = useRef(tracking);
   trackingRef.current = tracking;
-  const [state, setState] = useState<ListeningState>({
+  const [state, setState] = useSyncState<ListeningState>({
     questions: [],
     currentIndex: 0,
     selectedOption: null,

@@ -1,6 +1,6 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
-import { KeyboardAvoidingView, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import { ThemeProvider } from '../../providers/ThemeProvider';
 import { SpellingPhase } from './SpellingPhase';
 
@@ -69,25 +69,32 @@ const texts = (tree: renderer.ReactTestRenderer) =>
   tree.root.findAllByType(Text).map(n => [].concat(n.props.children).join(''));
 
 /**
- * 1.8-82: with `height` on Android the footer («Don't remember» / «Check») sat under the
- * keyboard and stayed off screen after it closed. The view pads by the keyboard's overlap,
- * as the exercise runner does, and only while the keyboard is up.
+ * 1.8-82: under targetSdk 36's edge-to-edge the phone reports the keyboard's height wrong, so
+ * no avoiding view kept «Don't remember» / «Check» above it. While the keyboard is up they
+ * stand under the field, inside the scroll; with it down they are back in the footer.
  */
 describe('SpellingPhase', () => {
   afterEach(() => {
     mockKeyboardShown = false;
   });
 
-  it('pads above the keyboard while it is up', () => {
+  const buttonsIn = (node: renderer.ReactTestInstance) =>
+    node
+      .findAll(n => typeof n.type === 'string' && n.props.accessibilityRole === 'button')
+      .map(n => n.props.accessibilityLabel);
+
+  it('puts the actions under the field while the keyboard is up', () => {
     mockKeyboardShown = true;
-    const view = render('nb').root.findByType(KeyboardAvoidingView);
-    expect(view.props.behavior).toBe('padding');
-    expect(view.props.enabled).toBe(true);
+    const tree = render('nb');
+    const scroll = tree.root.findByType(ScrollView);
+    expect(buttonsIn(scroll)).toEqual(expect.arrayContaining(['Не помню', 'Проверить']));
+    expect(buttonsIn(tree.root).filter(l => l === 'Проверить')).toHaveLength(1);
   });
 
-  it('gives the space back once the keyboard is down', () => {
-    const view = render('nb').root.findByType(KeyboardAvoidingView);
-    expect(view.props.enabled).toBe(false);
+  it('keeps the actions in the footer once the keyboard is down', () => {
+    const tree = render('nb');
+    expect(buttonsIn(tree.root.findByType(ScrollView))).not.toContain('Проверить');
+    expect(buttonsIn(tree.root)).toEqual(expect.arrayContaining(['Не помню', 'Проверить']));
   });
 
   it('names Norwegian and offers its letters for a Norwegian deck', () => {

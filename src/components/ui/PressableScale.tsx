@@ -5,6 +5,7 @@ import {
   Pressable,
   PressableProps,
   StyleProp,
+  StyleSheet,
   ViewStyle,
 } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -15,6 +16,56 @@ export interface PressableScaleProps
   children?: ReactNode;
   /** Scale while pressed. Home §6.2: 0.98 over 100 ms. */
   pressedScale?: number;
+}
+
+/**
+ * Keys that place the control in its parent. They belong on the outer `Pressable`: on the inner
+ * view `flex: 1` meant «grow from zero inside a parent sized by its content» — a `Button` given
+ * `flex` in a row collapsed to its border (platform plan 91, 1.8-82) — and `alignSelf` / margins
+ * left a touch area wider than what is drawn.
+ */
+const OUTER_KEYS = [
+  'flex',
+  'flexGrow',
+  'flexShrink',
+  'flexBasis',
+  'alignSelf',
+  'width',
+  'minWidth',
+  'maxWidth',
+  'margin',
+  'marginHorizontal',
+  'marginVertical',
+  'marginTop',
+  'marginBottom',
+  'marginLeft',
+  'marginRight',
+  'marginStart',
+  'marginEnd',
+  'position',
+  'top',
+  'bottom',
+  'left',
+  'right',
+  'start',
+  'end',
+  'zIndex',
+] as const;
+
+/** Splits a style into the part that places the control and the part that draws it. */
+export function splitPressableStyle(style: StyleProp<ViewStyle>): {
+  outer: ViewStyle;
+  inner: ViewStyle;
+} {
+  const flat: Record<string, unknown> = { ...(StyleSheet.flatten(style) ?? {}) };
+  const outer: Record<string, unknown> = {};
+  for (const key of OUTER_KEYS) {
+    if (flat[key] !== undefined) {
+      outer[key] = flat[key];
+      delete flat[key];
+    }
+  }
+  return { outer: outer as ViewStyle, inner: flat as ViewStyle };
 }
 
 /** Pressable that shrinks slightly while held; Android ripple in `accent800`. */
@@ -28,6 +79,7 @@ export function PressableScale({
 }: PressableScaleProps) {
   const { colors } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
+  const { outer, inner } = splitPressableStyle(style);
 
   const animate = (to: number) =>
     Animated.timing(scale, {
@@ -48,8 +100,9 @@ export function PressableScale({
         onPressOut?.(e);
       }}
       {...rest}
+      style={outer}
     >
-      <Animated.View style={[style, { transform: [{ scale }] }]}>
+      <Animated.View style={[inner, { transform: [{ scale }] }]}>
         {children}
       </Animated.View>
     </Pressable>

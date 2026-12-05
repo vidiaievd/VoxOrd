@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useSyncState } from './useSyncState';
 import { sessionRepository } from '../repositories/SessionRepository';
 import { wordModeStrengthRepository } from '../repositories/WordModeStrengthRepository';
 import { quizRepository } from '../repositories/QuizRepository';
@@ -45,7 +46,7 @@ export function useQuiz(
   // memoize it just to keep selectOption stable.
   const trackingRef = useRef(tracking);
   trackingRef.current = tracking;
-  const [state, setState] = useState<QuizState>({
+  const [state, setState] = useSyncState<QuizState>({
     questions: [],
     currentIndex: 0,
     selectedOption: null,
