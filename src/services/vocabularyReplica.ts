@@ -106,19 +106,28 @@ class VocabularyReplicaService {
     );
   }
 
-  async recordReview(cardId: string, rating: ReviewRating, reviewedAt: Date): Promise<void> {
+  /** Returns when the copy now has the card due (ms), or null when the copy has no such card. */
+  async recordReview(
+    cardId: string,
+    rating: ReviewRating,
+    reviewedAt: Date,
+  ): Promise<number | null> {
     const userId = currentUserId();
-    if (!userId) return;
+    if (!userId) return null;
     const at = reviewedAt.getTime();
 
     const row = await srsReplicaRepository.get(userId, cardId);
+    let dueAt: number | null = null;
     if (row) {
-      await srsReplicaRepository.put(userId, applyLocalReview(row, rating, at, this.engine));
+      const reviewed = applyLocalReview(row, rating, at, this.engine);
+      await srsReplicaRepository.put(userId, reviewed);
+      dueAt = reviewed.dueAt;
     }
     const quota = await srsReplicaRepository.getQuota(userId);
     if (quota) {
       await srsReplicaRepository.putQuota(userId, countReview(quota, at), quota.syncedAt);
     }
+    return dueAt;
   }
 
   /** The server's answer to a review: its numbers replace the preview. */

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -104,11 +103,11 @@ export function SpellingPhase({
       : null;
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      enabled={keyboardShown}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
+    // `padding`, as the exercise runner: it pads by the keyboard's overlap with this view's own
+    // frame, so it is right whether or not the window was resized. `height` (Android before
+    // 1.8-82) froze the first measured height under targetSdk 36's enforced edge-to-edge — the
+    // footer with «Check» sat under the keyboard and stayed off screen after it closed.
+    <KeyboardAvoidingView style={{ flex: 1 }} enabled={keyboardShown} behavior="padding">
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: 14, paddingHorizontal: 20, gap: 18 }}

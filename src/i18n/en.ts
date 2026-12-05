@@ -2295,6 +2295,8 @@ export const en: Translations = {
     statHard: 'hard',
     byPhase: 'By phase',
     hardWords: 'Hard words · back tomorrow',
+    hardWordsToday: 'Hard words · back later today',
+    hardWordsLater: 'Hard words · back sooner than the rest',
     queuedOffline: {
       one: '{count} rating is saved on your phone and will be sent when you are online',
       few: '{count} ratings are saved on your phone and will be sent when you are online',

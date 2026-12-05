@@ -2183,6 +2183,8 @@ export interface Translations {
     statHard: string;
     byPhase: string;
     hardWords: string;
+    hardWordsToday: string;
+    hardWordsLater: string;
     queuedOffline: PluralForms;
     unresolvedRowSub: PluralForms; // 'Unit {unit} · {count} words waiting'
     saveList: string;
