@@ -823,6 +823,7 @@ export const ru: Translations = {
     duration: '{minutes} мин',
     statusCompleted: 'Пройдено',
     statusSubmitted: 'Сдано',
+    queuedForSync: 'Уйдёт, когда появится связь',
     statusInProgress: 'В процессе',
     statusAvailable: 'Доступно',
     statusLocked: 'Закрыто',

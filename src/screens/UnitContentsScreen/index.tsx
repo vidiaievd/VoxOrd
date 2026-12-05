@@ -13,6 +13,9 @@ import { useCourseHome } from '../../hooks/useCourseHome';
 import { useDownloadState } from '../../hooks/useDownloadState';
 import { useUnitContents } from '../../hooks/useUnitContents';
 import { useRefreshOnForeground } from '../../hooks/useRefreshOnForeground';
+import { useRefreshOnSync } from '../../hooks/useRefreshOnSync';
+import { useHandedInOffline } from '../../hooks/useHandedInOffline';
+import { withQueuedWork } from './queuedWork';
 import { itemsInOrder, nextInUnit } from '../../lib/nextItem';
 import { openContentItem } from '../../lib/openContentItem';
 import { ContentItemRow } from './ContentItemRow';
@@ -47,12 +50,21 @@ export function UnitContentsScreen({
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { status, data, error, refreshing, stale, refresh } = useUnitContents(unitId);
+  const unit = useUnitContents(unitId);
+  const { status, error, refreshing, stale, refresh } = unit;
+  // Work handed in on the phone counts as handed in before the server hears of it (1.8-85).
+  const handedIn = useHandedInOffline();
+  const overlay = useMemo(
+    () => (unit.data ? withQueuedWork(unit.data, handedIn) : null),
+    [unit.data, handedIn],
+  );
+  const data = overlay?.data ?? null;
   // The course home gives the unit its number, the next unit and the parent label; it is
   // cached from the screen the learner came through.
   const home = useCourseHome(courseId).data;
   const net = useNetInfo();
   useRefreshOnForeground(refresh);
+  useRefreshOnSync(refresh, stale);
   const listRef = useRef<SectionList<UnitContentsItem, UnitSection>>(null);
 
   const sections = useMemo(() => (data ? groupSections(data) : []), [data]);
@@ -251,6 +263,7 @@ export function UnitContentsScreen({
                 item={item}
                 onPress={open(item)}
                 download={itemDownload(item)}
+                queued={overlay?.queued.has(item.id) === true}
                 onLockedPress={() => toast.show(t('unitContents.lockedToast'))}
               />
             </View>

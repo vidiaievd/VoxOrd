@@ -815,6 +815,7 @@ export const en: Translations = {
     duration: '{minutes} min',
     statusCompleted: 'Completed',
     statusSubmitted: 'Submitted',
+    queuedForSync: 'Will be sent once you are online',
     statusInProgress: 'In progress',
     statusAvailable: 'Available',
     statusLocked: 'Locked',

@@ -795,6 +795,8 @@ export interface Translations {
     duration: string; // '{minutes} min'
     statusCompleted: string;
     statusSubmitted: string;
+    /** Under a row handed in offline: it goes to the server with the network (plan 91, 1.8-85). */
+    queuedForSync: string;
     statusInProgress: string;
     statusAvailable: string;
     statusLocked: string;

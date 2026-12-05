@@ -823,6 +823,7 @@ export const uk: Translations = {
     duration: '{minutes} хв',
     statusCompleted: 'Пройдено',
     statusSubmitted: 'Здано',
+    queuedForSync: 'Надішлеться, коли з’явиться зв’язок',
     statusInProgress: 'У процесі',
     statusAvailable: 'Доступно',
     statusLocked: 'Закрито',

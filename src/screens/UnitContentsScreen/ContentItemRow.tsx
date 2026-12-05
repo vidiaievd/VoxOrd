@@ -17,6 +17,8 @@ interface ContentItemRowProps {
   onLockedPress?: () => void;
   /** The material is being fetched for the phone (spinner), or could not be (crossed cloud). */
   download?: 'fetching' | 'failed';
+  /** Handed in on the phone, still waiting for the network (platform plan 91, 1.8-85). */
+  queued?: boolean;
 }
 
 const TAG_BY_STATUS: Record<UnitContentsItem['status'], TagVariant> = {
@@ -51,12 +53,13 @@ function useMeta(item: UnitContentsItem): string {
   }
 }
 
-export function ContentItemRow({ item, onPress, onLockedPress, download }: ContentItemRowProps) {
+export function ContentItemRow({ item, onPress, onLockedPress, download, queued }: ContentItemRowProps) {
   const { colors, typography } = useTheme();
   const { t } = useTranslation();
   const locked = item.status === 'locked';
   const active = item.status === 'in_progress';
-  const meta = useMeta(item);
+  const kind = useMeta(item);
+  const meta = queued ? t('unitContents.queuedForSync') : kind;
 
   const statusLabel = {
     completed: t('unitContents.statusCompleted'),
@@ -71,7 +74,7 @@ export function ContentItemRow({ item, onPress, onLockedPress, download }: Conte
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${statusLabel}`}
+      accessibilityLabel={queued ? `${title}, ${statusLabel}, ${meta}` : `${title}, ${statusLabel}`}
       accessibilityState={{ disabled: locked && !onLockedPress }}
       disabled={!handler}
       onPress={handler}

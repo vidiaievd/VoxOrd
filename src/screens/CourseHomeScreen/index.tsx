@@ -11,6 +11,7 @@ import { useCourseReviewSets } from '../../hooks/useCourseReviewSets';
 import { useMyCourses } from '../../hooks/useMyCourses';
 import { useNextInCourse } from '../../hooks/useNextInCourse';
 import { useRefreshOnForeground } from '../../hooks/useRefreshOnForeground';
+import { useRefreshOnSync } from '../../hooks/useRefreshOnSync';
 import { unitContentsResource } from '../../lib/courseResources';
 import { getMemoryCache, readCacheSnapshot } from '../../lib/swrCache';
 import { leaveEnrollment } from '../../api/courses';
@@ -57,6 +58,7 @@ export function CourseHomeScreen({
   const myCourses = useMyCourses();
   const net = useNetInfo();
   useRefreshOnForeground(refresh);
+  useRefreshOnSync(refresh, stale);
 
   // Offline, a unit whose contents were never kept cannot open: say so instead of showing a
   // load error on the next screen.

@@ -220,7 +220,7 @@ describe('getCourseHome', () => {
   it('carries the school status and the maintenance status of the course (plan 90, phase 5)', async () => {
     routeGet({
       '/progress/course/': overlay(),
-      '/schools/school-1': { id: 'school-1', status: 'suspended', closesAt: '2026-12-01T00:00:00Z' },
+      '/schools/school-1/status': { schoolId: 'school-1', status: 'suspended', closesAt: '2026-12-01T00:00:00Z' },
       '/containers/course-1/versions/version-1/items': [unitItem()],
       '/containers/course-1': container({ ownerSchoolId: 'school-1', maintenanceStatus: 'obsolete' }),
     });

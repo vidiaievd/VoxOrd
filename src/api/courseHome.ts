@@ -130,13 +130,15 @@ function toModuleProgressStatus(
 /**
  * The school behind a course, so the screen can say it is read only (plan 90, phase 5).
  * Best effort: a failed read must not hide the course, and an older service sends no status.
+ * Read through the status slice (platform plan 91, OQ-139): a learner without a school is not on
+ * the publisher's roster, and `GET schools/:id` answers them 403 on every open.
  */
 async function readOwnerSchool(
   schoolId: string | null | undefined,
 ): Promise<{ status?: SchoolLifecycleStatus; closesAt?: string; purgeAt?: string } | null> {
   if (!schoolId) return null;
   try {
-    const raw = await apiClient.get<Record<string, unknown>>(`/api/v1/schools/${schoolId}`);
+    const raw = await apiClient.get<Record<string, unknown>>(`/api/v1/schools/${schoolId}/status`);
     return {
       status: toSchoolStatus(raw?.status),
       closesAt: typeof raw?.closesAt === 'string' ? raw.closesAt : undefined,

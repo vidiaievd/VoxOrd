@@ -80,6 +80,22 @@ beforeEach(async () => {
 });
 
 describe('exerciseOutboxStore', () => {
+  it('names the exercises handed in on the phone, not those still open (platform plan 91, 1.8-85)', async () => {
+    await exerciseOutboxStore.recordLocalOp({ ...attempt('h-open'), status: 'IN_PROGRESS' }, { op: 'draft', draftAnswer: 'x' });
+    await exerciseOutboxStore.recordLocalOp({ ...attempt('h-done'), status: 'IN_PROGRESS' }, { op: 'draft', draftAnswer: 'y' });
+    expect(exerciseOutboxStore.handedInExerciseIds().size).toBe(0);
+
+    // The hand-in joins the same entry and marks it.
+    await exerciseOutboxStore.recordLocalOp({ ...attempt('h-done'), status: 'SCORED' }, submitOp(1));
+    // Another learner's hand-in on the same phone is theirs.
+    await exerciseOutboxStore.recordLocalOp({ ...attempt('h-other', OTHER.id), status: 'SCORED' }, submitOp(1));
+
+    expect([...exerciseOutboxStore.handedInExerciseIds()]).toEqual(['ex-h-done']);
+
+    await exerciseOutboxStore.flush();
+    expect(exerciseOutboxStore.handedInExerciseIds().size).toBe(0);
+  });
+
   it('replays a local attempt on one server attempt, call by call, then the progress behind it', async () => {
     await exerciseOutboxStore.recordLocalOp(attempt('a'), submitOp({ x: 1 }));
     await exerciseOutboxStore.recordLocalOp(attempt('a'), { op: 'reveal' });
@@ -478,7 +494,21 @@ describe('a school that is read only (plan 90, phase 5)', () => {
 
       await exerciseOutboxStore.flush();
 
-      expect(mockSchoolGet).toHaveBeenCalledWith('/api/v1/schools/school-1');
+      expect(mockSchoolGet).toHaveBeenCalledWith('/api/v1/schools/school-1/status');
+      expect(exerciseOutboxStore.pendingCount).toBe(0);
+      expect(exerciseOutboxStore.discardedBySchoolCount).toBe(1);
+      await exerciseOutboxStore.dismissDiscarded();
+    });
+
+    it('counts a 404 as purged when the school status says purged (platform plan 91, OQ-139)', async () => {
+      authStore.setSignedIn(LEARNER);
+      await exerciseOutboxStore.recordLocalOp({ ...attempt('oq139-purged'), ownerSchoolId: 'school-1' }, submitOp(1));
+      mockRemote.startOrJoinAttempt.mockRejectedValueOnce(gone());
+      mockSchoolGet.mockResolvedValueOnce({ schoolId: 'school-1', status: 'purged', closesAt: null, purgeAt: null });
+
+      await exerciseOutboxStore.flush();
+
+      expect(mockSchoolGet).toHaveBeenCalledWith('/api/v1/schools/school-1/status');
       expect(exerciseOutboxStore.pendingCount).toBe(0);
       expect(exerciseOutboxStore.discardedBySchoolCount).toBe(1);
       await exerciseOutboxStore.dismissDiscarded();
