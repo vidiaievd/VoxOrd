@@ -130,11 +130,14 @@ it('nothing at all while unread, on a failed read, or for work on the phone', as
   expect((await mount()).toJSON()).toBeNull();
 });
 
-it('showKey off draws the rating only', async () => {
+it('showKey off draws the rating only, and never points at an answer it does not show', async () => {
+  // read_aloud in mode `read` (platform plan 91, 1.8-80): «compare with the author's answer»
+  // above three buttons and no answer anywhere sent the learner looking for it.
   mockGetAttemptKey.mockResolvedValue({ status: 'NO_REVIEWER', templateCode: 'translate_to_target', key: TRANSLATE_KEY, selfRating: null });
   const tree = await mount({ showKey: false });
   expect(texts(tree)).not.toContain('Jeg bor her');
-  expect(texts(tree)).toContain('exerciseRunner.selfReview.askWithKey');
+  expect(texts(tree)).not.toContain('exerciseRunner.selfReview.askWithKey');
+  expect(texts(tree)).toContain('exerciseRunner.selfReview.askWithoutKey');
 });
 
 describe('the quiet line about Plus', () => {

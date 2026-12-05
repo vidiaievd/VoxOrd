@@ -72,7 +72,7 @@ export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true }:
           exerciseId={exerciseId}
           attemptId={attemptId}
           rating={rating}
-          hasKey={read.key !== null}
+          hasKey={keyShown}
           onRated={setRating}
         />
       ) : null}
