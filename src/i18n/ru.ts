@@ -2140,7 +2140,7 @@ export const ru: Translations = {
     resultsHandedInTitle: 'Работа сдана',
     resultsHandedInMessage: 'Ваша работа отправлена.',
     resultsNeedsReview: 'На проверке',
-    resultsSelfChecked: 'Сверено с ответом автора',
+    resultsSelfChecked: 'Проверено самостоятельно',
     resultsSelfCheckedMessage: 'Работа засчитана в курс и вернётся на повторение в свой срок.',
     resultsKicker: 'Юнит {n} · Упражнения',
     resultsKickerNoUnit: 'Упражнения',
