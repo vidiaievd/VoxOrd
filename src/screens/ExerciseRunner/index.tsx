@@ -35,6 +35,7 @@ import { SetResultsScreen } from './SetResultsScreen';
 import { HandedInWork } from './HandedInWork';
 import { WorkOutcome } from './WorkOutcome';
 import { againAllowed, outcomeUnderVerdict, rewriteUnread } from './templates/handedIn';
+import { keepsDraft } from './templates/draft';
 import type { Screen } from '../../navigation/screens';
 
 interface ExerciseRunnerScreenProps {
@@ -111,6 +112,7 @@ function ExerciseRunnerBody({
     finishTable,
     openAttempt,
     openedContent,
+    saveDraft,
     check,
     advance,
     retry,
@@ -154,12 +156,15 @@ function ExerciseRunnerBody({
     show({
       type: 'confirm',
       title: t('exerciseRunner.leave.title'),
-      message: t('exerciseRunner.leave.message'),
+      // Free-form work on screen is kept on its attempt as it is typed (platform plan 91, 1.8-84).
+      message: keepsDraft(state.phase === 'answering' ? state.display : null)
+        ? t('exerciseRunner.leave.messageDraft')
+        : t('exerciseRunner.leave.message'),
       confirmLabel: t('exerciseRunner.leave.confirm'),
       cancelLabel: t('exerciseRunner.leave.stay'),
       onConfirm: onBack,
     });
-  }, [midSet, onBack, show, t]);
+  }, [midSet, onBack, show, t, state.phase, state.display]);
   useBackIntercept(() => {
     leave();
     return true;
@@ -308,6 +313,8 @@ function ExerciseRunnerBody({
               finishTable={finishTable}
               openAttempt={openAttempt}
               openedContent={openedContent}
+              saveDraft={saveDraft}
+              resumedDraft={state.resumedDraft}
               onOpenSourceLesson={onOpenSourceLesson}
               setFooterAction={setFooterAction}
               precheckAvailable={precheckAvailable}

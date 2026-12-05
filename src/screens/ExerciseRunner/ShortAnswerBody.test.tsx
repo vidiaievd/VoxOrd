@@ -112,3 +112,81 @@ describe('ShortAnswerBody — whose work it is', () => {
     expect(m.footer?.label).toBe('exerciseRunner.shortAnswer.last');
   });
 });
+
+describe('ShortAnswerBody — the open question’s draft (plan 91, 1.8-84)', () => {
+  const twoQuestions = {
+    ...display,
+    content: {
+      ...(display.content as object),
+      questions: [
+        { id: 'q1', kind: 'detail', prompt: 'Hvor bor Kari?' },
+        { id: 'q2', kind: 'detail', prompt: 'Hva heter broren?' },
+      ],
+    },
+  } as unknown as ExerciseDisplay;
+
+  async function mountSet(open: unknown) {
+    mockFindOpenAttempt.mockResolvedValue(open);
+    const saveDraft = jest.fn().mockResolvedValue(undefined);
+    const props: ExerciseBodyProps = {
+      display: twoQuestions,
+      phase: 'answering',
+      disabled: false,
+      verdict: null,
+      onAnswerChange: jest.fn(),
+      answerQuestion: jest.fn(),
+      checkRow: jest.fn(),
+      checkTable: jest.fn(),
+      finishTable: jest.fn(),
+      openAttempt: jest.fn(),
+      setFooterAction: jest.fn(),
+      saveDraft,
+    };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = ReactTestRenderer.create(<ShortAnswerBody {...props} />);
+    });
+    const input = () => renderer.root.findAll(n => typeof n.props.onChangeText === 'function')[0];
+    return { input, saveDraft };
+  }
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('keeps the typed text of the open question once the typing stops', async () => {
+    const m = await mountSet(null);
+    await act(async () => {
+      m.input().props.onChangeText('I Oslo');
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(m.saveDraft).toHaveBeenCalledWith({ answers: [{ questionId: 'q1', text: 'I Oslo' }] });
+  });
+
+  it('puts the text back into the question the set was left on', async () => {
+    const m = await mountSet({
+      attemptId: 'a',
+      answeredQuestions: [{ questionId: 'q1', text: 'I Oslo', verdict: 'correct' }],
+      checkedRows: [],
+      pickedOptions: [],
+      questionStates: [],
+      segmentStates: [],
+      draftAnswer: { answers: [{ questionId: 'q2', text: 'Han heter Per' }] },
+    });
+    expect(m.input().props.value).toBe('Han heter Per');
+  });
+
+  it('a draft of a question already handed in is not put back', async () => {
+    const m = await mountSet({
+      attemptId: 'a',
+      answeredQuestions: [{ questionId: 'q1', text: 'I Oslo', verdict: 'correct' }],
+      checkedRows: [],
+      pickedOptions: [],
+      questionStates: [],
+      segmentStates: [],
+      draftAnswer: { answers: [{ questionId: 'q1', text: 'I Oslo' }] },
+    });
+    expect(m.input().props.value).toBe('');
+  });
+});

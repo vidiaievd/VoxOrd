@@ -586,6 +586,11 @@ export interface OpenAttempt {
   pickedOptions: PickedOption[];
   questionStates: QuestionStateRow[];
   segmentStates: SegmentStateRow[];
+  /**
+   * The learner's unfinished work, as the body last saved it (`PUT …/draft`) — read by the
+   * template module that owns its shape (`templates/draft.ts`). Absent or null: none.
+   */
+  draftAnswer?: unknown;
 }
 
 interface AttemptListRow {
@@ -596,6 +601,7 @@ interface AttemptListRow {
   pickedOptions?: PickedOption[] | null;
   questionStates?: QuestionStateRow[] | null;
   segmentStates?: SegmentStateRow[] | null;
+  draftAnswer?: unknown;
 }
 
 /**
@@ -655,6 +661,7 @@ async function remoteFindOpenAttempt(exerciseId: string): Promise<OpenAttempt | 
       pickedOptions: open.pickedOptions ?? [],
       questionStates: open.questionStates ?? [],
       segmentStates: open.segmentStates ?? [],
+      ...(open.draftAnswer != null ? { draftAnswer: open.draftAnswer } : {}),
     };
   } catch {
     return null;

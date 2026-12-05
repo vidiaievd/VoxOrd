@@ -175,6 +175,17 @@ describe('findOpenAttempt', () => {
     });
   });
 
+  it('carries the draft of free-form work in progress (plan 91, 1.8-84)', async () => {
+    mockGet.mockResolvedValue({
+      items: [{ id: 'att-1', status: 'IN_PROGRESS', draftAnswer: { text: 'Hei', ticked: [] } }],
+    });
+
+    await expect(findOpenAttempt('ex-1')).resolves.toMatchObject({
+      attemptId: 'att-1',
+      draftAnswer: { text: 'Hei', ticked: [] },
+    });
+  });
+
   it('has no open attempt when nothing is open', async () => {
     mockGet.mockResolvedValue({ items: [] });
 

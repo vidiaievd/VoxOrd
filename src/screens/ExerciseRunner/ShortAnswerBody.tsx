@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
 import { findOpenAttempt, type AnsweredQuestion } from '../../api/exercises';
+import { readShortAnswerDraft, shortAnswerDraft } from './templates/draft';
+import { useDraftAutosave } from './useDraftAutosave';
 import { Icon } from '../../components/ui';
 import { useTranslation } from '../../i18n';
 import { useModal } from '../../providers/ModalProvider';
@@ -39,6 +41,8 @@ import {
   type ShortAnswerWalk,
   unansweredCount,
 } from './templates/shortAnswer';
+
+const noSave = () => Promise.resolve();
 
 /**
  * `short_answer` — a set of open comprehension questions, answered one at a time.
@@ -144,6 +148,7 @@ function ShortAnswerSet({
   set,
   verdict: closingVerdict,
   schoolLearner,
+  saveDraft,
 }: ExerciseBodyProps & { set: Set }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -215,6 +220,12 @@ function ShortAnswerSet({
       const known = (open?.answeredQuestions ?? []).filter((a: AnsweredQuestion) =>
         set.questions.some(q => q.id === a.questionId),
       );
+      // The text typed into the question the set was left on (platform plan 91, 1.8-84) — put
+      // back only into that question, and only while it is still open.
+      const typed = readShortAnswerDraft(open?.draftAnswer);
+      const restoreInto = (at: number) => {
+        if (typed !== null && set.questions[at]?.id === typed.questionId) setValue(typed.text);
+      };
       if (known.length > 0) {
         answers.current = known.map(({ questionId, text }) => ({ questionId, text }));
         setTally(
@@ -236,7 +247,10 @@ function ShortAnswerSet({
           setPhase('done');
         } else {
           setIndex(nextIndex);
+          restoreInto(nextIndex);
         }
+      } else {
+        restoreInto(0);
       }
 
       setResuming(false);
@@ -248,6 +262,17 @@ function ShortAnswerSet({
     // The set and the exercise are what this reads; the rest is written, not read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [display.id, set]);
+
+  /**
+   * The open question's text, kept on the attempt while it is typed (1.8-84) — the questions
+   * handed in are on it already. Not while a question or the set is on its way in: that save
+   * would land on a closed question or a closed attempt.
+   */
+  useDraftAutosave(
+    phase === 'writing' && question && !resuming ? shortAnswerDraft(question.id, value) : null,
+    saveDraft ?? noSave,
+    { enabled: !disabled && !sending && !closing && saveDraft !== undefined },
+  );
 
   // The shell's own Check never closes this set — the set is sent by its own button in the
   // footer — so the shell is never handed an answer it could submit.

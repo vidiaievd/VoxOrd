@@ -1141,6 +1141,7 @@ export const en: Translations = {
     leave: {
       title: 'Leave the set?',
       message: 'Answers you handed in are saved. An answer you have not sent will be lost.',
+      messageDraft: 'Your answer so far is kept as a draft — next time you will pick up where you left off.',
       confirm: 'Leave',
       stay: 'Stay',
     },

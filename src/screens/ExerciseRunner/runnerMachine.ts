@@ -78,6 +78,11 @@ export interface RunnerState {
   handedIn: AttemptRow | null;
   /** The reopened hand-in is kept on the phone, not on the server yet. */
   handedInOnPhone: boolean;
+  /**
+   * The draft of the attempt in progress this item opened on (platform plan 91, 1.8-84) — the
+   * body starts from it. `null`: a fresh answer.
+   */
+  resumedDraft: unknown;
 }
 
 export type RunnerAction =
@@ -87,7 +92,14 @@ export type RunnerAction =
    * `handedIn`: the item was already handed in to a reader on an earlier visit — it opens on
    * that work and its verdict ('feedback'), not on a fresh attempt.
    */
-  | { type: 'LOAD_SUCCESS'; display: ExerciseDisplay; handedIn?: AttemptRow | null; handedInOnPhone?: boolean }
+  | {
+      type: 'LOAD_SUCCESS';
+      display: ExerciseDisplay;
+      handedIn?: AttemptRow | null;
+      handedInOnPhone?: boolean;
+      /** The item opens on the work of its attempt in progress, this draft first. */
+      resumedDraft?: unknown;
+    }
   | { type: 'LOAD_FAILURE'; message: string }
   | { type: 'ANSWER_CHANGE'; answer: unknown; canSubmit: boolean }
   | { type: 'CHECK_START' }
@@ -123,6 +135,7 @@ function freshItemFields(): Omit<RunnerState, 'exerciseIds' | 'idx' | 'phase' | 
     attemptSeq: 0,
     handedIn: null,
     handedInOnPhone: false,
+    resumedDraft: null,
   };
 }
 
@@ -159,7 +172,13 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
       if (state.phase !== 'loading') return state;
       const handedIn = action.handedIn ?? null;
       if (handedIn === null) {
-        return { ...state, phase: 'answering', display: action.display, loadError: null };
+        return {
+          ...state,
+          phase: 'answering',
+          display: action.display,
+          loadError: null,
+          resumedDraft: action.resumedDraft ?? null,
+        };
       }
       // Reopened on the hand-in: the item is closed as it was, and the set's results hold it
       // as it stands — still waiting is not passed (OQ-110).
@@ -267,6 +286,8 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
         attemptSeq: state.attemptSeq + 1,
         handedIn: null,
         handedInOnPhone: false,
+        // A retry is a new attempt: the draft was the last one's.
+        resumedDraft: null,
       };
     }
 

@@ -639,6 +639,7 @@ export class LocalEngine {
       ),
       questionStates: questionStatesOf(open),
       segmentStates: segmentStatesOf(open),
+      ...(open.draftAnswer != null ? { draftAnswer: open.draftAnswer } : {}),
     };
   }
 

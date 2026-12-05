@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, Image } from 'react-native';
 import { Icon } from '../../components/ui';
 import { useTranslation } from '../../i18n';
@@ -18,6 +18,10 @@ import {
   togglePoint,
   type WritingTaskContent,
 } from './templates/writingTask';
+import { readWritingDraft, writingDraft } from './templates/draft';
+import { useDraftAutosave } from './useDraftAutosave';
+
+const noSave = () => Promise.resolve();
 
 /** The countdown turns amber here — five minutes left, the handoff's warning threshold. */
 const TIMER_WARN_S = 300;
@@ -41,7 +45,13 @@ const TIMER_WARN_S = 300;
  * `showRubric: 'always'` — that is the one case where the level descriptors are projected
  * before the mark.
  */
-export function WritingTaskBody({ display, disabled, onAnswerChange }: ExerciseBodyProps) {
+export function WritingTaskBody({
+  display,
+  disabled,
+  onAnswerChange,
+  saveDraft,
+  resumedDraft,
+}: ExerciseBodyProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = makeStyles(colors);
@@ -67,6 +77,8 @@ export function WritingTaskBody({ display, disabled, onAnswerChange }: ExerciseB
       instruction={display.instructions?.[0]?.instructionText ?? task.instruction}
       disabled={disabled}
       onAnswerChange={onAnswerChange}
+      saveDraft={saveDraft}
+      resumedDraft={resumedDraft}
       t={t}
       colors={colors}
       styles={styles}
@@ -105,6 +117,8 @@ interface WritingTaskProps {
   instruction: string;
   disabled: boolean;
   onAnswerChange: ExerciseBodyProps['onAnswerChange'];
+  saveDraft?: ExerciseBodyProps['saveDraft'];
+  resumedDraft?: unknown;
   t: ReturnType<typeof useTranslation>['t'];
   colors: ColorScheme;
   styles: ReturnType<typeof makeStyles>;
@@ -116,13 +130,18 @@ function WritingTask({
   instruction,
   disabled,
   onAnswerChange,
+  saveDraft,
+  resumedDraft,
   t,
   colors,
   styles,
 }: WritingTaskProps) {
   const s = task.settings;
-  const [text, setText] = useState('');
-  const [ticked, setTicked] = useState<string[]>([]);
+  // The draft of the attempt in progress, when the item opened on one (platform plan 91, 1.8-84).
+  const [restored] = useState(() => readWritingDraft(resumedDraft));
+  const [text, setText] = useState(restored?.text ?? '');
+  const [ticked, setTicked] = useState<string[]>(restored?.ticked ?? []);
+  const openedAt = useRef(Date.now());
   const [planOpen, setPlanOpen] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState(s.timer * 60);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -134,6 +153,21 @@ function WritingTask({
     onAnswerChange(buildWritingTaskAnswer(text, ticked), gate.canSubmit);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, ticked, gate.canSubmit]);
+
+  /**
+   * The text kept on the attempt while it is written (1.8-84): after the typing stops, on the way
+   * to the background, on leaving. The author's `autosave` is the web's switch and is kept here.
+   * The draft is the text as typed, not trimmed — the web restores it the same way.
+   */
+  const draft = useMemo(
+    () => writingDraft(text, ticked, (Date.now() - openedAt.current) / 1000),
+    // elapsedSeconds is read when the text changes; it is not a reason to save by itself.
+    [text, ticked],
+  );
+  useDraftAutosave(draft, saveDraft ?? noSave, {
+    enabled: !disabled && s.autosave && saveDraft !== undefined,
+    initial: restored === null ? null : draft,
+  });
 
   // The clock starts on the first keystroke and floors at 0:00. What happens when it
   // reaches zero is left undecided by the handoff, so nothing happens here either: taking

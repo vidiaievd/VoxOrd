@@ -1131,6 +1131,7 @@ export interface Translations {
     leave: {
       title: string;
       message: string;
+      messageDraft: string;
       confirm: string;
       stay: string;
     };

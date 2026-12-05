@@ -140,6 +140,17 @@ export interface ExerciseBodyProps {
    */
   openedContent?: () => Record<string, unknown> | null;
   /**
+   * Keep the unfinished work on the attempt, opening it first (platform plan 91, 1.8-84) — the
+   * free-form templates (`writing_task`, `short_answer`) through `useDraftAutosave`. Every other
+   * body ignores it.
+   */
+  saveDraft?: (draftAnswer: unknown) => Promise<void>;
+  /**
+   * The draft of the attempt in progress this item opened on, as last saved — the body starts
+   * from it when it can read it (`templates/draft.ts`). `null` or absent: a fresh answer.
+   */
+  resumedDraft?: unknown;
+  /**
    * Leave the runner for the lesson this exercise was set on — `multiple_choice_group`'s
    * «To the text» in `link` mode (plan 54 Q5).
    *
