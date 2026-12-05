@@ -31,6 +31,8 @@ export interface ExercisePlacement {
   courseId: string;
   /** Null when the exercise is in no unit any more: it cannot be opened. */
   unitId: string | null;
+  /** Tells two untitled exercises of one type apart; absent from a place kept before it. */
+  unitTitle?: string | null;
   /** The author's own title; null = untitled, named by `templateCode` (1.8-76). */
   title: string | null;
   templateCode: string;
@@ -41,6 +43,7 @@ export interface ExercisePlacement {
 export interface DueExerciseRow extends DueExercise {
   courseId: string;
   unitId: string;
+  unitTitle: string | null;
   title: string | null;
   templateCode: string;
 }
@@ -119,6 +122,7 @@ export function dueExerciseRows(due: readonly DueExercise[], rules: RowRules): D
       ...item,
       courseId: placement.courseId,
       unitId: placement.unitId,
+      unitTitle: placement.unitTitle ?? null,
       title: placement.title,
       templateCode: placement.templateCode,
     });

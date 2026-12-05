@@ -20,6 +20,8 @@ export async function getMyPlacements(exerciseIds: readonly string[]): Promise<E
         exerciseId: string;
         courseId: string;
         unitId: string | null;
+        /** Absent from an engine older than the field. */
+        unitTitle?: string | null;
         exerciseTitle: string | null;
         templateCode: string;
       }>;
@@ -29,6 +31,7 @@ export async function getMyPlacements(exerciseIds: readonly string[]): Promise<E
         exerciseId: item.exerciseId,
         courseId: item.courseId,
         unitId: item.unitId,
+        unitTitle: item.unitTitle ?? null,
         title: item.exerciseTitle,
         templateCode: item.templateCode,
       });

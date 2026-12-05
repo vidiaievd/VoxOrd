@@ -38,7 +38,12 @@ export function DueExerciseRow({ row, onPress }: { row: DueExerciseRowData; onPr
   }
   const type = templateName(row.templateCode, uiLanguage) ?? t('practice.mistakeUntitled');
   const title = row.title ?? type;
-  const sub = t('practice.dueExerciseSub', { type, when });
+  // An untitled exercise is already named by its type: the unit says which one it is
+  // («Gap fill · Gap fill · due yesterday» told two of them apart by nothing; 1.8-76).
+  const sub = t('practice.dueExerciseSub', {
+    type: row.title === null ? (row.unitTitle ?? type) : type,
+    when,
+  });
 
   return (
     <PressableScale
