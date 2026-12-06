@@ -894,8 +894,8 @@ export const en: Translations = {
       hint: 'The session picks sounds for you: those due for review first, then the ones you slipped on lately. If you are new, it begins with a short check.',
       lowBudget: 'Your AI allowance is low for a full session ({remaining} of about {estimated} credits left). You can still go on; a session stops when the allowance runs out.',
       schoolPays: 'Your school covers this session.',
-      trainSound: 'Train sound [{family}]',
-      chosen: 'You chose the sound [{family}]; the session practises it.',
+      trainSound: 'Train: {sound}',
+      chosen: 'You chose: {sound}; the session practises it.',
     },
     refused: {
       SESSION_LIMIT: 'You have done today\'s sessions. Come back tomorrow.',

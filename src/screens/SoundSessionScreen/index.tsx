@@ -11,13 +11,13 @@ import { ClipButtons } from './ClipButtons';
 import { MelodyChart } from './MelodyChart';
 import {
   eventLine,
-  familyOf,
   isFramed,
   lowBudget,
   pairNow,
   promptOf,
   toneKeyOf,
 } from './soundSessionLogic';
+import { useSoundNames } from './useSoundNames';
 import { TakeButton } from './TakeButton';
 
 /** Only Norwegian is taught so far (plan 86 §0). */
@@ -40,6 +40,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
   const { t, language } = useTranslation();
   const { colors, typography } = useTheme();
   const s = useSoundSession({ language: LANGUAGE, locale: language });
+  const soundName = useSoundNames(atomId === undefined ? [] : [atomId]);
   const { session } = s;
 
   const card = {
@@ -73,12 +74,12 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
         : code === 'NOT_AVAILABLE'
         ? t('soundSession.refused.NOT_AVAILABLE')
         : t('soundSession.refused.generic');
-    const family = atomId === undefined ? '' : familyOf(atomId);
+    const sound = atomId === undefined ? '' : soundName(atomId);
     return frame(
       <View style={card}>
         <Text style={secondary}>{t('soundSession.start.hint')}</Text>
         {atomId !== undefined ? (
-          <Text style={strong}>{t('soundSession.start.chosen', { family })}</Text>
+          <Text style={strong}>{t('soundSession.start.chosen', { sound })}</Text>
         ) : null}
         {s.phase === 'refused' ? (
           <Text accessibilityRole="alert" style={strong}>
@@ -93,7 +94,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
             s.phase === 'refused'
               ? t('soundSession.refused.retry')
               : atomId !== undefined
-              ? t('soundSession.start.trainSound', { family })
+              ? t('soundSession.start.trainSound', { sound })
               : t('soundSession.start.begin')
           }
           onPress={() => {
@@ -247,6 +248,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
 
 function Progress({ session }: { session: SoundSession }) {
   const { t } = useTranslation();
+  const soundName = useSoundNames(session.sounds.map(sound => sound.atomId));
   const { colors, typography } = useTheme();
   const step = session.step;
   const statusText = (st: SoundSession['sounds'][number]['status']) =>
@@ -289,7 +291,7 @@ function Progress({ session }: { session: SoundSession }) {
                   { color: sound.status === 'pending' ? colors.neutral500 : colors.text },
                 ]}
               >
-                [{sound.family}] · {statusText(sound.status)}
+                {soundName(sound.atomId)} · {statusText(sound.status)}
               </Text>
             </View>
           ))}
@@ -417,6 +419,7 @@ function ResultCard({
 }) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
+  const soundName = useSoundNames([...result.sounds.map(sound => sound.atomId), ...result.diagnosticWeak]);
   const rating = (r: SessionResult['sounds'][number]['rating']) =>
     r === 'GOOD'
       ? t('soundSession.result.GOOD')
@@ -445,12 +448,12 @@ function ResultCard({
             <PressableScale
               key={sound.atomId}
               accessibilityRole="button"
-              accessibilityLabel={`${t('soundSession.card.open')}: [${familyOf(sound.atomId)}]`}
+              accessibilityLabel={`${t('soundSession.card.open')}: ${soundName(sound.atomId)}`}
               onPress={() => onOpenCard(sound.atomId)}
               style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}
             >
               <Text style={[typography.body, { color: colors.accent300 }]}>
-                [{familyOf(sound.atomId)}]
+                {soundName(sound.atomId)}
               </Text>
               <Text style={[typography.meta, { color: colors.neutral500 }]}>
                 {t('soundSession.result.passes', { n: sound.passes })} ·{' '}
@@ -466,7 +469,7 @@ function ResultCard({
       )}
       {result.diagnosticWeak.length > 0 ? (
         <Text style={[typography.secondary, { color: colors.neutral400 }]}>
-          {t('soundSession.result.weak')}: {result.diagnosticWeak.map(f => `[${familyOf(f)}]`).join(' ')}
+          {t('soundSession.result.weak')}: {result.diagnosticWeak.map(soundName).join(', ')}
         </Text>
       ) : null}
       <Button

@@ -2,7 +2,8 @@ import React from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { SoundSessionScreen } from './index';
-import type { SoundSession } from '../../api/soundSession';
+import { getSoundCard, type SoundSession } from '../../api/soundSession';
+import { resetSoundNames } from './useSoundNames';
 
 /**
  * What the pronunciation session puts on screen, per phase (platform plan 86, VoxOrd step 15.3).
@@ -13,6 +14,7 @@ import type { SoundSession } from '../../api/soundSession';
 let mockHook: Record<string, unknown>;
 const mockStart = jest.fn();
 
+jest.mock('../../api/soundSession', () => ({ getSoundCard: jest.fn() }));
 jest.mock('../../hooks/useSoundSession', () => ({ useSoundSession: () => mockHook }));
 jest.mock('./TakeButton', () => ({ TakeButton: () => null }));
 jest.mock('./ClipButtons', () => ({ ClipButtons: () => null }));
@@ -90,15 +92,53 @@ function draw(element: React.ReactElement) {
   return { tree, text };
 }
 
-beforeEach(() => mockStart.mockReset());
+const mockCard = getSoundCard as jest.Mock;
+const CARDS: Record<string, { title: string; ipa: string }> = {
+  'nb:kj': { title: 'Звук kj', ipa: 'ç' },
+  'nb:oe': { title: 'Звук ø', ipa: 'ø œ' },
+};
+
+beforeEach(() => {
+  mockStart.mockReset();
+  resetSoundNames();
+  mockCard.mockReset();
+  // A card stays on its way unless a test answers it (`answerCards`): no update lands after a test.
+  mockCard.mockImplementation(() => new Promise(() => undefined));
+});
+
+function answerCards() {
+  mockCard.mockImplementation(async (atomId: string) => {
+    const card = CARDS[atomId];
+    if (!card) {
+      throw new Error('404');
+    }
+    return { atomId, family: atomId.split(':')[1], ...card };
+  });
+}
+
+/** Lets the card reads resolve and the screen draw their names. */
+async function settle(tree: ReactTestRenderer.ReactTestRenderer) {
+  await act(async () => {
+    await Promise.resolve();
+  });
+  return tree.root
+    .findAllByType(Text)
+    .map(n => [n.props.children].flat(Infinity).join(''))
+    .join('|');
+}
 
 describe('SoundSessionScreen', () => {
-  it('offers the start, and starts the chosen sound', () => {
+  it('offers the start, and starts the chosen sound — named by its card (plan 91, 1.8-100)', async () => {
+    answerCards();
     mockHook = hook();
-    const { text, tree } = draw(<SoundSessionScreen atomId="nb:kj" onBack={() => undefined} onOpenCard={() => undefined} />);
-    expect(text).toContain('soundSession.start.hint');
-    expect(text).toContain('soundSession.start.chosen {"family":"kj"}');
-    const button = tree.root.find(n => n.props.label === 'soundSession.start.trainSound {"family":"kj"}');
+    const { text: before, tree } = draw(<SoundSessionScreen atomId="nb:kj" onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(before).toContain('soundSession.start.hint');
+    // Until the card answers, the family stands in — without the code's brackets.
+    expect(before).toContain('soundSession.start.chosen {"sound":"kj"}');
+    const text = await settle(tree);
+    expect(mockCard).toHaveBeenCalledWith('nb:kj', 'uk');
+    expect(text).toContain('soundSession.start.chosen {"sound":"Звук kj [ç]"}');
+    const button = tree.root.find(n => n.props.label === 'soundSession.start.trainSound {"sound":"Звук kj [ç]"}');
     act(() => button.props.onPress());
     expect(mockStart).toHaveBeenCalledWith('nb:kj');
   });
@@ -110,13 +150,15 @@ describe('SoundSessionScreen', () => {
     expect(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).text).toContain('soundSession.refused.generic');
   });
 
-  it('draws a step: the target, the frame, progress and the notice', () => {
+  it('draws a step: the target, the frame, progress and the notice', async () => {
+    answerCards();
     mockHook = hook({ phase: 'step', session: session(), notice: 'inaudible' });
-    const { text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    const text = await settle(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).tree);
     expect(text).toContain('kyss');
     expect(text).toContain('Nå sier jeg kyss igjen.');
     expect(text).toContain('soundSession.progress.takes {"n":3,"max":40}');
-    expect(text).toContain('[kj] · soundSession.status.open');
+    expect(text).toContain('Звук kj [ç] · soundSession.status.open');
+    expect(text).not.toContain('[kj]');
     expect(text).toContain('soundSession.notice.inaudible');
   });
 
@@ -148,7 +190,8 @@ describe('SoundSessionScreen', () => {
     expect(text).toContain('soundSession.events.sound_failed');
   });
 
-  it('draws the ratings after the hand-in', () => {
+  it('draws the ratings after the hand-in, sounds by name', async () => {
+    answerCards();
     mockHook = hook({
       phase: 'result',
       session: session(),
@@ -156,13 +199,15 @@ describe('SoundSessionScreen', () => {
         score: 66.6,
         doneReason: 'finished',
         sounds: [{ atomId: 'nb:kj', status: 'passed', passes: 2, fails: 1, rating: 'HARD' }],
-        diagnosticWeak: ['nb:y'],
+        diagnosticWeak: ['nb:oe', 'nb:y'],
         flagged: [],
       },
     });
-    const { text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    const text = await settle(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).tree);
     expect(text).toContain('soundSession.result.score {"score":67}');
     expect(text).toContain('soundSession.result.HARD');
-    expect(text).toContain('[y]');
+    expect(text).toContain('Звук kj [ç]');
+    // A card that failed leaves the family.
+    expect(text).toContain('soundSession.result.weak: Звук ø [ø œ], y');
   });
 });
