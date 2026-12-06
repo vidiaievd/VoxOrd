@@ -80,6 +80,15 @@ afterEach(() => {
 });
 
 describe('TakeButton + useTakeRecorder', () => {
+  it('says «checking» beside the spinner while the take is heard (1.8-109)', async () => {
+    const idle = { recording: false, heard: false, levels: [], mic: null, silent: false, begin: async () => undefined, end: async () => undefined };
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = ReactTestRenderer.create(<TakeButton sending recorder={idle} />);
+    });
+    expect(texts(tree)).toContain('soundSession.record.hearing');
+  });
+
   // Plan 91, 1.8-98: `close` deletes the take files, and the upload reads the file after the hand-over.
   // П-24: the verdict plays the take, so the file stays until the next take begins.
   it('keeps the take file until the next take begins', async () => {

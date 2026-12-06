@@ -24,6 +24,11 @@ export interface ButtonProps {
   disabled?: boolean;
   /** A wait in progress: a spinner in place of the content, not pressable. */
   busy?: boolean;
+  /**
+   * While busy, keep the label beside the spinner (in place of the icon) — for a wait whose
+   * words matter, such as «Checking…» (platform plan 91, 1.8-109).
+   */
+  busyLabel?: boolean;
   accessibilityLabel?: string;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -44,6 +49,7 @@ export function Button({
   iconOnly,
   disabled,
   busy,
+  busyLabel,
   accessibilityLabel,
   onPress,
   style,
@@ -94,11 +100,13 @@ export function Button({
         style,
       ]}
     >
-      {busy ? (
+      {busy && !(busyLabel && label && !iconOnly) ? (
         <Spinner size={iconSize} color={fg} />
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {icon ? (
+          {busy ? (
+            <Spinner size={iconSize} color={fg} />
+          ) : icon ? (
             <Icon name={icon} size={iconSize} color={fg} weight={iconWeight} />
           ) : null}
           {!iconOnly && label ? (

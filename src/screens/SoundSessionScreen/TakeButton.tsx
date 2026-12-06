@@ -51,6 +51,7 @@ export function TakeButton({ sending, recorder }: TakeButtonProps) {
             : t('soundSession.record.record')
         }
         busy={sending}
+        busyLabel
         disabled={sending}
         onPress={() => {
           void (recorder.recording ? recorder.end() : recorder.begin());
