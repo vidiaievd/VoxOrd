@@ -1213,6 +1213,8 @@ export interface Translations {
       subtitle: string;
       noScores: string;
       noRemarks: string;
+      /** A sound remark's way to the sound's card (platform plan 91, 1.8-104). */
+      soundHowTo: string;
       /** Rules the remarks point at (platform plan 85, step 7). */
       revisit: {
         title: string;

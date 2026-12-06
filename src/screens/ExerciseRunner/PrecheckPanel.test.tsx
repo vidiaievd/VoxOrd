@@ -6,6 +6,7 @@ import { parsePrecheckResult } from '../../api/precheck';
 import { addReachedAtom } from '../../api/srs';
 
 jest.mock('../../api/srs', () => ({ addReachedAtom: jest.fn() }));
+jest.mock('../SoundSessionScreen/SoundCardScreen', () => ({ SoundCardScreen: () => null }));
 
 /**
  * What a rehearsal puts on screen (platform plan 84): the remarks of a text, the words heard of
@@ -62,6 +63,32 @@ describe('PrecheckPanel', () => {
     expect(all).toContain('jeg har gå  →  jeg har gått');
     expect(all).toContain('Perfektum.');
     expect(all).toContain('exerciseRunner.precheck.left {"count":2}');
+  });
+
+  it('links a sound remark to the sound’s card, opened over the work (plan 91, 1.8-104)', () => {
+    const tree = render(
+      <PrecheckPanel
+        result={result({
+          ai: { status: 'ok' },
+          feedback: {
+            summary: '',
+            items: [
+              { kind: 'pronunciation', target: {}, original: 'løse', suggestion: null, explanation: 'ø: runde lepper.', atomRef: { atomType: 'sound', atomId: 'nb:oe' }, severity: 'major' },
+              { kind: 'pronunciation', target: {}, original: 'kyss', suggestion: null, explanation: 'x', atomRef: { atomType: 'sound', atomId: 'NB kj' }, severity: 'minor' },
+            ],
+          },
+          remaining: null,
+        })}
+      />,
+    );
+    // Only a well-formed sound key is a card; the second remark has none.
+    const links = tree.root.findAll((n) => n.type === Text && n.props.accessibilityRole === 'link');
+    expect(links).toHaveLength(1);
+    expect(links[0]!.props.children).toBe('exerciseRunner.precheck.soundHowTo');
+    const { SoundCardScreen } = jest.requireMock('../SoundSessionScreen/SoundCardScreen') as { SoundCardScreen: React.FC };
+    expect(tree.root.findAllByType(SoundCardScreen)).toHaveLength(0);
+    act(() => links[0]!.props.onPress());
+    expect(tree.root.findByType(SoundCardScreen).props.atomId).toBe('nb:oe');
   });
 
   it('draws the words heard with their scores, and only the passages that were sent', () => {

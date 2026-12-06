@@ -46,7 +46,7 @@ describe('parsePrecheckResult', () => {
     });
     expect(result?.ai).toEqual({ status: 'ok' });
     expect(result?.feedback?.items).toEqual([
-      { kind: 'grammar', original: 'jeg har gå', suggestion: 'jeg har gått', explanation: 'Perfektum.', severity: 'major', atom: null },
+      { kind: 'grammar', original: 'jeg har gå', suggestion: 'jeg har gått', explanation: 'Perfektum.', severity: 'major', atom: null, soundAtomId: null },
     ]);
     expect(result?.feedback?.words).toEqual([
       { text: 'Hei', passageIndex: 0, accuracy: 91 },

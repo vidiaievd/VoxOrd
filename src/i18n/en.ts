@@ -1210,6 +1210,7 @@ export const en: Translations = {
       subtitle: 'A hint before you hand in. Nothing is sent and nothing is graded.',
       noScores: 'No pronunciation scores for this language — only the words heard.',
       noRemarks: 'No remarks — it reads well.',
+      soundHowTo: 'How to make this sound',
       revisit: {
         title: 'Worth revisiting',
         marked: 'Marked for review',
@@ -1942,7 +1943,7 @@ export const en: Translations = {
         retry: 'Try again',
         noRefTone: 'No reference for this word: the synthetic voice gets its tone wrong, and a wrong model is worse than none.',
         noRefLexicon: 'No reference for this word: it is not in the pronunciation dictionary.',
-        noRefAmbiguous: 'No reference: this word is said differently depending on its meaning.',
+        noRefAmbiguous: 'No reference: this word has more than one right pronunciation.',
         noRef: 'No reference for this word.',
         noRefHint: 'You can still say it and have it heard.',
         score: 'Heard: {score} of 100',
