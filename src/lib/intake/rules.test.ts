@@ -123,6 +123,27 @@ describe('draftFromIntake', () => {
     });
   });
 
+  it('offers the language the app is in until the questionnaire is first completed (plan 91, 1.8-96)', () => {
+    const saved = {
+      onboardingCompletedAt: null,
+      displayName: 'A3',
+      uiLocale: 'en',
+      explanationLanguage: null,
+      nativeLanguage: null,
+      languages: [],
+      languagesOfInterest: [],
+      interests: [],
+      interestNote: null,
+      dailyGoalMin: null,
+    };
+    // Registered before plan 97: the profile says `en` only because no language came with registration.
+    expect(draftFromIntake(saved, { displayName: '', uiLocale: 'ru' })).toMatchObject({ uiLocale: 'ru', explanationLanguage: 'ru' });
+    // Once completed, the learner's own answer stands.
+    expect(
+      draftFromIntake({ ...saved, onboardingCompletedAt: '2026-12-03T10:00:00.000Z' }, { displayName: '', uiLocale: 'ru' }).uiLocale,
+    ).toBe('en');
+  });
+
   it('keeps what was saved, the explanation language included', () => {
     const d = draftFromIntake(
       {

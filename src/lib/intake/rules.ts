@@ -122,9 +122,14 @@ export function suggestedNativeLanguage(explanationLanguage: string): string {
   return explanationLanguage === 'en' || explanationLanguage === 'nb' ? '' : explanationLanguage;
 }
 
-/** The draft a saved questionnaire (or an empty one) starts the screens from. */
+/**
+ * The draft a saved questionnaire (or an empty one) starts the screens from. `defaults.uiLocale` is
+ * the language the learner sees the app in: until the questionnaire is first completed it is the
+ * one offered — the profile's value then is only what registration left (often `en` by default),
+ * and «Next» untouched must not switch the app to a language nobody chose (plan 91, 1.8-96).
+ */
 export function draftFromIntake(intake: StudentIntake | null, defaults: { displayName: string; uiLocale: string }): StudentIntakeDraft {
-  const uiLocale = intake?.uiLocale || defaults.uiLocale;
+  const uiLocale = (intake?.onboardingCompletedAt ? intake.uiLocale : '') || defaults.uiLocale;
   const explanationLanguage = intake?.explanationLanguage ?? uiLocale;
   return {
     displayName: intake?.displayName || defaults.displayName,
