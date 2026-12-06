@@ -36,11 +36,11 @@ export const intakeUk: IntakeTranslations = {
     "otherTitle": "Інша мова?",
     "otherHint": "Курсу з неї поки немає. Скажіть нам — повідомимо, коли з’явиться.",
     "addOther": "Додати мову",
-    "removeOther": "Прибрати {language}",
+    "removeOther": "Прибрати: {language}",
     "pickTitle": "Оберіть мову"
   },
   "level": {
-    "title": "Як добре ви знаєте {language}?",
+    "title": "Ваша {language} — на якому рівні?",
     "subtitle": "Досить вашої оцінки — пізніше її уточнить тест рівня.",
     "label": "Рівень",
     "options": {
@@ -75,7 +75,7 @@ export const intakeUk: IntakeTranslations = {
     }
   },
   "goal": {
-    "title": "Навіщо ви вивчаєте {language}?",
+    "title": "Навіщо вам {language}?",
     "subtitle": "Можна обрати кілька. Перша — головна: під неї доберемо курс.",
     "label": "Мета",
     "main": "головна",
