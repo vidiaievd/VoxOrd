@@ -36,6 +36,7 @@ import { HandedInWork } from './HandedInWork';
 import { WorkOutcome } from './WorkOutcome';
 import { againAllowed, outcomeUnderVerdict, rewriteUnread } from './templates/handedIn';
 import { keepsDraft } from './templates/draft';
+import { asksBeforeLeaving } from './runnerMachine';
 import type { Screen } from '../../navigation/screens';
 
 interface ExerciseRunnerScreenProps {
@@ -142,12 +143,9 @@ function ExerciseRunnerBody({
   /*
     Leaving a set mid-way asks first — the arrow and the phone's Back alike. What was handed
     in is on the server already; what is lost is the answer on screen, not sent yet. Nothing
-    to ask once the set is finished, or before an item has even loaded.
+    to ask once the set is finished, on an item's verdict, or before an item has even loaded.
   */
-  const midSet =
-    state.phase === 'answering' ||
-    state.phase === 'checking' ||
-    state.phase === 'feedback';
+  const midSet = asksBeforeLeaving(state.phase);
   const leave = useCallback(() => {
     if (!midSet) {
       onBack();

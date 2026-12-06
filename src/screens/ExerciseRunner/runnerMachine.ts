@@ -35,6 +35,16 @@ export type RunnerPhase =
   | 'loadError'
   | 'complete';
 
+/**
+ * Leaving the set asks first only while an answer is on screen and not handed in yet
+ * (`answering`, or being checked). On an item's verdict (`feedback`) everything shown has
+ * reached the engine and the items ahead are not started: asking «your unsent answer will be
+ * lost» there warned of nothing — on a reopened hand-in too (platform plan 91, 1.4.8).
+ */
+export function asksBeforeLeaving(phase: RunnerPhase): boolean {
+  return phase === 'answering' || phase === 'checking';
+}
+
 /** One item's outcome, recorded on CHECK_SUCCESS and kept for the set's results summary. */
 export interface ItemResult {
   exerciseId: string;

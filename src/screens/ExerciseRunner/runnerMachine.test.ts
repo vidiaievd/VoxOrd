@@ -1,4 +1,5 @@
 import {
+  asksBeforeLeaving,
   currentExerciseId,
   initRunnerState,
   isLastExercise,
@@ -402,5 +403,17 @@ describe('reopening a hand-in (OQ-S3 s19)', () => {
     });
     expect(s.verdict).toMatchObject({ onPhone: true });
     expect(s.handedInOnPhone).toBe(true);
+  });
+});
+
+describe('asksBeforeLeaving', () => {
+  // 1.4.8: Back on a hand-in reopened from Today warned «your unsent answer will be lost».
+  it('asks only while an answer is on screen and not handed in', () => {
+    expect(asksBeforeLeaving('answering')).toBe(true);
+    expect(asksBeforeLeaving('checking')).toBe(true);
+    expect(asksBeforeLeaving('feedback')).toBe(false);
+    expect(asksBeforeLeaving('loading')).toBe(false);
+    expect(asksBeforeLeaving('loadError')).toBe(false);
+    expect(asksBeforeLeaving('complete')).toBe(false);
   });
 });
