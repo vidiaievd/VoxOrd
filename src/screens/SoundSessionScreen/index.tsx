@@ -484,16 +484,27 @@ function ResultCard({
               accessibilityRole="button"
               accessibilityLabel={`${t('soundSession.card.open')}: ${soundName(sound.atomId)}`}
               onPress={() => onOpenCard(sound.atomId)}
-              style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
             >
-              <Text style={[typography.body, { color: colors.accent300 }]}>
-                {soundName(sound.atomId)}
+              {/* Name and counts stack on the left and wrap; the rating keeps the right edge
+                  (three texts in one row ran off a phone screen). */}
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={[typography.body, { color: colors.accent300 }]}>
+                  {soundName(sound.atomId)}
+                </Text>
+                <Text style={[typography.meta, { color: colors.neutral500 }]}>
+                  {t('soundSession.result.passes', { n: sound.passes })} ·{' '}
+                  {t('soundSession.result.fails', { n: sound.fails })}
+                </Text>
+              </View>
+              <Text
+                style={[
+                  typography.body,
+                  { color: colors.text, textAlign: 'right', flexShrink: 1, maxWidth: '45%' },
+                ]}
+              >
+                {rating(sound.rating)}
               </Text>
-              <Text style={[typography.meta, { color: colors.neutral500 }]}>
-                {t('soundSession.result.passes', { n: sound.passes })} ·{' '}
-                {t('soundSession.result.fails', { n: sound.fails })}
-              </Text>
-              <Text style={[typography.body, { color: colors.text }]}>{rating(sound.rating)}</Text>
             </PressableScale>
           ))}
           <Text style={[typography.meta, { color: colors.neutral500 }]}>
