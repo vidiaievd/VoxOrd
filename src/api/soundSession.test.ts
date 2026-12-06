@@ -1,5 +1,6 @@
 import { ApiError, apiClient } from './client';
 import {
+  getSessionWordReference,
   getSoundCard,
   getSoundSessionItems,
   parseItems,
@@ -209,5 +210,15 @@ describe('soundRefusal', () => {
     const e = new ApiError({ message: 'x', status: 422, body: { code: 'SESSION_LIMIT', retryAfterMs: 5000 } });
     expect(soundRefusal(e)).toMatchObject({ code: 'SESSION_LIMIT', retryAfterMs: 5000 });
     expect(soundRefusal(new Error('boom'))).toBeNull();
+  });
+
+  // Plan 91, П-23: the word alone beside the frame — the trainer's reference shape.
+  it('asks the word alone by its session, the word encoded', async () => {
+    mockGet.mockResolvedValue({ status: 'ok', word: 'blå', clipUrl: 'https://s3/x', durationMs: 400, peaks: [1], sounds: null, tone: 2 });
+    await expect(getSessionWordReference('a1', 'blå')).resolves.toMatchObject({ status: 'ok', clipUrl: 'https://s3/x', tone: 2 });
+    expect(mockGet).toHaveBeenLastCalledWith('/api/v1/sound-sessions/a1/words/bl%C3%A5/reference', { timeoutMs: 60000 });
+
+    mockGet.mockResolvedValue({ status: 'ok', word: 'x' });
+    await expect(getSessionWordReference('a1', 'x')).rejects.toBeInstanceOf(SoundSessionUnreadableError);
   });
 });

@@ -931,6 +931,8 @@ export const ru: Translations = {
       frame: 'В предложении',
       playing: 'Звучит…',
       noClip: 'Образца для этого нет.',
+      wordAlone: 'Слово',
+      wordAloneA11y: 'Слово отдельно: {word}',
       howTo: 'Как произнести звук',
       drill: 'Сначала попробуйте так',
       commonError: 'Типичная ошибка',

@@ -923,6 +923,8 @@ export const en: Translations = {
       frame: 'In the sentence',
       playing: 'Playing…',
       noClip: 'No model clip for this one.',
+      wordAlone: 'Word',
+      wordAloneA11y: 'The word alone: {word}',
       howTo: 'How to make the sound',
       drill: 'Try this first',
       commonError: 'Common slip',

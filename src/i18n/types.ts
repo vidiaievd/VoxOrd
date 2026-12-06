@@ -913,6 +913,8 @@ export interface Translations {
       frame: string;
       playing: string;
       noClip: string;
+      wordAlone: string;
+      wordAloneA11y: string; // '{word}'
       howTo: string;
       drill: string;
       commonError: string;

@@ -8,6 +8,7 @@ import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { radii } from '../../theme/spacing';
 import { ClipButtons } from './ClipButtons';
+import { useWordClips } from './useWordClips';
 import { MelodyChart } from './MelodyChart';
 import {
   eventLine,
@@ -42,6 +43,10 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
   const s = useSoundSession({ language: LANGUAGE, locale: language });
   const soundName = useSoundNames(atomId === undefined ? [] : [atomId]);
   const { session } = s;
+  const wordClips = useWordClips(
+    session?.attemptId ?? null,
+    s.clips.map(c => c.word),
+  );
 
   const card = {
     backgroundColor: colors.surface,
@@ -168,7 +173,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
       {(s.phase === 'step' || s.phase === 'sending') && session.step !== null ? (
         <View style={card}>
           <StepPrompt session={session} />
-          <ClipButtons clips={s.clips} />
+          <ClipButtons clips={s.clips} wordClips={wordClips} />
           {s.instruction !== null ? (
             <View style={{ gap: 6 }}>
               <Overline>{t('soundSession.step.howTo')}</Overline>

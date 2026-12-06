@@ -1,4 +1,5 @@
 import { ApiError, apiClient } from './client';
+import { parseTrainerReference, type TrainerReference } from './pronunciationTrainer';
 import { isRecord } from './guards';
 import { parseFeedback, type Feedback } from './precheck';
 
@@ -510,6 +511,22 @@ export async function submitSoundSession(
     timeoutMs: TAKE_TIMEOUT_MS,
   });
   return read(raw, parseResult);
+}
+
+/**
+ * A word of the session alone (platform plan 91, П-23): the reading trainer's reference — the
+ * language's voice, toneme checked, made once for everyone. `none` — no clip, no button. The first
+ * ask of a word may synthesize it: seconds.
+ */
+export async function getSessionWordReference(
+  attemptId: string,
+  word: string,
+): Promise<TrainerReference> {
+  const raw = await apiClient.get<unknown>(
+    `${SESSIONS_PATH}/${attemptId}/words/${encodeURIComponent(word)}/reference`,
+    { timeoutMs: TAKE_TIMEOUT_MS },
+  );
+  return read(raw, parseTrainerReference);
 }
 
 /** The learner's card of a sound, in the interface language (unknown locale → `en` on the server). */

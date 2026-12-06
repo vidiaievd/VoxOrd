@@ -931,6 +931,8 @@ export const uk: Translations = {
       frame: 'У реченні',
       playing: 'Звучить…',
       noClip: 'Зразка для цього немає.',
+      wordAlone: 'Слово',
+      wordAloneA11y: 'Слово окремо: {word}',
       howTo: 'Як вимовити звук',
       drill: 'Спершу спробуйте так',
       commonError: 'Типова помилка',
