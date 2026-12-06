@@ -1,3 +1,4 @@
+import { criterionNames, type AiReviewMark, type AiReviewRemark } from './aiReview';
 import { ApiError, apiClient } from './client';
 import { isLocalAttempt } from './exercises';
 
@@ -69,12 +70,43 @@ export type SelfRating = 'GOOD' | 'HARD' | 'AGAIN';
 
 export const SELF_RATINGS: readonly SelfRating[] = ['GOOD', 'HARD', 'AGAIN'];
 
+/**
+ * A model's advisory review of work nobody reviews (platform plan 91, 1.8-91; engine
+ * `AdvisoryDto`): a learner whose plan has `ai.review_advisory` hands in free-form work that
+ * closes at once as `NO_REVIEWER`; a model reads it and suggests one of the three ratings. The
+ * learner's own choice is what reaches memory — the suggestion is highlighted, never chosen.
+ *
+ * `pending` — the model is reading; `ready` — the review and its suggestion; `unavailable` — no
+ * review is coming (refused, failed, or no answer within ten minutes): the learner rates alone.
+ */
+export type AdvisoryStatus = 'pending' | 'ready' | 'unavailable';
+
+export interface AdvisoryReview {
+  status: AdvisoryStatus;
+  /** Only on `ready`. */
+  suggestedRating: SelfRating | null;
+  /** The model's summary to the learner; only on `ready`. */
+  comment: string | null;
+  /** Empty unless `ready`. */
+  remarks: AiReviewRemark[];
+  /** An essay's marks per criterion; null unless `ready` and the work has a rubric. */
+  marks: AiReviewMark[] | null;
+}
+
 /** What the result card needs from one attempt — nothing else of the record is kept. */
 export interface AttemptKey {
   status: string | null;
   templateCode: string | null;
   key: LearnerKey | null;
   selfRating: SelfRating | null;
+  /** Null when no model was asked to read this work (and from engines before 1.8-91). */
+  advisory: AdvisoryReview | null;
+  /**
+   * Rubric criterion id → name for an essay's marks: the attempt's frozen rubric, else the
+   * author's rubric from the key — the engine does not send `rubricSnapshot` on work nobody
+   * reviews.
+   */
+  criteria: Map<string, string>;
 }
 
 const ATTEMPT_PATH = (exerciseId: string, attemptId: string) =>
@@ -92,11 +124,59 @@ export async function getAttemptKey(exerciseId: string, attemptId: string): Prom
 
 export function readAttemptKey(raw: unknown): AttemptKey {
   const row = isRecord(raw) ? raw : {};
+  const key = readLearnerKey(row.key);
+  let criteria = criterionNames(row.rubricSnapshot);
+  if (criteria.size === 0 && key !== null && 'rubric' in key && key.rubric !== null) {
+    criteria = new Map(key.rubric.map(c => [c.id, c.name]));
+  }
   return {
     status: typeof row.status === 'string' ? row.status : null,
     templateCode: typeof row.templateCode === 'string' ? row.templateCode : null,
-    key: readLearnerKey(row.key),
+    key,
     selfRating: readSelfRating(row.selfRating),
+    advisory: readAdvisory(row.advisory),
+    criteria,
+  };
+}
+
+const ADVISORY_STATUSES: readonly AdvisoryStatus[] = ['pending', 'ready', 'unavailable'];
+
+/**
+ * The engine's `advisory` on one attempt, or null when none was asked for or its shape is
+ * unknown. Copied field by field; outside `ready` nothing suggests, whatever came with it.
+ */
+export function readAdvisory(raw: unknown): AdvisoryReview | null {
+  if (!isRecord(raw)) return null;
+  const status = raw.status as AdvisoryStatus;
+  if (!ADVISORY_STATUSES.includes(status)) return null;
+  if (status !== 'ready') {
+    return { status, suggestedRating: null, comment: null, remarks: [], marks: null };
+  }
+  const remarks = arrayOf<AiReviewRemark>(raw.remarks, r =>
+    typeof r.itemId === 'string' && typeof r.comment === 'string'
+      ? {
+          itemId: r.itemId,
+          sentenceIndex: typeof r.sentenceIndex === 'number' ? r.sentenceIndex : 0,
+          aspect: typeof r.aspect === 'string' ? r.aspect : '',
+          fragment: nonEmpty(r.fragment),
+          comment: r.comment,
+          suggestion: nonEmpty(r.suggestion),
+        }
+      : null,
+  );
+  const marks = Array.isArray(raw.marks)
+    ? arrayOf<AiReviewMark>(raw.marks, m =>
+        typeof m.criterionId === 'string' && (m.mark === 0 || m.mark === 1 || m.mark === 2 || m.mark === 3)
+          ? { criterionId: m.criterionId, mark: m.mark, reason: typeof m.reason === 'string' ? m.reason : '' }
+          : null,
+      )
+    : null;
+  return {
+    status,
+    suggestedRating: readSelfRating(raw.suggestedRating),
+    comment: nonEmpty(raw.comment),
+    remarks,
+    marks,
   };
 }
 

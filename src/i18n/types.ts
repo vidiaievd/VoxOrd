@@ -254,6 +254,12 @@ export interface Translations {
       body: string;
       more: string; // '{count}'
       rate: string;
+      /** Rows a model has read in advisory mode (platform plan 91, 1.8-91). */
+      advisoryTitle: string;
+      advisoryBody: string;
+      suggested: string;
+      reading: string;
+      confirm: string;
     };
     /** Block D2: prompts for the assistant, made on the phone. */
     suggest: {
@@ -1258,6 +1264,17 @@ export interface Translations {
       rateClosed: string;
       plusHint: string;
       plusHintClose: string;
+      /** A model's advisory review of work the learner rates (platform plan 91, 1.8-91). */
+      advisory: {
+        label: string;
+        caveat: string;
+        reading: string;
+        unavailable: string;
+        ask: string;
+        askWhy: string;
+        suggested: string;
+        ratedOther: string;
+      };
     };
     handedIn: {
       title: string;
@@ -1535,6 +1552,7 @@ export interface Translations {
       doneAi: string;
       /** Nobody reviews the set: compare with the model answers below and rate it (platform plan 91, 1a.5). */
       doneSelf: string;
+      doneAdvised: string;
       sendFailed: string;
       handedInAlready: string;
       empty: string;

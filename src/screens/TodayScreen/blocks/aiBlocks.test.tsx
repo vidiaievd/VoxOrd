@@ -200,6 +200,36 @@ describe('SelfCheck (plan 96, П-15)', () => {
     expect(shown).toEqual(expect.arrayContaining(['Oppgave 1', 'Oppgave 2']));
     expect(shown).not.toContain('Оценить');
   });
+
+  it('work a model has read (platform plan 91, 1.8-91): «checked by AI», its suggestion, «Confirm»', () => {
+    mockSubmissions = withSelf([
+      selfRow(1, { advisory: { status: 'ready', suggestedRating: 'HARD' } }),
+      selfRow(2, { advisory: { status: 'pending', suggestedRating: null } }),
+      selfRow(3),
+    ]);
+    const onNavigate = jest.fn();
+    const tree = render(<SelfCheck onNavigate={onNavigate} />);
+    const shown = texts(tree);
+
+    expect(shown).toContain('Проверено ИИ — подтвердите оценку');
+    expect(shown).not.toContain('Самопроверка');
+    expect(shown).toContain('ИИ предлагает: С трудом');
+    expect(shown).toContain('ИИ читает…');
+    // One row to confirm, two to rate — the rating stays the learner's, in the runner.
+    const links = tree.root
+      .findAll((n) => n.props.accessibilityRole === 'link' && typeof n.props.onPress === 'function')
+      .map((n) => n.props.accessibilityLabel as string);
+    expect([...new Set(links)]).toEqual(['Подтвердить: Oppgave 1', 'Оценить: Oppgave 2', 'Оценить: Oppgave 3']);
+    pressText(tree, 'Подтвердить');
+    expect(onNavigate).toHaveBeenCalledWith(expect.objectContaining({ exerciseIds: ['ex-1'] }));
+  });
+
+  it('a model still reading, with nothing suggested yet, keeps the block «Self-check»', () => {
+    mockSubmissions = withSelf([selfRow(1, { advisory: { status: 'pending', suggestedRating: null } })]);
+    const shown = texts(render(<SelfCheck onNavigate={jest.fn()} />));
+    expect(shown).toContain('Самопроверка');
+    expect(shown).toContain('ИИ читает…');
+  });
 });
 
 describe('AiReviewed (block 6b)', () => {

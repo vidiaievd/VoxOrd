@@ -2,7 +2,7 @@ import { ApiError, apiClient } from './client';
 import { isRecord, isString, stringOrNull } from './guards';
 import { isServerOutOfReach } from './isNetworkError';
 import type { ProvisionalVerdict } from './exercises';
-import { readSelfRating, type SelfRating } from './learnerKey';
+import { readSelfRating, type AdvisoryStatus, type SelfRating } from './learnerKey';
 
 /* ─────────────────────────────────────────────────────────────────────────
  * The learner's work that went to a reviewer (mobile redesign 02, step 5).
@@ -63,6 +63,18 @@ export interface Submission {
   canResubmit: boolean;
   /** The learner's own rating of a `self` row; null until rated, and on every other row. */
   selfRating: SelfRating | null;
+  /**
+   * A `self` row a model read in advisory mode (platform plan 91, 1.8-91): the rating it
+   * suggests, beside the learner's own. Null on other rows, when none was asked for, and on a
+   * list cached before the step (absent — read it as null).
+   */
+  advisory?: SubmissionAdvisory | null;
+}
+
+export interface SubmissionAdvisory {
+  status: AdvisoryStatus;
+  /** Only once the review is `ready`. */
+  suggestedRating: SelfRating | null;
 }
 
 /** What Today keeps of the list: the newest page, and how much is waiting for a reviewer. */
@@ -162,7 +174,17 @@ export function parseSubmission(raw: unknown): Submission | null {
     provisional: raw.status === 'pending' ? parseProvisional(raw.provisional) : null,
     canResubmit: raw.canResubmit === true,
     selfRating: raw.status === 'self' ? readSelfRating(raw.selfRating) : null,
+    advisory: raw.status === 'self' ? parseAdvisorySummary(raw.advisory) : null,
   };
+}
+
+const ADVISORY_STATUSES: readonly string[] = ['pending', 'ready', 'unavailable'];
+
+/** A row's advisory suggestion, field by field; a suggestion only when ready. */
+export function parseAdvisorySummary(raw: unknown): SubmissionAdvisory | null {
+  if (!isRecord(raw) || !isString(raw.status) || !ADVISORY_STATUSES.includes(raw.status)) return null;
+  const status = raw.status as AdvisoryStatus;
+  return { status, suggestedRating: status === 'ready' ? readSelfRating(raw.suggestedRating) : null };
 }
 
 /** A page of the list; null when the answer is not one. A malformed row alone is dropped. */

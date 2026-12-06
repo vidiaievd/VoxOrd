@@ -1,3 +1,4 @@
+import { ratesOwnWork } from '../../api/exercises';
 import { isPassedVerdict } from '../../lib/mistakes';
 import type { ItemResult } from './runnerMachine';
 
@@ -77,7 +78,7 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
   for (const { exerciseId, verdict, timeSpentSeconds } of results) {
     totalTimeSpentSeconds += timeSpentSeconds;
     if (isPassedVerdict(verdict)) correct += 1;
-    else if (verdict.requiresReview && verdict.reviewer === 'none') {
+    else if (ratesOwnWork(verdict)) {
       selfChecked += 1;
       if (!selfCheckedIds.includes(exerciseId)) selfCheckedIds.push(exerciseId);
     } else if (verdict.requiresReview) {

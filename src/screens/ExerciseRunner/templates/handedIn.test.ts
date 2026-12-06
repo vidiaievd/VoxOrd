@@ -223,3 +223,29 @@ describe('rewriteUnread (platform plan 91, 1.8-67)', () => {
     expect(rewriteUnread('writing_task', null)).toBe(false);
   });
 });
+
+describe('a model’s advisory review (platform plan 91, 1.8-91)', () => {
+  const v = (over: Partial<SubmitAttemptResponse>): SubmitAttemptResponse => ({
+    attemptId: 'a1',
+    correct: false,
+    score: null,
+    requiresReview: true,
+    feedback: { summary: '' },
+    ...over,
+  });
+
+  it('reopened NO_REVIEWER work with an advisory record reads as handed in for advice', () => {
+    expect(handedInVerdictOf(row({ status: 'NO_REVIEWER', advisory: { status: 'ready' } }))).toMatchObject({
+      requiresReview: true,
+      reviewer: 'advisory',
+    });
+    expect(handedInVerdictOf(row({ status: 'NO_REVIEWER', advisory: null }))).toMatchObject({ reviewer: 'none' });
+  });
+
+  it('is the learner’s own to rate, like work nobody reads: the outcome under it, and a rewrite', () => {
+    for (const code of ['writing_task', 'translate_to_target', 'short_answer']) {
+      expect(outcomeUnderVerdict(code, v({ reviewer: 'advisory' }))).toBe(true);
+    }
+    expect(rewriteUnread('writing_task', v({ reviewer: 'advisory' }))).toBe(true);
+  });
+});

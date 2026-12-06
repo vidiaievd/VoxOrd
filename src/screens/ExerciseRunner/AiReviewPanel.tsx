@@ -355,6 +355,35 @@ function Sounds({
   );
 }
 
+/**
+ * A model's remarks and an essay's marks, drawn as this panel draws them — for the advisory
+ * review of work the learner rates (platform plan 91, 1.8-91), which has its own frame and no
+ * dispute.
+ */
+export function AiReviewBody({
+  items,
+  marks,
+  templateCode,
+  criteria,
+}: {
+  items: AiReviewRemark[];
+  marks: AiReviewMark[] | null;
+  templateCode: string;
+  criteria: Map<string, string>;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
+  return (
+    <>
+      <Remarks t={t} styles={styles} items={items} templateCode={templateCode} />
+      {marks !== null && marks.length > 0 ? (
+        <Marks t={t} styles={styles} marks={marks} criteria={criteria} />
+      ) : null}
+    </>
+  );
+}
+
 /** The remarks, grouped under the item they are about, in the order of the work. */
 function Remarks({
   t,

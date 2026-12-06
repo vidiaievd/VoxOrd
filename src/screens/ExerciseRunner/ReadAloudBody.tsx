@@ -355,7 +355,7 @@ export function ReadAloudBody({
             const from: AfterStart =
               verdict.reviewer === 'ai'
                 ? { kind: 'ai' }
-                : verdict.reviewer === 'none'
+                : verdict.reviewer === 'none' || verdict.reviewer === 'advisory'
                 ? { kind: 'unread' }
                 : { kind: 'teacher', aiFirst: verdict.aiFirst === true };
             setStage({

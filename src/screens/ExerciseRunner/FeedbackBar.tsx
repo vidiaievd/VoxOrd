@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from '../../i18n';
 import { AnswerFeedback, IconName } from '../../components/ui';
-import type { SubmitAttemptResponse } from '../../api/exercises';
+import { ratesOwnWork, type SubmitAttemptResponse } from '../../api/exercises';
 import { isPassedVerdict } from '../../lib/mistakes';
 import { feedbackLine } from './feedbackLine';
 
@@ -19,7 +19,8 @@ function toneFor(verdict: SubmitAttemptResponse): FeedbackTone {
   if (verdict.requiresReview) {
     // Kept on the phone: who reads it is known only once the server takes it.
     if (verdict.onPhone) return 'onPhone';
-    if (verdict.reviewer === 'none') return 'unread';
+    // Rated by the learner — with a model's suggestion or without (platform plan 91, 1.8-91).
+    if (ratesOwnWork(verdict)) return 'unread';
     return verdict.reviewer === 'ai' ? 'ai' : 'review';
   }
   if (verdict.correct) return 'correct';

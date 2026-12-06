@@ -1,4 +1,4 @@
-import type { AttemptRow, SubmitAttemptResponse } from '../../../api/exercises';
+import { ratesOwnWork, type AttemptRow, type SubmitAttemptResponse } from '../../../api/exercises';
 import { readEcTask, type StudentEdits } from './errorCorrection';
 import { readShortAnswerSet } from './shortAnswer';
 import { readTranslateTask } from './translate';
@@ -35,7 +35,7 @@ export const HANDED_IN_TEMPLATES: ReadonlySet<string> = new Set([
 export function outcomeUnderVerdict(templateCode: string, verdict: SubmitAttemptResponse): boolean {
   if (verdict.onPhone) return false;
   if (verdict.requiresReview && verdict.reviewer === 'ai') return false;
-  if (templateCode === 'short_answer') return verdict.requiresReview && verdict.reviewer === 'none';
+  if (templateCode === 'short_answer') return ratesOwnWork(verdict);
   return FOOTER_HAND_IN.has(templateCode);
 }
 
@@ -116,7 +116,8 @@ export function handedInVerdictOf(row: AttemptRow, onPhone = false): SubmitAttem
     case 'onPhone':
       return { ...base, correct: false, requiresReview: true, onPhone: true };
     case 'unread':
-      return { ...base, correct: false, requiresReview: true, reviewer: 'none' };
+      // A model asked to suggest the rating (platform plan 91, 1.8-91) reads as at hand-in.
+      return { ...base, correct: false, requiresReview: true, reviewer: row.advisory != null ? 'advisory' : 'none' };
     case 'reviewed':
       return { ...base, correct: state.passed, passed: state.passed, requiresReview: false };
     case 'autoPassed':
@@ -161,12 +162,7 @@ export function againAllowed(templateCode: string, content: unknown, row: Attemp
  * own way back (`read_aloud` records again in its body, a set is walked again).
  */
 export function rewriteUnread(templateCode: string, verdict: SubmitAttemptResponse | null): boolean {
-  return (
-    templateCode === 'writing_task' &&
-    verdict !== null &&
-    verdict.requiresReview === true &&
-    verdict.reviewer === 'none'
-  );
+  return templateCode === 'writing_task' && ratesOwnWork(verdict);
 }
 
 /** One piece of the work as it was sent: what it answered (when there is a prompt) and the answer. */

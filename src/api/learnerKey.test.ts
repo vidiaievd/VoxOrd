@@ -18,7 +18,7 @@ jest.mock('./exercises', () => ({
 }));
 
 import { ApiError } from './client';
-import { getAttemptKey, readAttemptKey, readLearnerKey, sendSelfRating } from './learnerKey';
+import { getAttemptKey, readAdvisory, readAttemptKey, readLearnerKey, sendSelfRating } from './learnerKey';
 
 /** The engine's key and the learner's rating, read as the web reads them (platform plan 91, 1a.5). */
 
@@ -92,7 +92,7 @@ describe('readLearnerKey', () => {
 });
 
 describe('getAttemptKey', () => {
-  it('keeps the four fields the card needs', async () => {
+  it('keeps the fields the card needs', async () => {
     mockGet.mockResolvedValue({
       id: 'att-1',
       status: 'NO_REVIEWER',
@@ -108,7 +108,18 @@ describe('getAttemptKey', () => {
       templateCode: 'translate_to_target',
       key: { templateCode: 'translate_to_target', items: [{ id: 'i1', source: 's', target: 't', alternatives: [], why: null }] },
       selfRating: 'HARD',
+      advisory: null,
+      criteria: new Map(),
     });
+  });
+
+  it('names an essay’s marks by the frozen rubric, else by the key’s (platform plan 91, 1.8-91)', () => {
+    const rubric = [{ id: 'c1', name: 'Content', desc: '', weight: 1, levels: ['a', 'b', 'c', 'd'] }];
+    const key = { templateCode: 'writing_task', model: 'Kjære Ola …', points: [], rubric };
+    expect(readAttemptKey({ status: 'NO_REVIEWER', key }).criteria).toEqual(new Map([['c1', 'Content']]));
+    expect(
+      readAttemptKey({ status: 'NO_REVIEWER', key, rubricSnapshot: { criteria: [{ id: 'c1', name: 'Innhold' }] } }).criteria,
+    ).toEqual(new Map([['c1', 'Innhold']]));
   });
 
   it('work kept on the phone is not asked about', async () => {
@@ -142,5 +153,60 @@ describe('sendSelfRating', () => {
     expect(await sendSelfRating('ex-1', 'att-1', 'GOOD')).toEqual({ ok: false, reason: 'closed' });
     mockPost.mockRejectedValue(new ApiError({ message: 'x', status: null, code: 'NETWORK_ERROR' }));
     expect(await sendSelfRating('ex-1', 'att-1', 'GOOD')).toEqual({ ok: false, reason: 'failed' });
+  });
+});
+
+describe('readAdvisory (platform plan 91, 1.8-91)', () => {
+  it('none asked for, or a shape it does not know → null', () => {
+    expect(readAdvisory(null)).toBeNull();
+    expect(readAdvisory(undefined)).toBeNull();
+    expect(readAdvisory({ status: 'thinking' })).toBeNull();
+  });
+
+  it('outside `ready` nothing suggests, whatever came with it', () => {
+    expect(readAdvisory({ status: 'pending', suggestedRating: 'GOOD', comment: 'x', remarks: [{}] })).toEqual({
+      status: 'pending',
+      suggestedRating: null,
+      comment: null,
+      remarks: [],
+      marks: null,
+    });
+    expect(readAdvisory({ status: 'unavailable' })?.status).toBe('unavailable');
+  });
+
+  it('ready: copied field by field; EASY and broken rows are dropped', () => {
+    const advisory = readAdvisory({
+      status: 'ready',
+      suggestedRating: 'HARD',
+      comment: 'Fine.',
+      modelId: 'secret-model',
+      remarks: [
+        {
+          itemId: 'i1',
+          sentenceIndex: 1,
+          aspect: 'grammar',
+          fragment: 'har gå',
+          comment: 'Participle.',
+          suggestion: 'har gått',
+          atomRef: { atomType: 'grammar_rule_atom', atomId: 'x' },
+        },
+        { itemId: 'i2', comment: 7 },
+      ],
+      marks: [
+        { criterionId: 'c1', mark: 3, reason: 'All points.' },
+        { criterionId: 'c9', mark: 5, reason: 'Out of scale.' },
+      ],
+    });
+    expect(advisory).toEqual({
+      status: 'ready',
+      suggestedRating: 'HARD',
+      comment: 'Fine.',
+      remarks: [
+        { itemId: 'i1', sentenceIndex: 1, aspect: 'grammar', fragment: 'har gå', comment: 'Participle.', suggestion: 'har gått' },
+      ],
+      marks: [{ criterionId: 'c1', mark: 3, reason: 'All points.' }],
+    });
+    expect(JSON.stringify(advisory)).not.toContain('secret-model');
+    expect(readAdvisory({ status: 'ready', suggestedRating: 'EASY', remarks: [] })?.suggestedRating).toBeNull();
   });
 });

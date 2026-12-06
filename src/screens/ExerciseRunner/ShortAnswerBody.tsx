@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
-import { findOpenAttempt, type AnsweredQuestion } from '../../api/exercises';
+import { findOpenAttempt, ratesOwnWork, type AnsweredQuestion } from '../../api/exercises';
 import { readShortAnswerDraft, shortAnswerDraft } from './templates/draft';
 import { useDraftAutosave } from './useDraftAutosave';
 import { Icon } from '../../components/ui';
@@ -493,9 +493,11 @@ function ShortAnswerSet({
         {/* Who reads it is the hand-in's answer (plan 79, 2.1c): a model's review lands
             under the set; with nobody to read it the learner compares and rates it under the
             set (`WorkOutcome`, platform plan 91, 1a.5). */}
-        {withTeacher || closingVerdict?.reviewer === 'none' ? (
+        {withTeacher || ratesOwnWork(closingVerdict) ? (
           <Text style={styles.doneNote}>
-            {closingVerdict?.reviewer === 'none'
+            {closingVerdict?.reviewer === 'advisory'
+              ? t('exerciseRunner.shortAnswer.doneAdvised')
+              : closingVerdict?.reviewer === 'none'
               ? t('exerciseRunner.shortAnswer.doneSelf')
               : closingVerdict?.reviewer === 'ai'
               ? t('exerciseRunner.shortAnswer.doneAi')

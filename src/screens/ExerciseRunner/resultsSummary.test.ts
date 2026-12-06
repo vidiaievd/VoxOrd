@@ -180,3 +180,10 @@ describe('a set that passed with an item wrong (plan 90, OQ-S3 s11)', () => {
     expect(summary.incorrect).toBe(1);
   });
 });
+
+describe('advisory work in a set (platform plan 91, 1.8-91)', () => {
+  it('counts as the learner’s own rating, never as waiting for a reader', () => {
+    const summary = buildResultsSummary([result({ requiresReview: true, reviewer: 'advisory' }, 10, 'ex-1')]);
+    expect(summary).toMatchObject({ selfChecked: 1, needsReview: 0, waitingAi: 0, waitingTeacher: 0 });
+  });
+});

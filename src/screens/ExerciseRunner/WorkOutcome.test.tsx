@@ -164,3 +164,105 @@ describe('the quiet line about Plus', () => {
     expect(texts(await mount())).not.toContain('exerciseRunner.selfReview.plusHint');
   });
 });
+
+describe('a model’s advisory review (platform plan 91, 1.8-91)', () => {
+  const READY = {
+    status: 'ready',
+    suggestedRating: 'HARD',
+    comment: 'A good translation; the verb slips once.',
+    remarks: [
+      { itemId: 'i1', sentenceIndex: 0, aspect: 'grammar', fragment: 'bo', comment: 'Present tense.', suggestion: 'bor' },
+    ],
+    marks: null,
+  };
+  const PENDING = { status: 'pending', suggestedRating: null, comment: null, remarks: [], marks: null };
+  const read = (advisory: unknown, selfRating: string | null = null) => ({
+    status: 'NO_REVIEWER',
+    templateCode: 'translate_to_target',
+    key: TRANSLATE_KEY,
+    selfRating,
+    advisory,
+    criteria: new Map(),
+  });
+  const SUGGESTED = 'exerciseRunner.selfReview.ratingHard — exerciseRunner.selfReview.advisory.suggested';
+
+  it('ready: the review labelled as AI’s, its suggestion highlighted, nothing chosen', async () => {
+    mockFreePlan = true;
+    mockGetAttemptKey.mockResolvedValue(read(READY));
+    const tree = await mount();
+
+    const all = texts(tree);
+    expect(all).toContain('exerciseRunner.selfReview.advisory.label');
+    expect(all).toContain('exerciseRunner.selfReview.advisory.caveat');
+    expect(all).toContain('A good translation; the verb slips once.');
+    expect(all).toContain('Present tense.');
+    expect(all).toContain('exerciseRunner.selfReview.advisory.ask');
+    expect(button(tree, SUGGESTED)).toBeDefined();
+    // The other two are plain, and nothing is rated until the learner presses.
+    expect(button(tree, 'exerciseRunner.selfReview.ratingGood')).toBeDefined();
+    expect(button(tree, 'exerciseRunner.selfReview.ratingAgain')).toBeDefined();
+    expect(mockSendSelfRating).not.toHaveBeenCalled();
+    // A paid key: no line about Plus beside its review.
+    expect(all).not.toContain('exerciseRunner.selfReview.plusHint');
+  });
+
+  it('a rating other than the suggestion says what AI suggested', async () => {
+    mockGetAttemptKey.mockResolvedValue(read(READY));
+    mockSendSelfRating.mockResolvedValue({ ok: true, rating: 'GOOD' });
+    const tree = await mount();
+    await act(async () => {
+      button(tree, 'exerciseRunner.selfReview.ratingGood').props.onPress();
+    });
+    expect(mockSendSelfRating).toHaveBeenCalledWith('ex-1', 'att-1', 'GOOD');
+    expect(texts(tree)).toContain('exerciseRunner.selfReview.advisory.ratedOther');
+  });
+
+  it('pending: «AI is reading», the learner may rate meanwhile, and the review lands on its own', async () => {
+    jest.useFakeTimers();
+    try {
+      mockGetAttemptKey.mockResolvedValueOnce(read(PENDING)).mockResolvedValue(read(READY));
+      const tree = await mount();
+      expect(texts(tree)).toContain('exerciseRunner.selfReview.advisory.reading');
+      expect(button(tree, 'exerciseRunner.selfReview.ratingHard')).toBeDefined();
+
+      await act(async () => {
+        jest.advanceTimersByTime(3000);
+      });
+      expect(mockGetAttemptKey).toHaveBeenCalledTimes(2);
+      expect(texts(tree)).toContain('A good translation; the verb slips once.');
+      expect(button(tree, SUGGESTED)).toBeDefined();
+
+      // Settled: no more reads.
+      await act(async () => {
+        jest.advanceTimersByTime(10_000);
+      });
+      expect(mockGetAttemptKey).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('no review asked for: one read, no polling', async () => {
+    jest.useFakeTimers();
+    try {
+      mockGetAttemptKey.mockResolvedValue(read(null));
+      await mount();
+      await act(async () => {
+        jest.advanceTimersByTime(10_000);
+      });
+      expect(mockGetAttemptKey).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('unavailable: one line, then the plain rating', async () => {
+    mockGetAttemptKey.mockResolvedValue(read({ ...PENDING, status: 'unavailable' }));
+    const tree = await mount();
+    const all = texts(tree);
+    expect(all).toContain('exerciseRunner.selfReview.advisory.unavailable');
+    expect(all).not.toContain('exerciseRunner.selfReview.advisory.label');
+    expect(all).toContain('exerciseRunner.selfReview.askWithKey');
+    expect(button(tree, 'exerciseRunner.selfReview.ratingHard')).toBeDefined();
+  });
+});

@@ -155,6 +155,19 @@ export interface AudioTranscript {
   translation: string;
 }
 
+/**
+ * Work handed in that the learner rates themselves (`NO_REVIEWER`): nobody reads it
+ * (`reviewer: 'none'`), or a model reads it only to suggest the rating (`'advisory'`, platform
+ * plan 91, 1.8-91). Every screen that offers the learner's own rating treats the two alike.
+ */
+export function ratesOwnWork(verdict: Pick<SubmitAttemptResponse, 'requiresReview' | 'reviewer'> | null | undefined): boolean {
+  return (
+    verdict != null &&
+    verdict.requiresReview === true &&
+    (verdict.reviewer === 'none' || verdict.reviewer === 'advisory')
+  );
+}
+
 export interface SubmitAttemptResponse {
   attemptId: string;
   correct: boolean;
@@ -172,8 +185,14 @@ export interface SubmitAttemptResponse {
    * a model, or nobody. `none` means the attempt is already closed as `NO_REVIEWER` — no
    * verdict is coming. Absent when nothing went to review, from older engines, and from the
    * phone's own engine (offline work is decided when it reaches the server).
+   *
+   * `advisory` (platform plan 91, 1.8-91): closed as `NO_REVIEWER` like `none`, and the learner
+   * rates it — but a model reads it and suggests the rating (`advisory`). Read the two alike
+   * through `ratesOwnWork`.
    */
-  reviewer?: 'teacher' | 'ai' | 'none';
+  reviewer?: 'teacher' | 'ai' | 'advisory' | 'none';
+  /** With `reviewer: 'advisory'`: the model's review as it stands — `pending` at hand-in. */
+  advisory?: unknown;
   /**
    * With `reviewer: 'teacher'`: the school has a model read the work first (plan 80), so its
    * provisional verdict comes before the teacher's (OQ-110). Absent from older engines.
@@ -720,6 +739,12 @@ export interface AttemptRow {
   provisionalVerdict?: ProvisionalVerdict | null;
   /** The school has a model read this work before the teacher (plan 80; OQ-110). */
   aiFirst?: boolean;
+  /**
+   * A model's advisory review of this `NO_REVIEWER` work (platform plan 91, 1.8-91), or null
+   * when none was asked for. Only whether it is there matters here; `WorkOutcome` reads it in
+   * full (`readAdvisory`). Absent from older engines and the phone's own.
+   */
+  advisory?: unknown;
 }
 
 /** A model's word on work a teacher has yet to answer — engine `PendingAiVerdictDto`. */
