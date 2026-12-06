@@ -14,6 +14,7 @@ export function Chip({
   disabled,
   role = 'checkbox',
   testID,
+  secondary,
 }: {
   label: string;
   selected: boolean;
@@ -21,8 +22,11 @@ export function Chip({
   disabled?: boolean;
   role?: 'radio' | 'checkbox';
   testID?: string;
+  /** A chosen chip of the second rank (an extra interest): outlined instead of filled. */
+  secondary?: boolean;
 }) {
   const { colors, typography } = useTheme();
+  const filled = selected && !secondary;
   return (
     <Pressable
       onPress={onPress}
@@ -36,7 +40,7 @@ export function Chip({
         borderRadius: radii.pillSmall,
         borderWidth: 1,
         borderColor: selected ? colors.accentBase : colors.neutral700,
-        backgroundColor: selected ? colors.accent900 : 'transparent',
+        backgroundColor: filled ? colors.accent900 : 'transparent',
         opacity: disabled && !selected ? 0.4 : 1,
       }}
     >

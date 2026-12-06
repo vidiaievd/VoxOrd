@@ -1,6 +1,6 @@
 import { apiClient } from './client';
 import { isRecord, isString, stringOrNull } from './guards';
-import type { IntakeLevel, LearnerGoal } from '../contracts/enums/learner-intake';
+import { LEARNER_GOALS, type IntakeLevel, type LearnerGoal } from '../contracts/enums/learner-intake';
 
 /*
  * The learner's onboarding questionnaire (plan 97, §4): user-profile
@@ -8,17 +8,25 @@ import type { IntakeLevel, LearnerGoal } from '../contracts/enums/learner-intake
  * (content `GET catalog/languages`, Р14). Codes only — the screens word them.
  */
 
-export interface StudentIntakeLanguage {
-  code: string;
-  /** `null` — «I don't know» (a placement test later). */
-  level: IntakeLevel | null;
-  /** `null` only for a language added before the questionnaire existed. */
-  goal: LearnerGoal | null;
+/** One reason the learner studies a language (plan 91, П-22). */
+export interface StudentIntakeGoal {
+  goal: LearnerGoal;
   /** The exam (`exam`) or the field of work (`work`). */
   goalDetail: string | null;
   /** Text of an `other` exam or field. */
   goalNote: string | null;
-  /** `YYYY-MM-DD`; `null` — no deadline, or not said. */
+}
+
+export interface StudentIntakeLanguage {
+  code: string;
+  /** `null` — «I don't know» (a placement test later). */
+  level: IntakeLevel | null;
+  /**
+   * In the learner's order: the first is the main goal (course choice reads it), the others stand
+   * beside it. Empty only for a language added before the questionnaire existed.
+   */
+  goals: StudentIntakeGoal[];
+  /** `YYYY-MM-DD`, one per language; `null` — no deadline, or not said. */
   deadline: string | null;
 }
 
@@ -32,8 +40,12 @@ export interface StudentIntake {
   nativeLanguage: string | null;
   languages: StudentIntakeLanguage[];
   languagesOfInterest: string[];
+  /** Main interests — up to three, the own one counted when it is main (plan 91, П-22б). */
   interests: string[];
+  extraInterests: string[];
   interestNote: string | null;
+  /** The own interest is an extra one. */
+  interestNoteExtra: boolean;
   dailyGoalMin: number | null;
 }
 
@@ -43,10 +55,12 @@ export interface StudentIntakeInput {
   uiLocale: string;
   explanationLanguage: string;
   nativeLanguage: string;
-  languages: Array<Omit<StudentIntakeLanguage, 'goal'> & { goal: LearnerGoal }>;
+  languages: StudentIntakeLanguage[];
   languagesOfInterest: string[];
   interests: string[];
+  extraInterests: string[];
   interestNote: string | null;
+  interestNoteExtra: boolean;
   dailyGoalMin: number;
 }
 
@@ -54,6 +68,20 @@ const INTAKE_PATH = '/api/v1/profiles/me/student/intake';
 const CATALOG_LANGUAGES_PATH = '/api/v1/catalog/languages';
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter(isString) : []);
+
+/**
+ * The goals of a language: `goals` (plan 91, П-22); a server before it answers one `goal`, read as
+ * the main one. Entries without a known code are dropped.
+ */
+function goalsOf(l: Record<string, unknown>): StudentIntakeGoal[] {
+  const known = LEARNER_GOALS as readonly string[];
+  const raw = Array.isArray(l.goals) ? l.goals.filter(isRecord) : isString(l.goal) ? [l] : [];
+  return raw.flatMap((g) =>
+    isString(g.goal) && known.includes(g.goal)
+      ? [{ goal: g.goal as LearnerGoal, goalDetail: stringOrNull(g.goalDetail), goalNote: stringOrNull(g.goalNote) }]
+      : [],
+  );
+}
 
 /** The server's answer, read defensively: anything unrecognised reads as «not answered». */
 export function parseIntake(raw: unknown): StudentIntake {
@@ -71,9 +99,7 @@ export function parseIntake(raw: unknown): StudentIntake {
             {
               code: l.code,
               level: stringOrNull(l.level) as IntakeLevel | null,
-              goal: stringOrNull(l.goal) as LearnerGoal | null,
-              goalDetail: stringOrNull(l.goalDetail),
-              goalNote: stringOrNull(l.goalNote),
+              goals: goalsOf(l),
               deadline: stringOrNull(l.deadline),
             },
           ]
@@ -81,7 +107,9 @@ export function parseIntake(raw: unknown): StudentIntake {
     ),
     languagesOfInterest: strings(r.languagesOfInterest),
     interests: strings(r.interests),
+    extraInterests: strings(r.extraInterests),
     interestNote: stringOrNull(r.interestNote),
+    interestNoteExtra: r.interestNoteExtra === true,
     dailyGoalMin: typeof goal === 'number' && Number.isInteger(goal) && goal > 0 ? goal : null,
   };
 }

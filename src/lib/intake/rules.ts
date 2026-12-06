@@ -1,17 +1,21 @@
 import {
-  checkLearnerGoal,
+  checkLearnerGoals,
+  checkLearnerInterests,
   INTAKE_LEVELS,
   type IntakeLevel,
-  INTAKE_LIMITS,
-  LEARNER_INTERESTS,
-  type LearnerGoalProblem,
+  type LearnerGoal,
+  type LearnerGoalsProblem,
+  type LearnerInterestsProblem,
+  orderOfInterests,
+  OWN_INTEREST,
+  splitInterests,
 } from '../../contracts/enums/learner-intake';
-import type { StudentIntake, StudentIntakeInput, StudentIntakeLanguage } from '../../api/intake';
+import type { StudentIntake, StudentIntakeGoal, StudentIntakeInput, StudentIntakeLanguage } from '../../api/intake';
 
 /*
  * The questionnaire's rules on the client (plan 97, Р13) — the same ones user-profile answers 422
- * with, so a screen never lets through what the server refuses. Goal ↔ exam / field is
- * `checkLearnerGoal` from @ssz/contracts itself (vendored into src/contracts by
+ * with, so a screen never lets through what the server refuses. Goals and interests are
+ * `checkLearnerGoals` / `checkLearnerInterests` from @ssz/contracts itself (vendored into src/contracts by
  * `npm run kernel:sync`). The rest is ssz-platform-web's `features/profile/lib/intake-rules.ts`
  * — keep the two in step.
  */
@@ -27,12 +31,9 @@ export type IntakeProblemCode =
   | 'LANGUAGE_REPEATED'
   | 'LEVEL_REQUIRED'
   | 'LEVEL_UNKNOWN'
-  | 'GOAL_REQUIRED'
-  | LearnerGoalProblem
+  | LearnerGoalsProblem
   | 'DEADLINE_INVALID'
-  | 'INTERESTS_UNKNOWN'
-  | 'INTERESTS_TOO_MANY'
-  | 'INTEREST_NOTE_TOO_LONG'
+  | LearnerInterestsProblem
   | 'DAILY_GOAL_REQUIRED';
 
 export type IntakeProblem = { code: IntakeProblemCode; field: string };
@@ -47,22 +48,25 @@ export function aboutProblem(input: Pick<StudentIntakeInput, 'displayName' | 'ex
   return null;
 }
 
-/** Screen 4 — the goal of one language; the deadline, when given, is a real day. */
+/**
+ * Screen 4 — the goals of one language (plan 91, П-22): at least one, the first is the main one, each
+ * with its own detail; the deadline, when given, is a real day. `field` names the goal,
+ * `languages[0].goals[1].goalDetail`, or the set, `languages[0].goals`.
+ */
 export function goalProblem(
-  language: { code: string; goal: string | null; goalDetail: string | null; goalNote: string | null; deadline: string | null },
+  language: { code: string; goals: readonly StudentIntakeGoal[]; deadline: string | null },
   index = 0,
 ): IntakeProblem | null {
   const field = `languages[${index}]`;
-  if (!language.goal) return { code: 'GOAL_REQUIRED', field: `${field}.goal` };
-  const goal = checkLearnerGoal({
-    language: language.code,
-    goal: language.goal,
-    goalDetail: language.goalDetail,
-    goalNote: language.goalNote,
-  });
-  if (goal) {
-    const where = goal.startsWith('GOAL_NOTE') ? 'goalNote' : goal === 'GOAL_UNKNOWN' ? 'goal' : 'goalDetail';
-    return { code: goal, field: `${field}.${where}` };
+  const goals = checkLearnerGoals(language.code, language.goals);
+  if (goals) {
+    if (goals.index === null) return { code: goals.problem, field: `${field}.goals` };
+    const where = goals.problem.startsWith('GOAL_NOTE')
+      ? 'goalNote'
+      : goals.problem === 'GOAL_UNKNOWN' || goals.problem === 'GOAL_REPEATED'
+        ? 'goal'
+        : 'goalDetail';
+    return { code: goals.problem, field: `${field}.goals[${goals.index}].${where}` };
   }
   if (language.deadline !== null && !isIsoDay(language.deadline)) {
     return { code: 'DEADLINE_INVALID', field: `${field}.deadline` };
@@ -70,17 +74,41 @@ export function goalProblem(
   return null;
 }
 
-/** Screen 5 — up to five topics, the learner's own one counted among them. */
-export function interestsProblem(input: Pick<StudentIntakeInput, 'interests' | 'interestNote'>): IntakeProblem | null {
-  if (input.interests.some((i) => !(LEARNER_INTERESTS as readonly string[]).includes(i))) {
-    return { code: 'INTERESTS_UNKNOWN', field: 'interests' };
-  }
-  const note = input.interestNote?.trim() ?? '';
-  if (note.length > INTAKE_LIMITS.interestNote) return { code: 'INTEREST_NOTE_TOO_LONG', field: 'interestNote' };
-  if (input.interests.length + (note ? 1 : 0) > INTAKE_LIMITS.interests) {
-    return { code: 'INTERESTS_TOO_MANY', field: 'interests' };
-  }
-  return null;
+/** Screen 5 — three main topics (the own one among them when it is main), extra ones beside (plan 91, П-22б). */
+export function interestsProblem(
+  input: Pick<StudentIntakeInput, 'interests' | 'extraInterests' | 'interestNote' | 'interestNoteExtra'>,
+): IntakeProblem | null {
+  const found = checkLearnerInterests(input);
+  return found ? { code: found.problem, field: found.field } : null;
+}
+
+/** The interests of a draft as the request carries them: the order of choices split, first three main. */
+export function interestsOfDraft(
+  draft: Pick<StudentIntakeDraft, 'interestOrder' | 'interestNote'>,
+): Pick<StudentIntakeInput, 'interests' | 'extraInterests' | 'interestNote' | 'interestNoteExtra'> {
+  const note = draft.interestNote.trim();
+  const split = splitInterests(note ? draft.interestOrder : draft.interestOrder.filter((i) => i !== OWN_INTEREST));
+  return { ...split, interestNote: note || null, interestNoteExtra: note ? split.interestNoteExtra : false };
+}
+
+/** A topic chip pressed: chosen ones go to the end of the order, a second press takes it out. */
+export function toggleInterest(order: readonly string[], interest: string): string[] {
+  return order.includes(interest) ? order.filter((i) => i !== interest) : [...order, interest];
+}
+
+/** The own topic typed or cleared: it takes the next place when it appears and leaves when emptied. */
+export function withInterestNote(order: readonly string[], note: string): string[] {
+  const has = order.includes(OWN_INTEREST);
+  if (note.trim() && !has) return [...order, OWN_INTEREST];
+  if (!note.trim() && has) return order.filter((i) => i !== OWN_INTEREST);
+  return [...order];
+}
+
+/** A goal card pressed: chosen goals keep their order (the first is the main one), a second press takes it out. */
+export function toggleGoal(goals: readonly StudentIntakeGoal[], goal: LearnerGoal): StudentIntakeGoal[] {
+  return goals.some((g) => g.goal === goal)
+    ? goals.filter((g) => g.goal !== goal)
+    : [...goals, { goal, goalDetail: null, goalNote: null }];
 }
 
 /** The whole questionnaire, in the order the screens ask it. */
@@ -136,9 +164,16 @@ export function draftFromIntake(intake: StudentIntake | null, defaults: { displa
     uiLocale,
     explanationLanguage,
     nativeLanguage: intake?.nativeLanguage ?? suggestedNativeLanguage(explanationLanguage),
-    languages: (intake?.languages ?? []).map((l) => ({ ...l })),
+    languages: (intake?.languages ?? []).map((l) => ({ ...l, goals: l.goals.map((g) => ({ ...g })) })),
     languagesOfInterest: intake?.languagesOfInterest ?? [],
-    interests: intake?.interests ?? [],
+    interestOrder: intake
+      ? orderOfInterests({
+          interests: intake.interests,
+          extraInterests: intake.extraInterests ?? [],
+          interestNote: intake.interestNote,
+          interestNoteExtra: intake.interestNoteExtra,
+        })
+      : [],
     interestNote: intake?.interestNote ?? '',
     dailyGoalMin: intake?.dailyGoalMin ?? null,
   };
@@ -147,16 +182,23 @@ export function draftFromIntake(intake: StudentIntake | null, defaults: { displa
 /** A studied language on the screens; `level: undefined` = not answered yet (`null` = «I don't know»). */
 export type DraftLanguage = Omit<StudentIntakeLanguage, 'level'> & { level: IntakeLevel | null | undefined };
 
-/** What the screens edit; `toIntakeInput` turns it into the request once every screen is passed. */
-export type StudentIntakeDraft = Omit<StudentIntakeInput, 'languages' | 'interestNote' | 'dailyGoalMin'> & {
+/**
+ * What the screens edit; `toIntakeInput` turns it into the request once every screen is passed.
+ * Interests are kept in the order chosen (`OWN_INTEREST` = the own one): the first three are main.
+ */
+export type StudentIntakeDraft = Omit<
+  StudentIntakeInput,
+  'languages' | 'interests' | 'extraInterests' | 'interestNote' | 'interestNoteExtra' | 'dailyGoalMin'
+> & {
   languages: DraftLanguage[];
+  interestOrder: string[];
   interestNote: string;
   dailyGoalMin: number | null;
 };
 
 /** A language just ticked on screen 2 — nothing answered about it yet. */
 export function newDraftLanguage(code: string): DraftLanguage {
-  return { code, level: undefined, goal: null, goalDetail: null, goalNote: null, deadline: null };
+  return { code, level: undefined, goals: [], deadline: null };
 }
 
 export function toIntakeInput(draft: StudentIntakeDraft): StudentIntakeInput {
@@ -168,14 +210,15 @@ export function toIntakeInput(draft: StudentIntakeDraft): StudentIntakeInput {
     languages: draft.languages.map((l) => ({
       code: l.code,
       level: l.level ?? null,
-      goal: l.goal!,
-      goalDetail: l.goalDetail,
-      goalNote: l.goalNote?.trim() ? l.goalNote.trim() : null,
+      goals: l.goals.map((g) => ({
+        goal: g.goal,
+        goalDetail: g.goalDetail,
+        goalNote: g.goalNote?.trim() ? g.goalNote.trim() : null,
+      })),
       deadline: l.deadline,
     })),
     languagesOfInterest: draft.languagesOfInterest.filter((c) => !draft.languages.some((l) => l.code === c)),
-    interests: draft.interests,
-    interestNote: draft.interestNote.trim() ? draft.interestNote.trim() : null,
+    ...interestsOfDraft(draft),
     dailyGoalMin: draft.dailyGoalMin ?? 0,
   };
 }

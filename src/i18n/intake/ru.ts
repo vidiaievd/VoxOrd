@@ -76,8 +76,9 @@ export const intakeRu: IntakeTranslations = {
   },
   "goal": {
     "title": "Зачем вы учите {language}?",
-    "subtitle": "Главная причина — под неё подберём курс и темы.",
+    "subtitle": "Можно выбрать несколько. Первая — главная: под неё подберём курс.",
     "label": "Цель",
+    "main": "главная",
     "options": {
       "exam": "Экзамен",
       "work": "Работа",
@@ -121,9 +122,10 @@ export const intakeRu: IntakeTranslations = {
   },
   "interests": {
     "title": "О чём вам интересно говорить?",
-    "subtitle": "До пяти тем — на них будут опираться тексты и разговоры.",
+    "subtitle": "Первые три — главные: на них будут опираться тексты и разговоры. Остальные отметьте, если тоже интересно.",
     "label": "Интересы",
-    "counter": "Выбрано {used} из {max}",
+    "counter": "Главных: {used} из {max}",
+    "extraCounter": "дополнительно: {count}",
     "options": {
       "work": "Работа",
       "family": "Семья и быт",
@@ -137,7 +139,9 @@ export const intakeRu: IntakeTranslations = {
       "books": "Книги"
     },
     "own": "Своя тема",
-    "ownPlaceholder": "Например, шахматы"
+    "ownPlaceholder": "Например, шахматы",
+    "ownMain": "Среди главных тем",
+    "ownExtra": "Среди дополнительных тем"
   },
   "rhythm": {
     "title": "Сколько времени в день?",
@@ -171,7 +175,8 @@ export const intakeRu: IntakeTranslations = {
     "LANGUAGE_REPEATED": "Каждый язык — один раз",
     "LEVEL_REQUIRED": "Выберите уровень — или «Не знаю»",
     "LEVEL_UNKNOWN": "Выберите уровень из списка",
-    "GOAL_REQUIRED": "Выберите цель",
+    "GOALS_REQUIRED": "Выберите хотя бы одну цель",
+    "GOAL_REPEATED": "Каждая цель — один раз",
     "GOAL_UNKNOWN": "Выберите цель из списка",
     "GOAL_DETAIL_REQUIRED": "Выберите один из вариантов",
     "GOAL_DETAIL_NOT_ALLOWED": "Для этой цели уточнять не нужно",
@@ -181,7 +186,8 @@ export const intakeRu: IntakeTranslations = {
     "GOAL_NOTE_TOO_LONG": "Не длиннее 60 символов",
     "DEADLINE_INVALID": "Выберите дату в календаре",
     "INTERESTS_UNKNOWN": "Выберите темы из списка",
-    "INTERESTS_TOO_MANY": "Не больше пяти тем, вместе со своей",
+    "INTEREST_REPEATED": "Каждая тема — один раз",
+    "INTERESTS_TOO_MANY": "Главных тем — не больше трёх",
     "INTEREST_NOTE_TOO_LONG": "Не длиннее 40 символов",
     "DAILY_GOAL_REQUIRED": "Выберите, сколько времени в день"
   },

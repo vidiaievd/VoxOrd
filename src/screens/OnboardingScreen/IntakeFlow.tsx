@@ -209,7 +209,7 @@ export function IntakeFlow({ mode, userId, initialDraft, initialStep = 0, catalo
       ? t(`intake.${step.kind}.title`, { language: languageName(language?.code ?? '', ui) })
       : t(`intake.${step.kind}.title`);
   const optional = step.kind === 'interests';
-  const nothingChosen = draft.interests.length === 0 && !draft.interestNote.trim();
+  const nothingChosen = draft.interestOrder.length === 0 && !draft.interestNote.trim();
   const isLast = step.kind === 'rhythm';
 
   return (
