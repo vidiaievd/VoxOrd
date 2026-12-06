@@ -87,7 +87,7 @@ export function SetResultsScreen({
 
   const tone = summary.tone;
   const lead =
-    summary.waitingTeacher > 0 || summary.waitingAi > 0 || summary.onPhone > 0
+    summary.waitingTeacher > 0 || summary.waitingAi > 0 || summary.onPhone > 0 || summary.sent > 0
       ? [
           summary.waitingTeacher > 0
             ? t('exerciseRunner.resultsWaiting', { count: summary.waitingTeacher })
@@ -99,6 +99,8 @@ export function SetResultsScreen({
           summary.onPhone > 0
             ? t('exerciseRunner.resultsOnPhone', { count: summary.onPhone })
             : null,
+          // Sent since, seen offline: its review is on the server, not here.
+          summary.sent > 0 ? t('exerciseRunner.resultsSent', { count: summary.sent }) : null,
         ]
           .filter(Boolean)
           .join(' ')
@@ -115,6 +117,7 @@ export function SetResultsScreen({
   const reviewTitles = titlesOf(summary.reviewIds);
   const selfCheckedTitles = titlesOf(summary.selfCheckedIds);
   const onPhoneTitles = titlesOf(summary.onPhoneIds);
+  const sentTitles = titlesOf(summary.sentIds);
 
   const stats = [
     {
@@ -196,6 +199,15 @@ export function SetResultsScreen({
               label={t('exerciseRunner.resultsOnPhoneRow')}
               sub={onPhoneTitles || null}
               value={String(summary.onPhone)}
+            />
+          ) : null}
+          {summary.sent > 0 ? (
+            <OutcomeRow
+              styles={styles}
+              icon="PaperPlaneRight"
+              label={t('exerciseRunner.resultsSentRow')}
+              sub={sentTitles || null}
+              value={String(summary.sent)}
             />
           ) : null}
           {summary.wrongIds.map(id => {

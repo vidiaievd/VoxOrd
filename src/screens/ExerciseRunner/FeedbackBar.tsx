@@ -9,7 +9,7 @@ interface FeedbackBarProps {
   verdict: SubmitAttemptResponse;
 }
 
-type FeedbackTone = 'correct' | 'passed' | 'incorrect' | 'review' | 'unread' | 'ai' | 'onPhone';
+type FeedbackTone = 'correct' | 'passed' | 'incorrect' | 'review' | 'unread' | 'ai' | 'onPhone' | 'sent';
 
 function toneFor(verdict: SubmitAttemptResponse): FeedbackTone {
   // Free-form templates (translate_*, writing_task) route to human review:
@@ -18,7 +18,8 @@ function toneFor(verdict: SubmitAttemptResponse): FeedbackTone {
   // (plan 79, step 2.3d) the verdict follows in seconds, above the bar, not from a teacher.
   if (verdict.requiresReview) {
     // Kept on the phone: who reads it is known only once the server takes it.
-    if (verdict.onPhone) return 'onPhone';
+    // Sent since, read offline from the phone's copy: the review is not known here (1.4.8).
+    if (verdict.onPhone) return verdict.sent ? 'sent' : 'onPhone';
     // Rated by the learner — with a model's suggestion or without (platform plan 91, 1.8-91).
     if (ratesOwnWork(verdict)) return 'unread';
     return verdict.reviewer === 'ai' ? 'ai' : 'review';
@@ -36,6 +37,7 @@ const ICON: Record<FeedbackTone, IconName> = {
   unread: 'Info',
   ai: 'Sparkle',
   onPhone: 'DeviceMobile',
+  sent: 'PaperPlaneRight',
 };
 
 /**
@@ -65,6 +67,8 @@ export function FeedbackBar({ verdict }: FeedbackBarProps) {
       ? t('exerciseRunner.aiHandedIn')
       : tone === 'onPhone'
       ? t('exerciseRunner.keptForReview')
+      : tone === 'sent'
+      ? t('exerciseRunner.sentFromPhone')
       : t('exerciseRunner.sentForReview');
   const body =
     // Nobody reviews it: the author's answer and the learner's own rating follow under the work
@@ -73,6 +77,8 @@ export function FeedbackBar({ verdict }: FeedbackBarProps) {
       ? text
       : tone === 'ai'
       ? text ?? t('exerciseRunner.aiHandedInNote')
+      : tone === 'sent'
+      ? t('exerciseRunner.sentFromPhoneNote')
       : tone === 'passed' && line.kind === 'expected'
       ? t('exerciseRunner.expectedAnswer', { answer: line.answer })
       : text;

@@ -204,6 +204,12 @@ export interface SubmitAttemptResponse {
    * check s22, finding 8) — so no review is promised yet.
    */
   onPhone?: boolean;
+  /**
+   * With `onPhone`: the work was handed in on the phone and has reached the server since, but the
+   * phone is offline and reads only its own copy — who reviewed it and how is not known here
+   * (platform plan 91, 1.4.8). Set only on a reopened hand-in, never by an engine.
+   */
+  sent?: boolean;
   feedback: AttemptFeedback;
   /**
    * Per-item verdicts, for the templates graded item by item and only where the

@@ -294,6 +294,7 @@ function ExerciseRunnerBody({
                 display={state.display}
                 attempt={state.handedIn}
                 onPhone={state.handedInOnPhone}
+                sent={state.handedInSent}
               />
             ) : (
             <ExerciseBody

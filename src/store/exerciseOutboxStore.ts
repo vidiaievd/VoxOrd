@@ -235,6 +235,15 @@ class ExerciseOutboxStore {
   }
 
   /**
+   * The phone's attempt (`offline:…`) still has calls waiting for the server. A local attempt
+   * that is no longer queued has gone out (or was refused for good): its local copy is only a
+   * record of what was sent, not work «kept on the phone» (platform plan 91, 1.4.8).
+   */
+  isWaiting(localAttemptId: string): boolean {
+    return this.queue.some(entry => entry.kind === 'session' && entry.localAttemptId === localAttemptId);
+  }
+
+  /**
    * Exercises of the signed-in learner handed in on the phone and not yet on the server
    * (platform plan 91, 1.8-85): a session whose attempt left `IN_PROGRESS`, or an entry of the
    * older kind, which was always a whole hand-in. A draft or an answer still open is not one.

@@ -96,6 +96,16 @@ describe('exerciseOutboxStore', () => {
     expect(exerciseOutboxStore.handedInExerciseIds().size).toBe(0);
   });
 
+  // 1.4.8: offline, a work sent long ago reopened as «kept on the phone, goes out later».
+  it('says whether a local attempt still waits, and not once it went out', async () => {
+    await exerciseOutboxStore.recordLocalOp({ ...attempt('w'), status: 'SCORED' }, submitOp(1));
+    expect(exerciseOutboxStore.isWaiting('w')).toBe(true);
+    expect(exerciseOutboxStore.isWaiting('never-queued')).toBe(false);
+
+    await exerciseOutboxStore.flush();
+    expect(exerciseOutboxStore.isWaiting('w')).toBe(false);
+  });
+
   it('replays a local attempt on one server attempt, call by call, then the progress behind it', async () => {
     await exerciseOutboxStore.recordLocalOp(attempt('a'), submitOp({ x: 1 }));
     await exerciseOutboxStore.recordLocalOp(attempt('a'), { op: 'reveal' });

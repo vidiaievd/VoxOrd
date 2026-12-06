@@ -82,12 +82,16 @@ export type HandedInState =
   | { kind: 'waitingAi' }
   /** Kept on the phone, not handed in yet — who will read it is not known. */
   | { kind: 'onPhone' }
+  /** Sent from the phone since, read offline from the phone's copy: its review is not known here. */
+  | { kind: 'sent' }
   | { kind: 'unread' }
   | { kind: 'reviewed'; by: 'teacher' | 'ai'; passed: boolean }
   /** Matched the key and passed without a reader (`error_correction`, `translate_*`). */
   | { kind: 'autoPassed' };
 
-export function handedInState(row: AttemptRow, onPhone = false): HandedInState {
+export function handedInState(row: AttemptRow, onPhone = false, sent = false): HandedInState {
+  // The phone's copy of work already sent: its local status says nothing of the server's review.
+  if (onPhone && sent) return { kind: 'sent' };
   if (row.status === 'ROUTED_FOR_REVIEW') {
     if (onPhone) return { kind: 'onPhone' };
     return row.schoolId === null ? { kind: 'waitingAi' } : { kind: 'waitingTeacher', aiFirst: row.aiFirst === true };
@@ -105,8 +109,8 @@ export function handedInState(row: AttemptRow, onPhone = false): HandedInState {
  * would have answered, or the reader's verdict once there is one. Work still waiting is
  * `requiresReview`, never passed (the results must not call it «counted», OQ-110).
  */
-export function handedInVerdictOf(row: AttemptRow, onPhone = false): SubmitAttemptResponse {
-  const state = handedInState(row, onPhone);
+export function handedInVerdictOf(row: AttemptRow, onPhone = false, sent = false): SubmitAttemptResponse {
+  const state = handedInState(row, onPhone, sent);
   const base = { attemptId: row.id, score: null, feedback: { summary: '' } };
   switch (state.kind) {
     case 'waitingTeacher':
@@ -115,6 +119,8 @@ export function handedInVerdictOf(row: AttemptRow, onPhone = false): SubmitAttem
       return { ...base, correct: false, requiresReview: true, reviewer: 'ai' };
     case 'onPhone':
       return { ...base, correct: false, requiresReview: true, onPhone: true };
+    case 'sent':
+      return { ...base, correct: false, requiresReview: true, onPhone: true, sent: true };
     case 'unread':
       // A model asked to suggest the rating (platform plan 91, 1.8-91) reads as at hand-in.
       return { ...base, correct: false, requiresReview: true, reviewer: row.advisory != null ? 'advisory' : 'none' };

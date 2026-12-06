@@ -20,6 +20,7 @@ import {
   handedInAttempt,
 } from '../screens/ExerciseRunner/templates/handedIn';
 import { DRAFT_TEMPLATES, resumesWork } from '../screens/ExerciseRunner/templates/draft';
+import { exerciseOutboxStore } from '../store/exerciseOutboxStore';
 import type { ExerciseDisplay } from '../api/types';
 import {
   readCachedAny,
@@ -132,7 +133,7 @@ export interface ExerciseRunnerController {
 
 /** How an item opens: on its work in progress, on a hand-in to a reader, or fresh (`null`). */
 type Reopened =
-  | { handedIn: AttemptRow; handedInOnPhone: boolean }
+  | { handedIn: AttemptRow; handedInOnPhone: boolean; handedInSent: boolean }
   | { resumedAttemptId: string; resumedDraft: unknown }
   | null;
 
@@ -157,7 +158,11 @@ async function reopenOn(exerciseId: string, templateCode: string): Promise<Reope
   try {
     const rows = await recentAttempts(exerciseId, HANDED_IN_LOOKBACK);
     const handedIn = handedInAttempt(templateCode, rows);
-    return handedIn === null ? null : { handedIn, handedInOnPhone: isLocalAttempt(handedIn.id) };
+    if (handedIn === null) return null;
+    // The phone's own copy (read offline): still queued, or already sent (1.4.8).
+    const local = isLocalAttempt(handedIn.id);
+    const waiting = local && exerciseOutboxStore.isWaiting(handedIn.id);
+    return { handedIn, handedInOnPhone: local, handedInSent: local && !waiting };
   } catch {
     return null;
   }

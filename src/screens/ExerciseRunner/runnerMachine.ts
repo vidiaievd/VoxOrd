@@ -76,8 +76,10 @@ export interface RunnerState {
    * with its verdict instead of a fresh attempt. `null` for an item being answered here.
    */
   handedIn: AttemptRow | null;
-  /** The reopened hand-in is kept on the phone, not on the server yet. */
+  /** The reopened hand-in is the phone's own copy (read offline), not the server's row. */
   handedInOnPhone: boolean;
+  /** That copy has been sent already; the phone does not know its review (1.4.8). */
+  handedInSent: boolean;
   /**
    * The draft of the attempt in progress this item opened on (platform plan 91, 1.8-84) — the
    * body starts from it. `null`: a fresh answer.
@@ -97,6 +99,7 @@ export type RunnerAction =
       display: ExerciseDisplay;
       handedIn?: AttemptRow | null;
       handedInOnPhone?: boolean;
+      handedInSent?: boolean;
       /** The item opens on the work of its attempt in progress, this draft first. */
       resumedDraft?: unknown;
     }
@@ -135,6 +138,7 @@ function freshItemFields(): Omit<RunnerState, 'exerciseIds' | 'idx' | 'phase' | 
     attemptSeq: 0,
     handedIn: null,
     handedInOnPhone: false,
+    handedInSent: false,
     resumedDraft: null,
   };
 }
@@ -183,7 +187,8 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
       // Reopened on the hand-in: the item is closed as it was, and the set's results hold it
       // as it stands — still waiting is not passed (OQ-110).
       const onPhone = action.handedInOnPhone === true;
-      const verdict = handedInVerdictOf(handedIn, onPhone);
+      const sent = onPhone && action.handedInSent === true;
+      const verdict = handedInVerdictOf(handedIn, onPhone, sent);
       const exerciseId = currentExerciseId(state);
       const results: ItemResult[] = exerciseId
         ? [...state.results, { exerciseId, verdict, timeSpentSeconds: 0, reopened: true }]
@@ -197,6 +202,7 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
         results,
         handedIn,
         handedInOnPhone: onPhone,
+        handedInSent: sent,
       };
     }
 
@@ -286,6 +292,7 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
         attemptSeq: state.attemptSeq + 1,
         handedIn: null,
         handedInOnPhone: false,
+        handedInSent: false,
         // A retry is a new attempt: the draft was the last one's.
         resumedDraft: null,
       };

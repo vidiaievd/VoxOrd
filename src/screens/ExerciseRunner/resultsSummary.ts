@@ -61,6 +61,12 @@ export interface ResultsSummary {
    */
   onPhone: number;
   onPhoneIds: string[];
+  /**
+   * Work handed in on the phone and sent since, reopened offline from the phone's copy (`sent`):
+   * on the server, its review not known here — not «kept on the phone» (platform plan 91, 1.4.8).
+   */
+  sent: number;
+  sentIds: string[];
 }
 
 /**
@@ -83,11 +89,16 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
   const selfCheckedIds: string[] = [];
   let onPhone = 0;
   const onPhoneIds: string[] = [];
+  let sent = 0;
+  const sentIds: string[] = [];
 
   for (const { exerciseId, verdict, timeSpentSeconds } of results) {
     totalTimeSpentSeconds += timeSpentSeconds;
     if (isPassedVerdict(verdict)) correct += 1;
-    else if (verdict.onPhone === true) {
+    else if (verdict.onPhone === true && verdict.sent === true) {
+      sent += 1;
+      if (!sentIds.includes(exerciseId)) sentIds.push(exerciseId);
+    } else if (verdict.onPhone === true) {
       onPhone += 1;
       if (!onPhoneIds.includes(exerciseId)) onPhoneIds.push(exerciseId);
     } else if (ratesOwnWork(verdict)) {
@@ -124,6 +135,8 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
     waitingAi,
     onPhone,
     onPhoneIds,
+    sent,
+    sentIds,
   };
 }
 

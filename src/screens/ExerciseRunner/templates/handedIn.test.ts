@@ -84,6 +84,14 @@ describe('handedInVerdictOf', () => {
     expect(handedInVerdictOf(row(), true)).toMatchObject({ requiresReview: true, onPhone: true });
   });
 
+  // 1.4.8: the phone's copy of work sent since said «kept on the phone, goes out later».
+  it('reads the phone’s copy of work already sent as sent, whatever its local status', () => {
+    expect(handedInState(row({ status: 'NO_REVIEWER' }), true, true)).toEqual({ kind: 'sent' });
+    expect(handedInVerdictOf(row(), true, true)).toMatchObject({ requiresReview: true, onPhone: true, sent: true });
+    // `sent` means nothing for the server's own row.
+    expect(handedInState(row({ status: 'NO_REVIEWER' }), false, true)).toEqual({ kind: 'unread' });
+  });
+
   it('carries the reader’s verdict once there is one', () => {
     const passed = handedInVerdictOf(row({ status: 'SCORED', reviewedBy: 'teacher', passed: true }));
     expect(passed).toMatchObject({ requiresReview: false, passed: true });

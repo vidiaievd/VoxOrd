@@ -1296,6 +1296,9 @@ export interface Translations {
     sentForReview: string;
     /** An answer for review graded on the phone: kept, handed in once online (no review promised yet). */
     keptForReview: string;
+    /** A reopened hand-in sent from the phone since, read offline (1.4.8). */
+    sentFromPhone: string;
+    sentFromPhoneNote: string;
     expectedAnswer: string; // '{answer}'
     reviewNote: string;
     /** Free-form work a model reads — `reviewer: ai` (plan 79, step 2.3d). */
@@ -2102,6 +2105,9 @@ export interface Translations {
     resultsWaitingAi: PluralForms; // '{count}'
     resultsOnPhone: PluralForms; // '{count}'
     resultsOnPhoneRow: string;
+    /** Work sent from the phone since, reopened offline (platform plan 91, 1.4.8). */
+    resultsSent: PluralForms; // '{count}'
+    resultsSentRow: string;
     statAccuracy: string;
     statCounted: string;
     statCountedValue: string; // '{counted}', '{total}'

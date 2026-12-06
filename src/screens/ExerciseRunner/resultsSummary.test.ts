@@ -39,6 +39,18 @@ describe('buildResultsSummary', () => {
     expect(s.tone).toBe('HandedIn');
   });
 
+  it('keeps work sent since apart from work still on the phone', () => {
+    const s = buildResultsSummary([
+      result({ requiresReview: true, onPhone: true, sent: true }, 20, 'w1'),
+      result({ requiresReview: true, onPhone: true }, 20, 'w2'),
+    ]);
+    expect(s.sent).toBe(1);
+    expect(s.sentIds).toEqual(['w1']);
+    expect(s.onPhone).toBe(1);
+    expect(s.onPhoneIds).toEqual(['w2']);
+    expect(s.needsReview).toBe(0);
+  });
+
   it('counts an offline set beside work checked on the spot', () => {
     const s = buildResultsSummary([
       result({ correct: true, passed: true, score: 100 }, 5, 'mc'),
@@ -69,6 +81,8 @@ describe('buildResultsSummary', () => {
       waitingAi: 0,
       onPhone: 0,
       onPhoneIds: [],
+      sent: 0,
+      sentIds: [],
     });
   });
 
