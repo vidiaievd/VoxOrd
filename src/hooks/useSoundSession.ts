@@ -15,6 +15,7 @@ import {
   type TakeResult,
 } from '../api/soundSession';
 import type { Capture } from '../services/recorder';
+import { dropVerdict, keepVerdict, keptVerdict } from '../services/soundSessionVerdict';
 
 /**
  * Where the learner is in a pronunciation session (platform plan 86, VoxOrd step 15.2) — the web's
@@ -83,6 +84,10 @@ export interface SoundSessionApi {
   settle: (assetId: string) => Promise<void>;
   upload: (input: { capture: Capture; attemptId: string; filename: string }) => Promise<{ assetId: string }>;
   discard: (assetId: string) => Promise<void>;
+  /** The last take's verdict on the phone until «Next» (platform plan 91, 1.8-103); never throw. */
+  keepVerdict: (take: TakeResult) => Promise<void>;
+  keptVerdict: (session: Pick<SoundSession, 'attemptId' | 'takeIndex'>) => Promise<TakeResult | null>;
+  dropVerdict: () => Promise<void>;
 }
 
 /** media-service makes the speech variant after finalize; a take heard before it is `not_ready`. */
@@ -117,6 +122,9 @@ const defaultApi: SoundSessionApi = {
       filename,
     }),
   discard: deleteMediaAsset,
+  keepVerdict,
+  keptVerdict,
+  dropVerdict,
 };
 
 function extensionOf(mimeType: string): string {
@@ -189,6 +197,12 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
         }
         const { session, budget } = started;
         patch({ session, budget });
+        // Left on a verdict (1.8-103): open on it again; «Next» goes on from there.
+        const kept = await api.keptVerdict(session);
+        if (kept !== null) {
+          patch({ phase: 'verdict', take: { ...kept, session } });
+          return;
+        }
         if (session.phase === 'done') {
           patch({ phase: 'ending' });
           return;
@@ -253,6 +267,7 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
           return;
         }
         // `stopped`: the payer cannot go on; what was measured is handed in after the verdict.
+        api.keepVerdict(take).catch(() => undefined);
         patch({ session: take.session, take, phase: 'verdict' });
       } finally {
         // A take is a try, not a work: it never stays. A failed delete costs only storage.
@@ -267,6 +282,7 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
   const next = useCallback(async () => {
     const session = state.session;
     if (busy.current || session === null || state.phase !== 'verdict') return;
+    api.dropVerdict().catch(() => undefined);
     if (session.phase === 'done' || state.take?.outcome === 'stopped') {
       patch({ phase: 'ending', take: null });
       return;
@@ -277,7 +293,7 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
     } finally {
       busy.current = false;
     }
-  }, [patch, showStep, state.phase, state.session, state.take]);
+  }, [api, patch, showStep, state.phase, state.session, state.take]);
 
   /** Hand the session in: the ratings reach the learner's cards. */
   const finish = useCallback(async () => {
@@ -287,6 +303,7 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
     patch({ phase: 'submitting' });
     try {
       const result = await api.submit(session.attemptId, locale);
+      api.dropVerdict().catch(() => undefined);
       patch({ phase: 'result', result, refusal: null });
     } catch (e) {
       // 409: already handed in elsewhere; either way the learner can try again from here.

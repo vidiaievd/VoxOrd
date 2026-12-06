@@ -43,6 +43,11 @@ const take = (over: Partial<TakeResult> = {}): TakeResult => ({
 
 const capture: Capture = { path: '/c/t.m4a', mimeType: 'audio/mp4', seconds: 1, size: 10, envelope: [] };
 
+const kept: { value: TakeResult | null } = { value: null };
+beforeEach(() => {
+  kept.value = null;
+});
+
 function makeApi(over: Partial<SoundSessionApi> = {}) {
   const api = {
     start: jest.fn(async () => ({ session: session(), budget: null })),
@@ -52,6 +57,18 @@ function makeApi(over: Partial<SoundSessionApi> = {}) {
     settle: jest.fn(async () => undefined),
     upload: jest.fn(async () => ({ assetId: 'asset-1' })),
     discard: jest.fn(async () => undefined),
+    // The phone's kept verdict, in memory (`services/soundSessionVerdict` has its own test).
+    keepVerdict: jest.fn(async (t: TakeResult) => {
+      kept.value = t;
+    }),
+    keptVerdict: jest.fn(async (s: Pick<SoundSession, 'attemptId' | 'takeIndex'>) =>
+      kept.value !== null && kept.value.session.attemptId === s.attemptId && kept.value.session.takeIndex === s.takeIndex
+        ? kept.value
+        : null,
+    ),
+    dropVerdict: jest.fn(async () => {
+      kept.value = null;
+    }),
     ...over,
   };
   return api as unknown as SoundSessionApi & typeof api;
@@ -114,6 +131,30 @@ describe('useSoundSession', () => {
     expect(api.discard).toHaveBeenCalledWith('asset-1');
     expect(h.current.phase).toBe('verdict');
     expect(h.current.session?.takeIndex).toBe(1);
+  });
+
+  it('left on a verdict, opens on it again until «Next» (plan 91, 1.8-103)', async () => {
+    const api = makeApi({ take: jest.fn(async () => take({ events: [{ kind: 'element_passed', atomId: 'nb:kj' }] })) });
+    const first = await render(api);
+    await act(() => first.current.start());
+    await act(() => first.current.sendTake(capture));
+    expect(api.keepVerdict).toHaveBeenCalledTimes(1);
+
+    // Back later: the engine resumes one take further on — the take's verdict, not the next step.
+    (api.start as jest.Mock).mockResolvedValue({ session: session({ takes: 1, takeIndex: 1, resumed: true }), budget: null });
+    (api.items as jest.Mock).mockClear();
+    const again = await render(api);
+    await act(() => again.current.start());
+    expect(again.current.phase).toBe('verdict');
+    expect(again.current.take?.events).toEqual([{ kind: 'element_passed', atomId: 'nb:kj' }]);
+    expect(api.items).not.toHaveBeenCalled();
+
+    await act(() => again.current.next());
+    expect(api.dropVerdict).toHaveBeenCalled();
+    expect(again.current.phase).toBe('step');
+    const third = await render(api);
+    await act(() => third.current.start());
+    expect(third.current.phase).toBe('step');
   });
 
   it('a failed upload costs no try and asks nothing of the engine', async () => {
