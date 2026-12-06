@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, ScrollView, Text, View } from 'react-native';
 import { getTimeZone } from 'react-native-localize';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -15,6 +15,7 @@ import {
   type StudentIntakeDraft,
 } from '../../lib/intake/rules';
 import { intakeSteps, stepProblem } from '../../lib/intake/steps';
+import { RevealProblemContext } from './parts';
 import { languageName } from '../../lib/intake/languageNames';
 import {
   hasReminderScheduler,
@@ -49,6 +50,9 @@ interface Props {
   onCancel?: () => void;
 }
 
+/** How far above a revealed problem line the scroll stops — its field's label stays in view. */
+const REVEAL_MARGIN = 160;
+
 /**
  * The questionnaire's screens (plan 97, §4) for the first onboarding and for editing it from
  * the profile: one save at the end; the onboarding's answers survive closing the app (draft per
@@ -67,6 +71,16 @@ export function IntakeFlow({ mode, userId, initialDraft, initialStep = 0, catalo
   const [reminder, setReminder] = useState<ReminderSetting>(DEFAULT_REMINDER);
   const [reminderNote, setReminderNote] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const contentRef = useRef<View>(null);
+
+  /** A problem line out of sight: scroll so it sits near the top, under its field's label. */
+  const revealProblem = useCallback((line: React.ComponentRef<typeof Text>) => {
+    const content = contentRef.current;
+    if (!content) return;
+    line.measureLayout(content, (_x, y) => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - REVEAL_MARGIN), animated: true });
+    });
+  }, []);
 
   const steps = useMemo(() => intakeSteps(draft.languages.length, mode), [draft.languages.length, mode]);
   const step = steps[Math.min(stepIndex, steps.length - 1)]!;
@@ -221,34 +235,38 @@ export function IntakeFlow({ mode, userId, initialDraft, initialStep = 0, catalo
         <ProgressTrack value={(stepIndex + 1) / questionCount} />
       </View>
       <ScrollView ref={scrollRef} contentContainerStyle={{ padding: 18, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
-        <Text style={[typography.h1, { color: colors.text }]} accessibilityRole="header">
-          {title}
-        </Text>
-        <Text style={[typography.body, { color: colors.neutral400, marginTop: 6, marginBottom: 20 }]}>
-          {t(`intake.${step.kind}.subtitle`)}
-        </Text>
+        <RevealProblemContext.Provider value={revealProblem}>
+          <View ref={contentRef} collapsable={false}>
+            <Text style={[typography.h1, { color: colors.text }]} accessibilityRole="header">
+              {title}
+            </Text>
+            <Text style={[typography.body, { color: colors.neutral400, marginTop: 6, marginBottom: 20 }]}>
+              {t(`intake.${step.kind}.subtitle`)}
+            </Text>
 
-        {step.kind === 'about' && <AboutScreen draft={draft} patch={patch} problem={problem} />}
-        {step.kind === 'languages' && <LanguagesScreen draft={draft} patch={patch} problem={problem} catalog={catalog} />}
-        {step.kind === 'level' && language && (
-          <LevelScreen language={language} onChange={(level) => patchLanguage(step.index, { level })} problem={problem} />
-        )}
-        {step.kind === 'goal' && language && (
-          <GoalScreen language={language} onChange={(change) => patchLanguage(step.index, change)} problem={problem} />
-        )}
-        {step.kind === 'interests' && <InterestsScreen draft={draft} patch={patch} problem={problem} />}
-        {step.kind === 'rhythm' && (
-          <RhythmScreen
-            draft={draft}
-            patch={patch}
-            problem={problem}
-            reminder={reminder}
-            onReminderChange={changeReminder}
-            reminderNote={reminderNote}
-            inexact={exact === false}
-            onAllowExact={() => openExactReminderSettings()}
-          />
-        )}
+            {step.kind === 'about' && <AboutScreen draft={draft} patch={patch} problem={problem} />}
+            {step.kind === 'languages' && <LanguagesScreen draft={draft} patch={patch} problem={problem} catalog={catalog} />}
+            {step.kind === 'level' && language && (
+              <LevelScreen language={language} onChange={(level) => patchLanguage(step.index, { level })} problem={problem} />
+            )}
+            {step.kind === 'goal' && language && (
+              <GoalScreen language={language} onChange={(change) => patchLanguage(step.index, change)} problem={problem} />
+            )}
+            {step.kind === 'interests' && <InterestsScreen draft={draft} patch={patch} problem={problem} />}
+            {step.kind === 'rhythm' && (
+              <RhythmScreen
+                draft={draft}
+                patch={patch}
+                problem={problem}
+                reminder={reminder}
+                onReminderChange={changeReminder}
+                reminderNote={reminderNote}
+                inexact={exact === false}
+                onAllowExact={() => openExactReminderSettings()}
+              />
+            )}
+          </View>
+        </RevealProblemContext.Provider>
       </ScrollView>
 
       <View

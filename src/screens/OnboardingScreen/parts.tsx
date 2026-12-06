@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { createContext, useContext, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { radii } from '../../theme/spacing';
@@ -108,11 +108,26 @@ export function Label({ children, hint }: { children: string; hint?: string }) {
   );
 }
 
+/**
+ * Brings a problem line into view when it appears (1.8-117): «Next» refused by a field below the
+ * fold otherwise looks like a button that does nothing. The flow's scroll view provides it.
+ */
+export const RevealProblemContext = createContext<((line: React.ComponentRef<typeof Text>) => void) | null>(null);
+
 export function ProblemText({ children }: { children?: string | null }) {
   const { colors, typography } = useTheme();
+  const reveal = useContext(RevealProblemContext);
+  const ref = useRef<React.ComponentRef<typeof Text>>(null);
   if (!children) return null;
   return (
-    <Text style={[typography.secondary, { color: colors.danger }]} accessibilityRole="alert">
+    <Text
+      ref={ref}
+      onLayout={() => {
+        if (ref.current) reveal?.(ref.current);
+      }}
+      style={[typography.secondary, { color: colors.danger }]}
+      accessibilityRole="alert"
+    >
       {children}
     </Text>
   );
