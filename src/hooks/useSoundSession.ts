@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { deleteMediaAsset, fetchMediaAsset, uploadRecording } from '../api/media';
 import {
   getSoundSessionItems,
@@ -16,6 +16,7 @@ import {
 } from '../api/soundSession';
 import type { Capture } from '../services/recorder';
 import { dropVerdict, keepVerdict, keptVerdict } from '../services/soundSessionVerdict';
+import { clearSessionOpen, hasOpenSession, markSessionOpen } from '../services/soundSessionOpenMark';
 import { takeWord } from '../screens/SoundSessionScreen/soundSessionLogic';
 
 /**
@@ -116,6 +117,10 @@ export interface SoundSessionApi {
   keepVerdict: (take: TakeResult) => Promise<void>;
   keptVerdict: (session: Pick<SoundSession, 'attemptId' | 'takeIndex'>) => Promise<TakeResult | null>;
   dropVerdict: () => Promise<void>;
+  /** The phone's «a session is open» mark (1.8-110): it only picks the start button's words; never throw. */
+  markOpen: (attemptId: string, expiresAt: string | null) => Promise<void>;
+  clearOpen: () => Promise<void>;
+  hasOpen: () => Promise<boolean>;
 }
 
 /** media-service makes the speech variant after finalize; a take heard before it is `not_ready`. */
@@ -167,6 +172,9 @@ const defaultApi: SoundSessionApi = {
   keepVerdict,
   keptVerdict,
   dropVerdict,
+  markOpen: markSessionOpen,
+  clearOpen: clearSessionOpen,
+  hasOpen: hasOpenSession,
 };
 
 function extensionOf(mimeType: string): string {
@@ -198,6 +206,21 @@ export interface UseSoundSessionOptions {
 export function useSoundSession({ language, locale, api = defaultApi }: UseSoundSessionOptions) {
   const [state, setState] = useState<SoundSessionState>(INITIAL);
   const busy = useRef(false);
+  /** A session was left open on this phone: the start screen offers to go on with it. */
+  const [resumable, setResumable] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    api.hasOpen().then(
+      open => {
+        if (live) setResumable(open);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [api]);
 
   const patch = useCallback(
     (p: Partial<SoundSessionState>) => setState(s => ({ ...s, ...p })),
@@ -239,6 +262,8 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
         refusal: null,
       };
       patch({ session, budget });
+      api.markOpen(session.attemptId, session.expiresAt).catch(() => undefined);
+      setResumable(true);
       // Left on a verdict (1.8-103): open on it again; «Next» goes on from there.
       const kept = await api.keptVerdict(session);
       if (kept !== null) {
@@ -396,10 +421,17 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
     try {
       const result = await api.submit(session.attemptId, locale);
       api.dropVerdict().catch(() => undefined);
+      api.clearOpen().catch(() => undefined);
+      setResumable(false);
       patch({ phase: 'result', result, refusal: null });
     } catch (e) {
       // 409: already handed in elsewhere; either way the learner can try again from here.
-      patch({ phase: 'ending', refusal: refusalOf(e) });
+      const refusal = refusalOf(e);
+      if (refusal.status === 409) {
+        api.clearOpen().catch(() => undefined);
+        setResumable(false);
+      }
+      patch({ phase: 'ending', refusal });
     } finally {
       busy.current = false;
     }
@@ -419,7 +451,7 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
 
   const reset = useCallback(() => setState(INITIAL), []);
 
-  return { ...state, start, again, sendTake, next, finish, reload, reset };
+  return { ...state, resumable, start, again, sendTake, next, finish, reload, reset };
 }
 
 export type UseSoundSessionResult = ReturnType<typeof useSoundSession>;

@@ -48,6 +48,7 @@ jest.mock('../../providers/ThemeProvider', () => ({
 const session = (over: Partial<SoundSession> = {}): SoundSession => ({
   attemptId: 'a1',
   resumed: false,
+  expiresAt: null,
   language: 'nb',
   basis: 'chosen',
   phase: 'drill',
@@ -82,6 +83,7 @@ const hook = (over: Record<string, unknown> = {}) => ({
   refusal: null,
   result: null,
   againStatus: null,
+  resumable: false,
   start: mockStart,
   again: mockAgain,
   sendTake: jest.fn(),
@@ -154,6 +156,27 @@ describe('SoundSessionScreen', () => {
     const button = tree.root.find(n => n.props.label === 'soundSession.start.trainSound {"sound":"Звук kj [ç]"}');
     act(() => button.props.onPress());
     expect(mockStart).toHaveBeenCalledWith('nb:kj');
+  });
+
+  it('offers to go on with a session left open (1.8-110)', () => {
+    mockHook = hook({ resumable: true });
+    const { tree, text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(text).not.toContain('soundSession.start.hint');
+    const button = tree.root.find(n => n.props.label === 'soundSession.start.resume');
+    act(() => button.props.onPress());
+    expect(mockStart).toHaveBeenCalledWith(undefined);
+  });
+
+  it('with a sound chosen, a start begins that sound even when a session is open', () => {
+    mockHook = hook({ resumable: true });
+    const { tree } = draw(<SoundSessionScreen atomId="nb:kj" onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(tree.root.findAll(n => n.props.label === 'soundSession.start.resume')).toHaveLength(0);
+  });
+
+  it('the day spent and none open: no button that can only be refused', () => {
+    mockHook = hook({ phase: 'refused', refusal: { status: 422, code: 'SESSION_LIMIT', retryAfterMs: null, takeIndex: null } });
+    const { tree } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(tree.root.findAll(n => n.props.label === 'soundSession.refused.retry')).toHaveLength(0);
   });
 
   it('says what the door refused in its own words', () => {

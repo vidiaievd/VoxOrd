@@ -84,10 +84,16 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
         ? t('soundSession.refused.NOT_AVAILABLE')
         : t('soundSession.refused.generic');
     const sound = atomId === undefined ? '' : soundName(atomId);
+    const chosen = atomId !== undefined;
+    const limitReached = s.phase === 'refused' && code === 'SESSION_LIMIT';
+    // A start with a sound chosen may begin a new session; only without one does it go on with
+    // the open session — and that is what is left to do once the day's sessions are spent
+    // (the web's rule, 1.8-38; on the phone 1.8-110).
+    const continuing = s.resumable && (!chosen || limitReached);
     return frame(
       <View style={card}>
-        <Text style={secondary}>{t('soundSession.start.hint')}</Text>
-        {atomId !== undefined ? (
+        {!continuing ? <Text style={secondary}>{t('soundSession.start.hint')}</Text> : null}
+        {chosen && !continuing ? (
           <Text style={strong}>{t('soundSession.start.chosen', { sound })}</Text>
         ) : null}
         {s.phase === 'refused' ? (
@@ -95,21 +101,26 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
             {refused}
           </Text>
         ) : null}
-        <Button
-          block
-          size={48}
-          busy={s.phase === 'starting'}
-          label={
-            s.phase === 'refused'
-              ? t('soundSession.refused.retry')
-              : atomId !== undefined
-              ? t('soundSession.start.trainSound', { sound })
-              : t('soundSession.start.begin')
-          }
-          onPress={() => {
-            void s.start(atomId);
-          }}
-        />
+        {/* The day's sessions spent and none open: asking again only repeats the refusal. */}
+        {!(limitReached && !continuing) ? (
+          <Button
+            block
+            size={48}
+            busy={s.phase === 'starting'}
+            label={
+              continuing
+                ? t('soundSession.start.resume')
+                : s.phase === 'refused'
+                ? t('soundSession.refused.retry')
+                : chosen
+                ? t('soundSession.start.trainSound', { sound })
+                : t('soundSession.start.begin')
+            }
+            onPress={() => {
+              void s.start(continuing ? undefined : atomId);
+            }}
+          />
+        ) : null}
       </View>,
     );
   }

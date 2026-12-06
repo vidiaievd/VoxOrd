@@ -8,6 +8,7 @@ import { useSoundSession, type SoundSessionApi, type UseSoundSessionResult } fro
 const session = (over: Partial<SoundSession> = {}): SoundSession => ({
   attemptId: 'a1',
   resumed: false,
+  expiresAt: '2026-12-07T10:00:00.000Z',
   language: 'nb',
   basis: 'diagnostic',
   phase: 'drill',
@@ -70,6 +71,9 @@ function makeApi(over: Partial<SoundSessionApi> = {}) {
     dropVerdict: jest.fn(async () => {
       kept.value = null;
     }),
+    markOpen: jest.fn(async () => undefined),
+    clearOpen: jest.fn(async () => undefined),
+    hasOpen: jest.fn(async () => false),
     ...over,
   };
   return api as unknown as SoundSessionApi & typeof api;
@@ -229,6 +233,36 @@ describe('useSoundSession', () => {
     await act(async () => h.current.finish());
     expect(h.current.phase).toBe('ending');
     expect(h.current.refusal?.code).toBe('SESSION_CLOSED');
+  });
+
+  it('marks the session open on entry and clears the mark once handed in (1.8-110)', async () => {
+    const api = makeApi({ take: jest.fn(async () => take({ outcome: 'stopped' })) });
+    const h = await render(api);
+    expect(h.current.resumable).toBe(false);
+    await act(async () => h.current.start());
+    expect(api.markOpen).toHaveBeenCalledWith('a1', '2026-12-07T10:00:00.000Z');
+    expect(h.current.resumable).toBe(true);
+    await act(async () => h.current.sendTake(capture));
+    await act(async () => h.current.next());
+    await act(async () => h.current.finish());
+    expect(api.clearOpen).toHaveBeenCalled();
+    expect(h.current.resumable).toBe(false);
+  });
+
+  it('reads the mark on mount; a 409 on hand-in clears it', async () => {
+    const api = makeApi({
+      hasOpen: jest.fn(async () => true),
+      take: jest.fn(async () => take({ outcome: 'stopped' })),
+      submit: jest.fn(async () => { throw refuse(409, { code: 'SESSION_CLOSED' }); }),
+    });
+    const h = await render(api);
+    expect(h.current.resumable).toBe(true);
+    await act(async () => h.current.start());
+    await act(async () => h.current.sendTake(capture));
+    await act(async () => h.current.next());
+    await act(async () => h.current.finish());
+    expect(api.clearOpen).toHaveBeenCalled();
+    expect(h.current.resumable).toBe(false);
   });
 
   it('reload asks the engine where the session stands', async () => {

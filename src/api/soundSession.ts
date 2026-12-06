@@ -54,6 +54,8 @@ export type DoneReason = 'finished' | 'take_limit' | 'stopped' | 'pool_empty' | 
 export interface SoundSession {
   attemptId: string;
   resumed: boolean;
+  /** When the engine's probe expires (ISO); the phone's «open session» mark trusts it until then. */
+  expiresAt: string | null;
   language: string;
   basis: 'chosen' | 'record' | 'diagnostic';
   phase: 'diagnostic' | 'drill' | 'done';
@@ -271,6 +273,7 @@ export function parseSession(raw: unknown): SoundSession | null {
   return {
     attemptId,
     resumed: raw.resumed === true,
+    expiresAt: str(raw.expiresAt),
     language,
     basis,
     phase: raw.phase,
