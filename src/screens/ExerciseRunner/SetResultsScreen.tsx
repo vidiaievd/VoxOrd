@@ -87,13 +87,17 @@ export function SetResultsScreen({
 
   const tone = summary.tone;
   const lead =
-    summary.waitingTeacher > 0 || summary.waitingAi > 0
+    summary.waitingTeacher > 0 || summary.waitingAi > 0 || summary.onPhone > 0
       ? [
           summary.waitingTeacher > 0
             ? t('exerciseRunner.resultsWaiting', { count: summary.waitingTeacher })
             : null,
           summary.waitingAi > 0
             ? t('exerciseRunner.resultsWaitingAi', { count: summary.waitingAi })
+            : null,
+          // Handed in offline: who reads it is not known yet (platform plan 91, 1.4.8).
+          summary.onPhone > 0
+            ? t('exerciseRunner.resultsOnPhone', { count: summary.onPhone })
             : null,
         ]
           .filter(Boolean)
@@ -110,6 +114,7 @@ export function SetResultsScreen({
       .join(', ');
   const reviewTitles = titlesOf(summary.reviewIds);
   const selfCheckedTitles = titlesOf(summary.selfCheckedIds);
+  const onPhoneTitles = titlesOf(summary.onPhoneIds);
 
   const stats = [
     {
@@ -182,6 +187,15 @@ export function SetResultsScreen({
               label={t('exerciseRunner.resultsSelfChecked')}
               sub={selfCheckedTitles || null}
               value={String(summary.selfChecked)}
+            />
+          ) : null}
+          {summary.onPhone > 0 ? (
+            <OutcomeRow
+              styles={styles}
+              icon="DeviceMobile"
+              label={t('exerciseRunner.resultsOnPhoneRow')}
+              sub={onPhoneTitles || null}
+              value={String(summary.onPhone)}
             />
           ) : null}
           {summary.wrongIds.map(id => {

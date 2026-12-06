@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LayoutAnimation, RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../hooks/useAuth';
+import { useSwrResource } from '../../hooks/useSwrResource';
+import { getMyDisplayName } from '../../api/ownProfile';
 import type { DueCount } from '../../hooks/useDueCount';
 import { classStart } from '../../api/nextClass';
 import { useMyCourses } from '../../hooks/useMyCourses';
@@ -35,7 +37,7 @@ import { ResumeSkeleton } from './blocks/Skeleton';
 import { TeacherFeedback } from './blocks/TeacherFeedback';
 import { WorkOnThis } from './blocks/WorkOnThis';
 import { TODAY_FEATURES, layoutFor, type HomeBlockId } from './layout';
-import { pickCourseId } from './today';
+import { greetingName, pickCourseId } from './today';
 import { RefreshRegistry } from './refresh';
 
 interface TodayScreenProps {
@@ -115,7 +117,11 @@ export function TodayScreen({ due, onNavigate, onOpenTab }: TodayScreenProps) {
     () => onNavigate({ name: 'FindSchool', returnTo: { name: 'Today' } }),
     [onNavigate],
   );
-  const name = user?.email?.split('@')[0] ?? null;
+  // The name the learner gave in the questionnaire, as Profile shows it (same cache key); the
+  // address's first part only until it is read or when there is none (platform plan 91, 1.4.8).
+  const nameLoader = useCallback(() => getMyDisplayName(), []);
+  const displayName = useSwrResource<string | null>(user ? `profile-name:${user.id}` : null, nameLoader);
+  const name = greetingName(displayName.data, user?.email);
 
   const { variant } = home;
   // Variant C offers the assistant beside the teacher's review and the class; each link asks
@@ -183,7 +189,7 @@ export function TodayScreen({ due, onNavigate, onOpenTab }: TodayScreenProps) {
         return <Assignment key={id} />;
       case 'soloWriting':
         return (
-          <SoloWriting key={id} precheck={home.caps.practicePlan} onFindSchool={findSchool} />
+          <SoloWriting key={id} userId={user?.id ?? null} precheck={home.caps.practicePlan} onFindSchool={findSchool} />
         );
       case 'aiPlan':
         return <AiPlan key={id} />;

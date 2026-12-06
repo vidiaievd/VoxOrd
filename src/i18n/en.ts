@@ -2169,6 +2169,12 @@ export const en: Translations = {
       few: '{count} tasks are being checked by AI. Feedback will arrive in Notifications.',
       many: '{count} tasks are being checked by AI. Feedback will arrive in Notifications.',
     },
+    resultsOnPhone: {
+      one: '{count} task is saved on this phone and will be sent when you are back online.',
+      few: '{count} tasks are saved on this phone and will be sent when you are back online.',
+      many: '{count} tasks are saved on this phone and will be sent when you are back online.',
+    },
+    resultsOnPhoneRow: 'Saved on this phone',
     statAccuracy: 'accuracy',
     statCounted: 'counted',
     statCountedValue: '{counted} of {total}',

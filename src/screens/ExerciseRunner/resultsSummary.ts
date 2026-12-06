@@ -54,6 +54,13 @@ export interface ResultsSummary {
    */
   waitingTeacher: number;
   waitingAi: number;
+  /**
+   * Work handed in without a network (`onPhone`): kept on the phone, sent when the network is
+   * back. Nobody has it yet and the phone does not know who will read it — a teacher, the model
+   * or the learner (platform plan 91, 1.4.8) — so it is neither «under review» nor self-checked.
+   */
+  onPhone: number;
+  onPhoneIds: string[];
 }
 
 /**
@@ -74,11 +81,16 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
   const reviewIds: string[] = [];
   const wrongIds: string[] = [];
   const selfCheckedIds: string[] = [];
+  let onPhone = 0;
+  const onPhoneIds: string[] = [];
 
   for (const { exerciseId, verdict, timeSpentSeconds } of results) {
     totalTimeSpentSeconds += timeSpentSeconds;
     if (isPassedVerdict(verdict)) correct += 1;
-    else if (ratesOwnWork(verdict)) {
+    else if (verdict.onPhone === true) {
+      onPhone += 1;
+      if (!onPhoneIds.includes(exerciseId)) onPhoneIds.push(exerciseId);
+    } else if (ratesOwnWork(verdict)) {
       selfChecked += 1;
       if (!selfCheckedIds.includes(exerciseId)) selfCheckedIds.push(exerciseId);
     } else if (verdict.requiresReview) {
@@ -110,6 +122,8 @@ export function buildResultsSummary(results: ItemResult[]): ResultsSummary {
     wrongIds,
     waitingTeacher,
     waitingAi,
+    onPhone,
+    onPhoneIds,
   };
 }
 

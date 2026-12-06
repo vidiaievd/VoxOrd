@@ -22,6 +22,35 @@ function result(
 }
 
 describe('buildResultsSummary', () => {
+  // Platform plan 91, 1.4.8: offline work said «waits for the teacher» to a learner with no school.
+  it('keeps work handed in offline apart: not waiting for a teacher, not self-checked', () => {
+    const s = buildResultsSummary([
+      result({ requiresReview: true, onPhone: true }, 41, 'w1'),
+      result({ requiresReview: true, onPhone: true }, 10, 'w1'),
+    ]);
+    expect(s.onPhone).toBe(2);
+    expect(s.onPhoneIds).toEqual(['w1']);
+    expect(s.waitingTeacher).toBe(0);
+    expect(s.waitingAi).toBe(0);
+    expect(s.needsReview).toBe(0);
+    expect(s.selfChecked).toBe(0);
+    expect(s.counted).toBe(0);
+    expect(s.accuracy).toBeNull();
+    expect(s.tone).toBe('HandedIn');
+  });
+
+  it('counts an offline set beside work checked on the spot', () => {
+    const s = buildResultsSummary([
+      result({ correct: true, passed: true, score: 100 }, 5, 'mc'),
+      result({ requiresReview: true, onPhone: true }, 30, 'w1'),
+      result({ requiresReview: true, reviewer: 'teacher' }, 30, 'w2'),
+    ]);
+    expect(s.correct).toBe(1);
+    expect(s.onPhone).toBe(1);
+    expect(s.waitingTeacher).toBe(1);
+    expect(s.reviewIds).toEqual(['w2']);
+  });
+
   it('returns all-zero for an empty set', () => {
     expect(buildResultsSummary([])).toEqual({
       total: 0,
@@ -38,6 +67,8 @@ describe('buildResultsSummary', () => {
       wrongIds: [],
       waitingTeacher: 0,
       waitingAi: 0,
+      onPhone: 0,
+      onPhoneIds: [],
     });
   });
 

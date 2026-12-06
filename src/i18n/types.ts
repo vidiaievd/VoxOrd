@@ -2096,6 +2096,8 @@ export interface Translations {
     resultsKickerNoUnit: string;
     resultsWaiting: PluralForms; // '{count}'
     resultsWaitingAi: PluralForms; // '{count}'
+    resultsOnPhone: PluralForms; // '{count}'
+    resultsOnPhoneRow: string;
     statAccuracy: string;
     statCounted: string;
     statCountedValue: string; // '{counted}', '{total}'

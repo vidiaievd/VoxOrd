@@ -6,6 +6,8 @@ import { useTheme } from '../../../providers/ThemeProvider';
 import { dismissSoloWriting, isSoloWritingDismissed } from '../../../store/soloWritingNoticeStore';
 
 interface SoloWritingProps {
+  /** The signed-in learner: the notice is closed per account, not per phone. */
+  userId: string | null;
   /** The learner's own plan carries «Check» before hand-in (`ai.practice`). */
   precheck: boolean;
   /** The catalogue segment of Courses (it has no school filter — the web's school search is not ported). */
@@ -20,17 +22,18 @@ interface SoloWritingProps {
  * shows it only when the learner's courses hold such tasks; the phone's course list carries no
  * exercise templates, so a solo learner sees it until they close it.
  */
-export function SoloWriting({ precheck, onFindSchool }: SoloWritingProps) {
+export function SoloWriting({ userId, precheck, onFindSchool }: SoloWritingProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const [dismissed, setDismissed] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
-    isSoloWritingDismissed().then((d) => live && setDismissed(d));
+    setDismissed(null);
+    if (userId !== null) isSoloWritingDismissed(userId).then((d) => live && setDismissed(d));
     return () => {
       live = false;
     };
-  }, []);
+  }, [userId]);
 
   // Until the choice is read, say nothing rather than flash a notice that is about to go.
   if (dismissed !== false) return null;
@@ -56,7 +59,7 @@ export function SoloWriting({ precheck, onFindSchool }: SoloWritingProps) {
           accessibilityRole="button"
           accessibilityLabel={t('today.dismiss')}
           onPress={() => {
-            void dismissSoloWriting();
+            if (userId !== null) void dismissSoloWriting(userId);
             setDismissed(true);
           }}
           hitSlop={6}

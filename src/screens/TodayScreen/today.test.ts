@@ -1,5 +1,5 @@
 import type { UnitSummary } from '../../api/types';
-import { nextUnit, pickCourseId } from './today';
+import { nextUnit, pickCourseId, greetingName } from './today';
 
 const unit = (position: number, status: UnitSummary['status']): UnitSummary => ({
   id: `u${position}`,
@@ -33,5 +33,18 @@ describe('pickCourseId', () => {
     expect(pickCourseId(['a', 'b'], 'gone')).toBe('a');
     expect(pickCourseId(['a', 'b'], null)).toBe('a');
     expect(pickCourseId([], null)).toBeNull();
+  });
+});
+
+describe('greetingName (platform plan 91, 1.4.8)', () => {
+  it('greets by the name the learner gave', () => {
+    expect(greetingName('Ученик B', 'live-91-b@example.test')).toBe('Ученик B');
+  });
+  it('falls back to the address until the name is read or when there is none', () => {
+    expect(greetingName(undefined, 'live-91-b@example.test')).toBe('live-91-b');
+    expect(greetingName('  ', 'live-91-b@example.test')).toBe('live-91-b');
+  });
+  it('is nobody without either', () => {
+    expect(greetingName(null, null)).toBeNull();
   });
 });
