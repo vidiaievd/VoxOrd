@@ -8,7 +8,11 @@ import { createNativeRecorder, type Capture, type RecorderPort } from '../../ser
 export interface TakeButtonProps {
   /** A take is being heard; the button waits. */
   sending: boolean;
-  onCapture: (capture: Capture) => void;
+  /**
+   * Hands the take over. The take's file lives until the returned promise settles: closing the
+   * recorder deletes every take file, so the upload must have read it first.
+   */
+  onCapture: (capture: Capture) => void | Promise<void>;
   /** For tests: a microphone that is not the phone's. */
   createPort?: () => RecorderPort;
 }
@@ -70,7 +74,8 @@ export function TakeButton({
     try {
       const capture = await active.stop();
       setRecording(false);
-      if (capture !== null) onCapture(capture);
+      // Close only after the take is sent: `close` deletes the file the upload reads (plan 91, 1.8-98).
+      if (capture !== null) await onCapture(capture);
     } finally {
       active.close();
       port.current = null;

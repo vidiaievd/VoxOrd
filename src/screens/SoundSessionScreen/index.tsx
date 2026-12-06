@@ -200,9 +200,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
           ) : null}
           <TakeButton
             sending={s.phase === 'sending'}
-            onCapture={c => {
-              void s.sendTake(c);
-            }}
+            onCapture={c => s.sendTake(c)}
           />
         </View>
       ) : null}
