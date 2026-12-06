@@ -37,6 +37,17 @@ export const isFramed = (step: SessionStep): boolean =>
 export const pairNow = (step: SessionStep): string | null =>
   step.phase === 'drill' && step.element.kind === 'pair' ? step.say : null;
 
+/**
+ * The one word a take is judged on — what the verdict draws beside the word alone (platform plan 91,
+ * П-24). A phrase has none: its line is heard as a whole.
+ */
+export function takeWord(step: SessionStep | null): string | null {
+  if (step === null) return null;
+  if (step.phase === 'diagnostic') return step.word;
+  if (step.element.kind === 'phrase') return null;
+  return step.say ?? (step.element.kind === 'word' ? step.element.word : null);
+}
+
 export type EventLine =
   | 'sound_failed'
   | 'sound_passed'

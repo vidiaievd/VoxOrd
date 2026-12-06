@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 
+import type { TrainerReference } from '../../api/pronunciationTrainer';
 import { getSessionWordReference } from '../../api/soundSession';
+
+/** The word alone with its waveform and sounds — what the verdict draws (platform plan 91, П-24). */
+export type WordReference = Extract<TrainerReference, { status: 'ok' }>;
 
 /*
  * The «Слово» button of a pronunciation session (platform plan 91, П-23, OQ-143 (б)): beside the
@@ -10,14 +14,14 @@ import { getSessionWordReference } from '../../api/soundSession';
  */
 
 /** One read per (session, word) while the app runs: a signed link lives longer than a session. */
-const cache = new Map<string, Promise<string | null>>();
+const cache = new Map<string, Promise<WordReference | null>>();
 
-function clipOf(attemptId: string, word: string): Promise<string | null> {
+function referenceOf(attemptId: string, word: string): Promise<WordReference | null> {
   const key = `${attemptId}|${word}`;
   let pending = cache.get(key);
   if (!pending) {
     pending = getSessionWordReference(attemptId, word).then(
-      ref => (ref.status === 'ok' ? ref.clipUrl : null),
+      ref => (ref.status === 'ok' ? ref : null),
       () => {
         cache.delete(key);
         return null;
@@ -27,6 +31,9 @@ function clipOf(attemptId: string, word: string): Promise<string | null> {
   }
   return pending;
 }
+
+const clipOf = (attemptId: string, word: string): Promise<string | null> =>
+  referenceOf(attemptId, word).then(ref => ref?.clipUrl ?? null);
 
 /** Test seam: forget what was read. */
 export function resetWordClips(): void {
@@ -64,4 +71,28 @@ export function useWordClips(attemptId: string | null, words: readonly string[])
   }, [attemptId, asked]);
 
   return read !== null && read.key === asked ? read.clips : NONE;
+}
+
+/**
+ * The word alone of one word, read through the same cache as the «Слово» button: after a verdict
+ * it is usually there already. Null while unknown, on `none` and on a failure.
+ */
+export function useWordReference(attemptId: string | null, word: string | null): WordReference | null {
+  const [read, setRead] = useState<{ key: string; ref: WordReference | null } | null>(null);
+  const key = attemptId === null || word === null ? null : `${attemptId}|${word}`;
+
+  useEffect(() => {
+    if (attemptId === null || word === null || key === null) return;
+    let alive = true;
+    referenceOf(attemptId, word)
+      .then(ref => {
+        if (alive) setRead({ key, ref });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [attemptId, word, key]);
+
+  return read !== null && read.key === key ? read.ref : null;
 }

@@ -934,9 +934,19 @@ export const en: Translations = {
       record: 'Record',
       stop: 'Stop',
       recording: 'Recording…',
-      hearing: 'Listening to you…',
+      hearing: 'Checking…',
       micDenied: 'The microphone is blocked. Allow it in the phone settings and try again.',
       micMissing: 'No microphone found.',
+      speak: 'Speak',
+      listening: 'Listening…',
+      autoStop: 'Recording stops by itself when you go quiet.',
+      nothingHeard: 'Nothing heard — the take was not sent and did not count.',
+    },
+    compare: {
+      reference: 'Reference',
+      yours: 'You',
+      hint: 'Tap a wave to hear it.',
+      hintSounds: 'Tap a wave to hear it all; tap a sound to hear it in the reference, then in yours.',
     },
     notice: {
       uploadFailed: 'The recording did not upload. Try again.',
@@ -987,6 +997,7 @@ export const en: Translations = {
       again: 'Another session',
       empty: 'No sound was practised this time.',
       cardsNote: 'Ratings are on your sound cards now.',
+      dayDone: 'That\'s all for today — the next session is tomorrow.',
     },
     broken: {
       title: 'Something is off with this session',

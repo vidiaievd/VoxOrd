@@ -10,9 +10,10 @@
  *   - no voice within `NO_SPEECH_MS` → `silent` (the take is thrown away, nothing is sent);
  *   - `MAX_TAKE_MS` whatever is heard → `stop` (a room that never goes quiet).
  *
- * The pause inside a word (the closure of *kk*, ~150 ms) is far below 0.8 s. For sentences the
- * silence would have to be looked at again — the trainer says words. Thresholds live here only;
- * the web keeps its own copy (`ssz-platform-web/.../pronunciation-trainer/auto-stop.ts`).
+ * The pause inside a word (the closure of *kk*, ~150 ms) is far below 0.8 s. A take of the
+ * pronunciation session is a carrier frame («Nå sier jeg … igjen.»), with pauses between its words:
+ * it waits longer (`FRAME_TIMING`, platform plan 91, П-24). Thresholds live here only; the web keeps
+ * its own copy (`ssz-platform-web/.../pronunciation-trainer/auto-stop.ts`).
  * ────────────────────────────────────────────────────────────────────── */
 
 /** How often the screen reads the level — the native meter's own pace. */
@@ -30,12 +31,38 @@ const NOISE_CAP = 0.5;
 
 export type AutoStopVerdict = 'go' | 'stop' | 'silent';
 
+/** The waits a take is judged by; the trainer's word by default. */
+export interface AutoStopTiming {
+  silenceAfterSpeechMs: number;
+  noSpeechMs: number;
+  maxTakeMs: number;
+}
+
+export const WORD_TIMING: AutoStopTiming = {
+  silenceAfterSpeechMs: SILENCE_AFTER_SPEECH_MS,
+  noSpeechMs: NO_SPEECH_MS,
+  maxTakeMs: MAX_TAKE_MS,
+};
+
+/**
+ * A sentence of the pronunciation session: the learner may pause before the word practised, and
+ * the frame takes 2–3 s — so a longer pause and a longer ceiling.
+ */
+export const FRAME_TIMING: AutoStopTiming = {
+  silenceAfterSpeechMs: 1600,
+  noSpeechMs: 7000,
+  maxTakeMs: 15000,
+};
+
 export interface AutoStop {
   /** One reading of the level, `atMs` since the take began. */
   feed(level: number, atMs: number): AutoStopVerdict;
+  /** Voice has been heard in this take — «listening» instead of «speak». */
+  heard(): boolean;
 }
 
-export function createAutoStop(): AutoStop {
+export function createAutoStop(timing: AutoStopTiming = WORD_TIMING): AutoStop {
+  const { silenceAfterSpeechMs, noSpeechMs, maxTakeMs } = timing;
   let noise: number | null = null;
   const calibration: number[] = [];
   /** When the current run of voice began; null — not in voice now. */
@@ -44,8 +71,9 @@ export function createAutoStop(): AutoStop {
   let lastVoiceAt = 0;
 
   return {
+    heard: () => spoke,
     feed(level, atMs) {
-      if (atMs >= MAX_TAKE_MS) return spoke ? 'stop' : 'silent';
+      if (atMs >= maxTakeMs) return spoke ? 'stop' : 'silent';
       if (noise === null) {
         if (atMs < CALIBRATE_MS) {
           calibration.push(level);
@@ -62,8 +90,8 @@ export function createAutoStop(): AutoStop {
       } else {
         runFrom = null;
       }
-      if (spoke && atMs - lastVoiceAt >= SILENCE_AFTER_SPEECH_MS) return 'stop';
-      if (!spoke && atMs >= NO_SPEECH_MS) return 'silent';
+      if (spoke && atMs - lastVoiceAt >= silenceAfterSpeechMs) return 'stop';
+      if (!spoke && atMs >= noSpeechMs) return 'silent';
       return 'go';
     },
   };

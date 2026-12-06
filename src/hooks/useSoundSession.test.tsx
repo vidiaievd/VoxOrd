@@ -240,4 +240,44 @@ describe('useSoundSession', () => {
     expect(h.current.phase).toBe('step');
     expect(h.current.refusal).toBeNull();
   });
+
+  it('keeps the take for the verdict until «Next», with the server\'s peaks and the step\'s word (plan 91, П-24)', async () => {
+    const api = makeApi({ settle: jest.fn(async () => ({ peaks: [0.2, 0.9], durationMs: 2400 })) });
+    const h = await render(api);
+    await act(async () => h.current.start());
+    await act(async () => h.current.sendTake({ ...capture, envelope: [0.5] }));
+    expect(h.current.recording).toEqual({ path: '/c/t.m4a', totalMs: 2400, peaks: [0.2, 0.9], word: 'kyss' });
+    await act(async () => h.current.next());
+    expect(h.current.recording).toBeNull();
+  });
+
+  it('falls back to the recorder\'s envelope when media-service gave no peaks', async () => {
+    const api = makeApi();
+    const h = await render(api);
+    await act(async () => h.current.start());
+    await act(async () => h.current.sendTake({ ...capture, seconds: 2.5, envelope: [0.5, 0.1] }));
+    expect(h.current.recording).toMatchObject({ totalMs: 2500, peaks: [0.5, 0.1] });
+  });
+
+  it('«one more session» goes straight to the new step; a refusal stays on the result (plan 91, 1.8-102)', async () => {
+    const api = makeApi({ start: jest.fn(async () => ({ session: session({ phase: 'done', step: null }), budget: null })) });
+    const h = await render(api);
+    await act(async () => h.current.start());
+    await act(async () => h.current.finish());
+    expect(h.current.phase).toBe('result');
+
+    (api.start as jest.Mock).mockRejectedValueOnce(refuse(422, { code: 'SESSION_LIMIT' }));
+    await act(async () => h.current.again('nb:kj'));
+    expect(api.start).toHaveBeenLastCalledWith('nb', 'nb:kj');
+    expect(h.current.phase).toBe('result');
+    expect(h.current.result).not.toBeNull();
+    expect(h.current.againStatus).toMatchObject({ state: 'refused', refusal: { code: 'SESSION_LIMIT' } });
+
+    (api.start as jest.Mock).mockResolvedValueOnce({ session: session({ attemptId: 'a2' }), budget: null });
+    await act(async () => h.current.again());
+    expect(h.current.phase).toBe('step');
+    expect(h.current.result).toBeNull();
+    expect(h.current.againStatus).toBeNull();
+    expect(api.items).toHaveBeenLastCalledWith('a2', 'uk');
+  });
 });

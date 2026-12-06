@@ -59,6 +59,8 @@ export interface PlayRequest {
   fromMs?: number;
   toMs?: number;
   speed: number;
+  /** The stretch played to its end (not stopped, not replaced) — the next one may follow. */
+  onEnd?: () => void;
 }
 
 export interface WavePlayer {
@@ -153,9 +155,13 @@ export function useWavePlayer(makeSound: WaveSoundFactory = nativeSound): WavePl
 
           if (fromMs > 0) s.setCurrentTime(fromMs / 1000);
           setLoading(false);
-          s.play(() => {
-            if (mine === seq.current) stop();
-          });
+          /** The stretch is over by itself: free the player, then whatever follows. */
+          const ended = () => {
+            if (mine !== seq.current) return;
+            stop();
+            request.onEnd?.();
+          };
+          s.play(ended);
           // Android starts a paused player on `setSpeed`: set only once it plays (useNarration).
           if (speed !== 1) s.setSpeed(speed);
           let startedAt = Date.now();
@@ -167,7 +173,7 @@ export function useWavePlayer(makeSound: WaveSoundFactory = nativeSound): WavePl
               if (mine !== seq.current) return;
               const at = seconds * 1000 - fromMs;
               if (lengthMs !== null && at >= lengthMs) {
-                stop();
+                ended();
                 return;
               }
               const expected = cursorAt(0, startedAt, Date.now(), speed, lengthMs ?? Number.POSITIVE_INFINITY);

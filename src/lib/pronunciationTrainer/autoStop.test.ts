@@ -1,10 +1,9 @@
-import { createAutoStop, MAX_TAKE_MS, NO_SPEECH_MS, SILENCE_AFTER_SPEECH_MS, type AutoStopVerdict } from './autoStop';
+import { createAutoStop, FRAME_TIMING, MAX_TAKE_MS, NO_SPEECH_MS, SILENCE_AFTER_SPEECH_MS, type AutoStopVerdict } from './autoStop';
 
 const STEP = 90;
 
 /** Feeds `segments` of a level at the recorder's pace; the verdict of each reading, and when the first non-`go` came. */
-function play(segments: Array<{ ms: number; level: number }>) {
-  const auto = createAutoStop();
+function play(segments: Array<{ ms: number; level: number }>, auto = createAutoStop()) {
   let at = 0;
   for (const { ms, level } of segments) {
     const end = at + ms;
@@ -72,5 +71,44 @@ describe('createAutoStop (plan 95, step 13a)', () => {
     ]);
     expect(r).toEqual({ verdict: 'stop', atMs: expect.any(Number) });
     expect(r.atMs).toBeGreaterThanOrEqual(MAX_TAKE_MS);
+  });
+});
+
+describe('createAutoStop with the session frame (plan 91, П-24)', () => {
+  it('waits out the pause before the word of a carrier frame', () => {
+    const r = play(
+      [
+        { ms: 400, level: 0.1 },
+        { ms: 700, level: 0.7 }, // «Nå sier jeg»
+        { ms: 1_100, level: 0.1 }, // the learner looks at the word
+        { ms: 900, level: 0.7 }, // «… igjen»
+        { ms: 1_000, level: 0.1 },
+      ],
+      createAutoStop(FRAME_TIMING),
+    );
+    expect(r.verdict).toBe('go');
+  });
+
+  it('stops once the frame is over and the room is quiet', () => {
+    const r = play(
+      [
+        { ms: 400, level: 0.1 },
+        { ms: 2_000, level: 0.7 },
+        { ms: 3_000, level: 0.1 },
+      ],
+      createAutoStop(FRAME_TIMING),
+    );
+    expect(r.verdict).toBe('stop');
+    expect(r.atMs).toBeGreaterThanOrEqual(2_400 + FRAME_TIMING.silenceAfterSpeechMs - 90);
+  });
+
+  it('says when voice has been heard', () => {
+    const auto = createAutoStop(FRAME_TIMING);
+    play([{ ms: 600, level: 0.1 }], auto);
+    expect(auto.heard()).toBe(false);
+    auto.feed(0.8, 700);
+    auto.feed(0.8, 790);
+    auto.feed(0.8, 880);
+    expect(auto.heard()).toBe(true);
   });
 });

@@ -123,4 +123,27 @@ describe('useWavePlayer', () => {
     act(() => renderer.unmount());
     expect(s.calls).toEqual(['stop', 'release']);
   });
+
+  it('says when a stretch played to its end, not when it was stopped (plan 91, П-24)', async () => {
+    const s = fakeSound();
+    const { player } = mount(s.factory);
+    const onEnd = jest.fn();
+    await act(async () => {
+      await player().play({ key: 'try', url: 'u', fromMs: 800, toMs: 1000, speed: 1, onEnd });
+    });
+    s.setAt(1.01);
+    act(() => {
+      jest.advanceTimersByTime(POLL_MS);
+    });
+    expect(onEnd).toHaveBeenCalledTimes(1);
+
+    const stopped = jest.fn();
+    await act(async () => {
+      await player().play({ key: 'reference', url: 'u', speed: 1, onEnd: stopped });
+    });
+    act(() => player().stop());
+    act(() => s.end());
+    expect(stopped).not.toHaveBeenCalled();
+  });
 });
+

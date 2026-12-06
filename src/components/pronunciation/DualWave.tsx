@@ -11,7 +11,9 @@ import { normalise, type SoundMark } from '../../lib/pronunciationTrainer/waves'
  * The reference above, the learner's try below, both from 0 on the same scale — `scaleMs` is
  * the width, so a longer sound is a longer wave (*takk* against *tak*). Sounds are marked on
  * their starts with the NB Uttale symbol; a weak sound of the try is banded. A tap on a wave
- * plays it, and while it plays a cursor runs along it (`position`, ms into the wave).
+ * plays it, and while it plays a cursor runs along it (`position`, ms into the wave). With
+ * `onPlaySound` a sound's symbol is a button of its own (the pronunciation session, platform plan
+ * 91, П-24: that sound, in both waves).
  * ────────────────────────────────────────────────────────────────────── */
 
 export interface WaveTrack {
@@ -33,12 +35,23 @@ export interface DualWaveProps {
   onPlay: (key: string) => void;
   /** A wave cannot be played now (recording, checking). */
   disabled?: boolean;
+  /** A tap on a sound's symbol; without it the symbols are only labels. */
+  onPlaySound?: (trackKey: string, mark: SoundMark) => void;
 }
 
 const WAVE_HEIGHT = 56;
 const GRID_MS = 100;
 
-export function DualWave({ reference, attempt, scaleMs, playing, position, onPlay, disabled = false }: DualWaveProps) {
+export function DualWave({
+  reference,
+  attempt,
+  scaleMs,
+  playing,
+  position,
+  onPlay,
+  disabled = false,
+  onPlaySound,
+}: DualWaveProps) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const [width, setWidth] = useState(0);
@@ -56,6 +69,7 @@ export function DualWave({ reference, attempt, scaleMs, playing, position, onPla
             playing={playing === track.key}
             position={position}
             onPlay={() => onPlay(track.key)}
+            onPlaySound={onPlaySound === undefined ? undefined : mark => onPlaySound(track.key, mark)}
             disabled={disabled}
             tint={row === 0 ? colors.accentBase : colors.text}
             styles={styles}
@@ -75,6 +89,7 @@ function WaveRow({
   playing,
   position,
   onPlay,
+  onPlaySound,
   disabled,
   tint,
   styles,
@@ -86,6 +101,7 @@ function WaveRow({
   playing: boolean;
   position: Animated.Value;
   onPlay: () => void;
+  onPlaySound?: (mark: SoundMark) => void;
   disabled: boolean;
   tint: string;
   styles: ReturnType<typeof makeStyles>;
@@ -170,7 +186,20 @@ function WaveRow({
       {track.marks.length > 0 && width > 0 ? (
         <View style={styles.symbols}>
           {track.marks.map(m =>
-            m.symbol === '' ? null : (
+            m.symbol === '' ? null : onPlaySound !== undefined ? (
+              <Pressable
+                key={`sym-${m.atMs}`}
+                accessibilityRole="button"
+                accessibilityLabel={m.symbol}
+                disabled={disabled}
+                hitSlop={8}
+                onPress={() => onPlaySound(m)}
+                testID={`sound-${track.key}-${m.atMs}`}
+                style={[styles.symbolButton, { left: Math.min(width - 14, Math.max(0, m.atMs * pxPerMs + 2)) }]}
+              >
+                <Text style={[styles.symbolText, m.weak && styles.symbolWeak]}>{m.symbol}</Text>
+              </Pressable>
+            ) : (
               <Text
                 key={`sym-${m.atMs}`}
                 style={[
@@ -210,6 +239,8 @@ const makeStyles = (colors: ColorScheme) =>
     },
     symbols: { height: 18 },
     symbol: { position: 'absolute', top: 0, fontSize: 13, color: colors.neutral400 },
+    symbolButton: { position: 'absolute', top: 0 },
+    symbolText: { fontSize: 13, color: colors.neutral400 },
     symbolWeak: { color: colors.accentBase, fontWeight: '700', textDecorationLine: 'underline' },
     scale: { fontSize: 11, color: colors.neutral600, alignSelf: 'flex-end' },
   });

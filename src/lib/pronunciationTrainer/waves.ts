@@ -120,3 +120,36 @@ export function cursorAt(
   const moved = polledMs + Math.max(0, now - polledAt) * speed;
   return Math.min(lengthMs, Math.max(0, moved));
 }
+
+/* ── A sound in both waves (platform plan 91, П-24) ───────────────────── */
+
+/** A sound alone is too short to hear: its stretch is widened this much on each side. */
+export const SOUND_PAD_MS = 60;
+
+/**
+ * The same sound on the other wave. When both name the same sounds in the same order — by place;
+ * else the same symbol by its count (the second «e» against the second «e»). Null when the other
+ * wave has no such sound: a learner who swallowed it, or a reference without its sounds.
+ */
+export function matchingMark(
+  from: readonly SoundMark[],
+  mark: SoundMark,
+  other: readonly SoundMark[],
+): SoundMark | null {
+  const index = from.indexOf(mark);
+  if (index < 0) return null;
+  const sameOrder = from.length === other.length && from.every((m, i) => m.symbol === other[i]?.symbol);
+  if (sameOrder) return other[index] ?? null;
+  const nth = from.slice(0, index).filter(m => m.symbol === mark.symbol).length;
+  return other.filter(m => m.symbol === mark.symbol)[nth] ?? null;
+}
+
+/**
+ * Where a sound is in its file: `offsetMs` is where the drawn wave begins in the file (the try's
+ * cut, 0 for the reference), padded and kept inside `[offsetMs, offsetMs + lengthMs]`.
+ */
+export function soundSpan(mark: SoundMark, offsetMs: number, lengthMs: number): Span {
+  const fromMs = Math.max(offsetMs, offsetMs + mark.atMs - SOUND_PAD_MS);
+  const toMs = Math.min(offsetMs + lengthMs, offsetMs + mark.atMs + mark.durationMs + SOUND_PAD_MS);
+  return { fromMs, toMs: Math.max(fromMs + 1, toMs) };
+}

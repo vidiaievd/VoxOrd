@@ -13,12 +13,21 @@ import { resetSoundNames } from './useSoundNames';
 
 let mockHook: Record<string, unknown>;
 const mockStart = jest.fn();
+const mockAgain = jest.fn();
 
 jest.mock('../../api/soundSession', () => ({ getSoundCard: jest.fn() }));
 jest.mock('../../hooks/useSoundSession', () => ({ useSoundSession: () => mockHook }));
 jest.mock('./TakeButton', () => ({ TakeButton: () => null }));
 jest.mock('./ClipButtons', () => ({ ClipButtons: () => null }));
 jest.mock('./MelodyChart', () => ({ MelodyChart: () => null }));
+jest.mock('./useTakeRecorder', () => ({
+  useTakeRecorder: () => ({ recording: false, heard: false, levels: [], mic: null, silent: false }),
+}));
+jest.mock('./useWordClips', () => ({ useWordClips: () => ({}), useWordReference: () => null }));
+jest.mock('./TakeComparison', () => {
+  const { Text: T } = jest.requireActual('react-native');
+  return { TakeComparison: ({ recording }: { recording: { word: string } | null }) => <T>{`comparison:${recording?.word}`}</T> };
+});
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaView: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -68,10 +77,13 @@ const hook = (over: Record<string, unknown> = {}) => ({
   clips: [],
   instruction: null,
   take: null,
+  recording: null,
   notice: null,
   refusal: null,
   result: null,
+  againStatus: null,
   start: mockStart,
+  again: mockAgain,
   sendTake: jest.fn(),
   next: jest.fn(),
   finish: jest.fn(),
@@ -100,6 +112,7 @@ const CARDS: Record<string, { title: string; ipa: string }> = {
 
 beforeEach(() => {
   mockStart.mockReset();
+  mockAgain.mockReset();
   resetSoundNames();
   mockCard.mockReset();
   // A card stays on its way unless a test answers it (`answerCards`): no update lands after a test.
@@ -209,5 +222,67 @@ describe('SoundSessionScreen', () => {
     expect(text).toContain('Звук kj [ç]');
     // A card that failed leaves the family.
     expect(text).toContain('soundSession.result.weak: Звук ø [ø œ], y');
+  });
+
+  const verdictTake = (over: Record<string, unknown> = {}) => ({
+    outcome: 'judged',
+    reason: null,
+    verdict: { measured: true, passed: false, key: 'KJ:major' },
+    feedback: { summary: '', items: [], words: [] },
+    toneme: null,
+    events: [],
+    session: session(),
+    ...over,
+  });
+  const recording = { path: '/cache/take-1.m4a', totalMs: 2400, peaks: [0.1, 0.5], word: 'kyss' };
+
+  it('sets the take against the word alone after a verdict (plan 91, П-24)', () => {
+    mockHook = hook({ phase: 'verdict', session: session(), take: verdictTake(), recording });
+    expect(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).text).toContain('comparison:kyss');
+  });
+
+  it('leaves a toneme to its melodies, and a phrase without a comparison', () => {
+    const melody = { stepMs: 10, learner: [], reference: [] };
+    mockHook = hook({
+      phase: 'verdict',
+      session: session(),
+      take: verdictTake({ toneme: { tone: 2, verdict: 'other_tone', melody } }),
+      recording,
+    });
+    expect(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).text).not.toContain('comparison');
+    mockHook = hook({ phase: 'verdict', session: session(), take: verdictTake(), recording: { ...recording, word: null } });
+    expect(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).text).not.toContain('comparison');
+  });
+
+  const result = {
+    score: 80,
+    doneReason: 'finished',
+    sounds: [{ atomId: 'nb:kj', status: 'passed', passes: 2, fails: 0, rating: 'GOOD' }],
+    diagnosticWeak: [],
+    flagged: [],
+  };
+
+  it('starts one more session straight from the result (plan 91, 1.8-102)', () => {
+    mockHook = hook({ phase: 'result', session: session(), result });
+    const { tree } = draw(<SoundSessionScreen atomId="nb:kj" onBack={() => undefined} onOpenCard={() => undefined} />);
+    act(() => tree.root.find(n => n.props.label === 'soundSession.result.again').props.onPress());
+    expect(mockAgain).toHaveBeenCalledWith('nb:kj');
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  it('says the day is done instead of the button once the day\'s sessions are spent', () => {
+    const refusal = { status: 422, code: 'SESSION_LIMIT', retryAfterMs: null, takeIndex: null };
+    mockHook = hook({ phase: 'result', session: session(), result, againStatus: { state: 'refused', refusal } });
+    const { tree, text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(text).toContain('soundSession.result.dayDone');
+    expect(tree.root.findAll(n => n.props.label === 'soundSession.result.again')).toHaveLength(0);
+  });
+
+  it('keeps the button under another refusal, with its reason', () => {
+    const refusal = { status: 422, code: 'POOL_EMPTY', retryAfterMs: null, takeIndex: null };
+    mockHook = hook({ phase: 'result', session: session(), result, againStatus: { state: 'refused', refusal } });
+    const { tree, text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(text).toContain('soundSession.refused.POOL_EMPTY');
+    expect(tree.root.findAll(n => n.props.label === 'soundSession.result.again').length).toBeGreaterThan(0);
   });
 });

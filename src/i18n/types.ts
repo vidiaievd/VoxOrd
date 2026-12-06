@@ -927,6 +927,16 @@ export interface Translations {
       hearing: string;
       micDenied: string;
       micMissing: string;
+      speak: string;
+      listening: string;
+      autoStop: string;
+      nothingHeard: string;
+    };
+    compare: {
+      reference: string;
+      yours: string;
+      hint: string;
+      hintSounds: string;
     };
     notice: {
       uploadFailed: string;
@@ -977,6 +987,7 @@ export interface Translations {
       again: string;
       empty: string;
       cardsNote: string;
+      dayDone: string;
     };
     broken: {
       title: string;

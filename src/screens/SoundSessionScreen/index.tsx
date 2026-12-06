@@ -1,14 +1,17 @@
 import React from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, View } from 'react-native';
-import type { SessionResult, SoundSession, TakeResult } from '../../api/soundSession';
+import type { SessionResult, SoundRefusal, SoundSession, TakeResult } from '../../api/soundSession';
+import type { TakeRecording } from '../../hooks/useSoundSession';
 import { Button, Overline, PressableScale, SubScreen } from '../../components/ui';
 import { useSoundSession, type TakeNotice } from '../../hooks/useSoundSession';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { radii } from '../../theme/spacing';
 import { ClipButtons } from './ClipButtons';
-import { useWordClips } from './useWordClips';
+import { useWordClips, useWordReference } from './useWordClips';
+import { TakeComparison } from './TakeComparison';
+import { useTakeRecorder } from './useTakeRecorder';
 import { MelodyChart } from './MelodyChart';
 import {
   eventLine,
@@ -47,6 +50,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
     session?.attemptId ?? null,
     s.clips.map(c => c.word),
   );
+  const recorder = useTakeRecorder({ onCapture: c => s.sendTake(c) });
 
   const card = {
     backgroundColor: colors.surface,
@@ -135,7 +139,16 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
   }
 
   if (s.phase === 'result' && s.result !== null) {
-    return frame(<ResultCard result={s.result} onAgain={s.reset} onOpenCard={onOpenCard} />);
+    return frame(
+      <ResultCard
+        result={s.result}
+        again={s.againStatus}
+        onAgain={() => {
+          void s.again(atomId);
+        }}
+        onOpenCard={onOpenCard}
+      />,
+    );
   }
 
   if (session === null) return null;
@@ -204,16 +217,15 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
               {noticeText(s.notice)}
             </Text>
           ) : null}
-          <TakeButton
-            sending={s.phase === 'sending'}
-            onCapture={c => s.sendTake(c)}
-          />
+          <TakeButton sending={s.phase === 'sending'} recorder={recorder} />
         </View>
       ) : null}
 
       {s.phase === 'verdict' && s.take !== null ? (
         <VerdictCard
           take={s.take}
+          attemptId={session.attemptId}
+          recording={s.recording}
           last={session.phase === 'done' || s.take.outcome === 'stopped'}
           onNext={() => {
             void s.next();
@@ -339,15 +351,22 @@ function StepPrompt({ session }: { session: SoundSession }) {
 
 function VerdictCard({
   take,
+  attemptId,
+  recording,
   last,
   onNext,
 }: {
   take: TakeResult;
+  attemptId: string;
+  recording: TakeRecording | null;
   last: boolean;
   onNext: () => void;
 }) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
+  // The toneme has its melodies; a phrase has no one word to set against the word alone.
+  const word = take.toneme === null ? recording?.word ?? null : null;
+  const reference = useWordReference(word === null ? null : attemptId, word);
   const v = take.verdict;
   const headline =
     v === null || !v.measured || v.passed === null
@@ -388,6 +407,9 @@ function VerdictCard({
         <Text style={[typography.secondary, { color: colors.neutral400 }]}>{toneText}</Text>
       ) : null}
       {take.toneme !== null ? <MelodyChart melody={take.toneme.melody} /> : null}
+      {word !== null ? (
+        <TakeComparison recording={recording} reference={reference} words={take.feedback?.words ?? []} />
+      ) : null}
       {fb !== null && (fb.summary !== '' || fb.items.length > 0) ? (
         <View style={{ gap: 6 }}>
           {fb.summary !== '' ? (
@@ -415,10 +437,12 @@ function VerdictCard({
 
 function ResultCard({
   result,
+  again,
   onAgain,
   onOpenCard,
 }: {
   result: SessionResult;
+  again: { state: 'starting' } | { state: 'refused'; refusal: SoundRefusal } | null;
   onAgain: () => void;
   onOpenCard: (atomId: string) => void;
 }) {
@@ -477,13 +501,32 @@ function ResultCard({
           {t('soundSession.result.weak')}: {result.diagnosticWeak.map(soundName).join(', ')}
         </Text>
       ) : null}
-      <Button
-        block
-        size={48}
-        variant="secondary"
-        label={t('soundSession.result.again')}
-        onPress={onAgain}
-      />
+      {again?.state === 'refused' && again.refusal.code === 'SESSION_LIMIT' ? (
+        // The day's sessions are spent (1.8-102): no button that can only be refused.
+        <Text accessibilityRole="alert" style={[typography.body, { color: colors.text }]}>
+          {t('soundSession.result.dayDone')}
+        </Text>
+      ) : (
+        <>
+          {again?.state === 'refused' ? (
+            <Text accessibilityRole="alert" style={[typography.body, { color: colors.text }]}>
+              {again.refusal.code === 'POOL_EMPTY'
+                ? t('soundSession.refused.POOL_EMPTY')
+                : again.refusal.code === 'NOT_AVAILABLE'
+                ? t('soundSession.refused.NOT_AVAILABLE')
+                : t('soundSession.refused.generic')}
+            </Text>
+          ) : null}
+          <Button
+            block
+            size={48}
+            variant="secondary"
+            busy={again?.state === 'starting'}
+            label={t('soundSession.result.again')}
+            onPress={onAgain}
+          />
+        </>
+      )}
     </View>
   );
 }
