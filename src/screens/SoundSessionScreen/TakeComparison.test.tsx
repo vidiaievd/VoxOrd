@@ -133,6 +133,27 @@ describe('TakeComparison (plan 91, П-24)', () => {
     expect(await barsOf({ stepMs: 20, levels: new Array(120).fill(0.5) })).toBeGreaterThanOrEqual(coarse * 4);
   });
 
+  it('without a word alone, the hint promises a sound in the take only', async () => {
+    const hintOf = async (ref: WordReference | null) => {
+      let tree!: ReactTestRenderer.ReactTestRenderer;
+      await act(async () => {
+        tree = ReactTestRenderer.create(
+          <TakeComparison
+            recording={{ path: '/cache/take-1.m4a', totalMs: 2400, peaks: new Array(24).fill(0.5), word: 'kyss' }}
+            reference={ref}
+            words={words}
+            sound={fakeSounds().factory}
+          />,
+        );
+      });
+      const texts = tree.root.findAll(n => typeof n.props.children === 'string').map(n => n.props.children as string);
+      act(() => tree.unmount());
+      return texts;
+    };
+    expect(await hintOf(null)).toContain('soundSession.compare.hintSoundsMine');
+    expect(await hintOf(reference)).toContain('soundSession.compare.hintSounds');
+  });
+
   it('draws nothing with neither a take nor a word alone', () => {
     let tree!: ReactTestRenderer.ReactTestRenderer;
     act(() => {

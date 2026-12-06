@@ -19,6 +19,7 @@ import {
   lowBudget,
   pairNow,
   promptOf,
+  takeWord,
   toneKeyOf,
 } from './soundSessionLogic';
 import { useSoundNames } from './useSoundNames';
@@ -46,10 +47,9 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
   const s = useSoundSession({ language: LANGUAGE, locale: language });
   const soundName = useSoundNames(atomId === undefined ? [] : [atomId]);
   const { session } = s;
-  const wordClips = useWordClips(
-    session?.attemptId ?? null,
-    s.clips.map(c => c.word),
-  );
+  // «Слово» only for the word of this take: on a pair the other side is not said now (1.8-115).
+  const said = takeWord(session?.step ?? null);
+  const wordClips = useWordClips(session?.attemptId ?? null, said === null ? [] : [said]);
   const recorder = useTakeRecorder({ onCapture: c => s.sendTake(c) });
 
   const card = {

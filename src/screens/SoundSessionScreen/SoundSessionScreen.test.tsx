@@ -23,7 +23,11 @@ jest.mock('./MelodyChart', () => ({ MelodyChart: () => null }));
 jest.mock('./useTakeRecorder', () => ({
   useTakeRecorder: () => ({ recording: false, heard: false, levels: [], mic: null, silent: false }),
 }));
-jest.mock('./useWordClips', () => ({ useWordClips: () => ({}), useWordReference: () => null }));
+const mockWordClips = jest.fn((_attemptId: string | null, _words: readonly string[]) => ({}));
+jest.mock('./useWordClips', () => ({
+  useWordClips: (attemptId: string | null, words: readonly string[]) => mockWordClips(attemptId, words),
+  useWordReference: () => null,
+}));
 jest.mock('./TakeComparison', () => {
   const { Text: T } = jest.requireActual('react-native');
   return { TakeComparison: ({ recording }: { recording: { word: string } | null }) => <T>{`comparison:${recording?.word}`}</T> };
@@ -177,6 +181,30 @@ describe('SoundSessionScreen', () => {
     mockHook = hook({ phase: 'refused', refusal: { status: 422, code: 'SESSION_LIMIT', retryAfterMs: null, takeIndex: null } });
     const { tree } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
     expect(tree.root.findAll(n => n.props.label === 'soundSession.refused.retry')).toHaveLength(0);
+  });
+
+  it('asks the word alone only of the word said now — not of the pair\'s other side (1.8-115)', () => {
+    mockWordClips.mockClear();
+    const step: SoundSession['step'] = {
+      phase: 'drill',
+      atomId: 'nb:tone',
+      family: 'tone',
+      elementIndex: 1,
+      element: { kind: 'pair', words: ['gutten', 'jente'], judged: [0, 1] },
+      say: 'jente',
+      sentence: 'Nå sier jeg jente igjen.',
+      fails: 0,
+    };
+    mockHook = hook({
+      phase: 'step',
+      session: session({ step }),
+      clips: [
+        { word: 'gutten', url: 'u1', mimeType: 'audio/mpeg', expiresAt: null },
+        { word: 'jente', url: 'u2', mimeType: 'audio/mpeg', expiresAt: null },
+      ],
+    });
+    draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(mockWordClips).toHaveBeenLastCalledWith('a1', ['jente']);
   });
 
   it('says what the door refused in its own words', () => {

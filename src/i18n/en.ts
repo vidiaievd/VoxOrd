@@ -947,6 +947,7 @@ export const en: Translations = {
       yours: 'You',
       hint: 'Tap a wave to hear it.',
       hintSounds: 'Tap a wave to hear it all; tap a sound to hear it in the reference, then in yours.',
+      hintSoundsMine: 'Tap a wave to hear it all; tap a sound to hear it in your take.',
     },
     notice: {
       uploadFailed: 'The recording did not upload. Try again.',

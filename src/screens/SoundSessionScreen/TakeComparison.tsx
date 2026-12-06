@@ -127,7 +127,12 @@ export function TakeComparison({ recording, reference, words, envelope = null, s
         onPlaySound={refMarks.length > 0 || tryMarks.length > 0 ? playSound : undefined}
       />
       <Text style={[typography.meta, { color: colors.neutral500 }]}>
-        {refMarks.length > 0 || tryMarks.length > 0 ? t('soundSession.compare.hintSounds') : t('soundSession.compare.hint')}
+        {/* A step without a word alone (no reference) plays a sound in the take only: say so. */}
+        {refMarks.length > 0
+          ? t('soundSession.compare.hintSounds')
+          : tryMarks.length > 0
+          ? t('soundSession.compare.hintSoundsMine')
+          : t('soundSession.compare.hint')}
       </Text>
     </View>
   );
