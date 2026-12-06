@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
+import type { StretchCutter } from '../services/audioSlice';
 import { DRIFT_MS, POLL_MS, useWavePlayer, type WavePlayer, type WaveSound, type WaveSoundFactory } from './useWavePlayer';
 
 jest.mock('react-native-sound', () => {
@@ -36,10 +37,10 @@ function fakeSound(durationS = 3, fail = false) {
   return { factory, calls, setAt: (s: number) => (at = s), end: () => end?.(true) };
 }
 
-function mount(factory: WaveSoundFactory) {
+function mount(factory: WaveSoundFactory, cut: StretchCutter | null = null) {
   const ref: { current: WavePlayer | null } = { current: null };
   function Probe() {
-    ref.current = useWavePlayer(factory);
+    ref.current = useWavePlayer(factory, cut);
     return null;
   }
   let renderer!: ReactTestRenderer.ReactTestRenderer;
@@ -66,6 +67,53 @@ describe('useWavePlayer', () => {
     expect(s.calls).toEqual(['load /take.m4a', 'seek 0.8', 'play', 'speed 0.75']);
     expect(player().key).toBe('try');
     expect(player().loading).toBe(false);
+  });
+
+  it('on a phone that cuts, plays the stretch as a file of its own, whole (1.8-108)', async () => {
+    const s = fakeSound(0.27);
+    const cut = jest.fn(async (url: string, from: number, to: number) => `/cache/slice-${url}-${from}-${to}.wav`);
+    const { player } = mount(s.factory, cut);
+    await act(async () => {
+      await player().play({ key: 'try-sound', url: 'take', fromMs: 1140, toMs: 1410, speed: 1 });
+    });
+    expect(cut).toHaveBeenCalledWith('take', 1140, 1410);
+    // No seek and no stop by position: the file is the stretch.
+    expect(s.calls).toEqual(['load /cache/slice-take-1140-1410.wav', 'play']);
+  });
+
+  it('a failed cut plays by position, as before; a whole file is never cut', async () => {
+    const s = fakeSound();
+    const cut = jest.fn(async () => null);
+    const { player } = mount(s.factory, cut);
+    await act(async () => {
+      await player().play({ key: 'try', url: '/take.m4a', fromMs: 800, toMs: 1550, speed: 1 });
+    });
+    expect(s.calls).toEqual(['load /take.m4a', 'seek 0.8', 'play']);
+    cut.mockClear();
+    await act(async () => {
+      await player().play({ key: 'reference', url: 'ref.wav', speed: 1 });
+    });
+    expect(cut).not.toHaveBeenCalled();
+  });
+
+  it('a newer play wins over a cut still on its way', async () => {
+    const s = fakeSound();
+    let finish: (path: string) => void = () => undefined;
+    const cut = jest.fn(() => new Promise<string | null>(resolve => (finish = resolve)));
+    const { player } = mount(s.factory, cut);
+    let first: Promise<boolean> | undefined;
+    act(() => {
+      first = player().play({ key: 'a', url: 'u', fromMs: 0, toMs: 100, speed: 1 });
+    });
+    await act(async () => {
+      await player().play({ key: 'b', url: 'whole.wav', speed: 1 });
+    });
+    await act(async () => {
+      finish('/cache/late.wav');
+      expect(await first).toBe(false);
+    });
+    expect(s.calls).not.toContain('load /cache/late.wav');
+    expect(player().key).toBe('b');
   });
 
   it('stops at the end of the stretch, not of the file', async () => {

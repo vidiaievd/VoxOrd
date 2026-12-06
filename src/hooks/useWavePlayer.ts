@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 import Sound from 'react-native-sound';
 import { cursorAt } from '../lib/pronunciationTrainer/waves';
+import { nativeCutter, type StretchCutter } from '../services/audioSlice';
 
 Sound.setCategory('Playback');
 
@@ -17,6 +18,9 @@ Sound.setCategory('Playback');
  * Between polls nothing crosses the bridge and nothing re-renders.
  *
  * A stretch (`fromMs`–`toMs`) plays only part of a file: the try's word out of the whole take.
+ * On Android the stretch is first cut into a file of its own (`services/audioSlice`, platform
+ * plan 91, 1.8-108) and that file is played whole: stopping by position misses a short stretch
+ * there. A failed cut falls back to playing by position.
  * ────────────────────────────────────────────────────────────────────── */
 
 export const POLL_MS = 50;
@@ -74,7 +78,10 @@ export interface WavePlayer {
   stop(): void;
 }
 
-export function useWavePlayer(makeSound: WaveSoundFactory = nativeSound): WavePlayer {
+export function useWavePlayer(
+  makeSound: WaveSoundFactory = nativeSound,
+  cut: StretchCutter | null = nativeCutter,
+): WavePlayer {
   const [key, setKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [position] = useState(() => new Animated.Value(0));
@@ -105,13 +112,9 @@ export function useWavePlayer(makeSound: WaveSoundFactory = nativeSound): WavePl
 
   useEffect(() => stop, [stop]);
 
-  const play = useCallback(
-    (request: PlayRequest) => {
-      halt();
-      const mine = seq.current;
-      setKey(request.key);
-      setLoading(true);
-      position.setValue(0);
+  /** Load and play one request; `mine` — the play it belongs to (a newer one wins). */
+  const playSound = useCallback(
+    (request: PlayRequest, mine: number) => {
       return new Promise<boolean>(resolve => {
         // The load callback is asynchronous on the device; a stand-in that calls it at once
         // still finds `s` assigned, because the answer is taken up in a microtask.
@@ -186,7 +189,27 @@ export function useWavePlayer(makeSound: WaveSoundFactory = nativeSound): WavePl
         };
       });
     },
-    [halt, makeSound, position, stop],
+    [makeSound, position, stop],
+  );
+
+  const play = useCallback(
+    (asked: PlayRequest) => {
+      halt();
+      const mine = seq.current;
+      setKey(asked.key);
+      setLoading(true);
+      position.setValue(0);
+      const stretch = cut !== null && asked.toMs !== undefined && Number.isFinite(asked.toMs);
+      if (!stretch) return playSound(asked, mine);
+      return cut(asked.url, Math.max(0, asked.fromMs ?? 0), asked.toMs!).then(path => {
+        if (mine !== seq.current) return false;
+        return playSound(
+          path === null ? asked : { ...asked, url: path, fromMs: undefined, toMs: undefined },
+          mine,
+        );
+      });
+    },
+    [cut, halt, playSound, position],
   );
 
   return { key, loading, position, play, stop };
