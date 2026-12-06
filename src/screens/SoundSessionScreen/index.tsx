@@ -408,7 +408,12 @@ function VerdictCard({
       ) : null}
       {take.toneme !== null ? <MelodyChart melody={take.toneme.melody} /> : null}
       {word !== null ? (
-        <TakeComparison recording={recording} reference={reference} words={take.feedback?.words ?? []} />
+        <TakeComparison
+          recording={recording}
+          reference={reference}
+          words={take.feedback?.words ?? []}
+          envelope={take.envelope ?? null}
+        />
       ) : null}
       {fb !== null && (fb.summary !== '' || fb.items.length > 0) ? (
         <View style={{ gap: 6 }}>

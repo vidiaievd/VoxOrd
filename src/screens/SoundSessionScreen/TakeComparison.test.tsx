@@ -2,6 +2,7 @@ import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import type { FeedbackWord } from '../../api/precheck';
 import type { WaveSound, WaveSoundFactory } from '../../hooks/useWavePlayer';
+import { DualWave } from '../../components/pronunciation/DualWave';
 import { TakeComparison } from './TakeComparison';
 import type { WordReference } from './useWordClips';
 
@@ -106,6 +107,30 @@ describe('TakeComparison (plan 91, П-24)', () => {
     // …then the take's (1200 − 60 ms).
     expect(s.played).toEqual(['https://media/kyss.wav@0.04', '/cache/take-1.m4a@1.14']);
     act(() => tree.unmount());
+  });
+
+  it('draws the take from the verdict envelope when there is one, finer than its own peaks (1.8-107)', async () => {
+    const barsOf = async (envelope: { stepMs: number; levels: number[] } | null) => {
+      let tree!: ReactTestRenderer.ReactTestRenderer;
+      await act(async () => {
+        tree = ReactTestRenderer.create(
+          <TakeComparison
+            recording={{ path: '/cache/take-1.m4a', totalMs: 2400, peaks: new Array(24).fill(0.5), word: 'kyss' }}
+            reference={reference}
+            words={words}
+            envelope={envelope}
+            sound={fakeSounds().factory}
+          />,
+        );
+      });
+      const bars = tree.root.findByType(DualWave).props.attempt.peaks.length as number;
+      act(() => tree.unmount());
+      return bars;
+    };
+    const coarse = await barsOf(null);
+    expect(coarse).toBeLessThan(10);
+    // The same span in 20 ms frames: five times as many.
+    expect(await barsOf({ stepMs: 20, levels: new Array(120).fill(0.5) })).toBeGreaterThanOrEqual(coarse * 4);
   });
 
   it('draws nothing with neither a take nor a word alone', () => {

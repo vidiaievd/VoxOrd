@@ -130,6 +130,13 @@ describe('soundSession parsing', () => {
     expect(parseTake({ outcome: 'weird', session })).toBeNull();
   });
 
+  it('reads the take envelope and drops one of another shape (1.8-107)', () => {
+    const envelope = { stepMs: 20, levels: [0, 0.5, 1] };
+    expect(parseTake({ outcome: 'judged', envelope, session })?.envelope).toEqual(envelope);
+    expect(parseTake({ outcome: 'judged', envelope: { stepMs: 20, levels: ['x'] }, session })?.envelope).toBeNull();
+    expect(parseTake({ outcome: 'judged', session })?.envelope).toBeNull();
+  });
+
   it('reads the result and ratings', () => {
     const out = parseResult({
       score: 70,

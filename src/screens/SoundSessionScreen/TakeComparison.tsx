@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import type { FeedbackWord } from '../../api/precheck';
+import type { TakeEnvelope } from '../../api/soundSession';
 import type { TakeRecording } from '../../hooks/useSoundSession';
 import { DualWave, type WaveTrack } from '../../components/pronunciation/DualWave';
 import { useWavePlayer, type PlayRequest, type WaveSoundFactory } from '../../hooks/useWavePlayer';
@@ -25,6 +26,10 @@ import type { WordReference } from './useWordClips';
  * carrier frame — `heardWord` finds the word in what Azure timed), its sounds named and the weak
  * ones banded. A tap on a wave plays it; a tap on a sound plays that sound in the word alone, then
  * in the take. The toneme is not drawn here: its verdict has the two melodies (`MelodyChart`).
+ *
+ * The take's wave is the verdict's envelope (20 ms frames, 1.8-107) when the engine sent one: the
+ * phone's own envelope (100 ms) or media's 100 peaks leave the word a dozen bars against the word
+ * alone's hundred. All are on the axis of the whole recording: the same span cuts the word out.
  * ────────────────────────────────────────────────────────────────────── */
 
 export interface TakeComparisonProps {
@@ -33,11 +38,13 @@ export interface TakeComparisonProps {
   reference: WordReference | null;
   /** What the take's review timed. */
   words: readonly FeedbackWord[];
+  /** The verdict's loudness of the take; null or absent — the recording's own peaks. */
+  envelope?: TakeEnvelope | null;
   /** For tests. */
   sound?: WaveSoundFactory;
 }
 
-export function TakeComparison({ recording, reference, words, sound }: TakeComparisonProps) {
+export function TakeComparison({ recording, reference, words, envelope = null, sound }: TakeComparisonProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const player = useWavePlayer(sound);
@@ -66,7 +73,10 @@ export function TakeComparison({ recording, reference, words, sound }: TakeCompa
       : {
           key: 'try',
           label: t('soundSession.compare.yours'),
-          peaks: slicePeaks(mine.peaks, mine.totalMs, span),
+          peaks:
+            envelope !== null
+              ? slicePeaks(envelope.levels, envelope.levels.length * envelope.stepMs, span)
+              : slicePeaks(mine.peaks, mine.totalMs, span),
           lengthMs: span.toMs - span.fromMs,
           marks: tryMarks,
         };
