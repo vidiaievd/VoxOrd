@@ -177,7 +177,7 @@ describe('SelfCheck (plan 96, П-15)', () => {
     expect(tree.root.findAll((n) => n.props.accessibilityRole === 'link' && typeof n.props.onPress === 'function')).toHaveLength(3);
   });
 
-  it('opens the work in the runner, in its unit', () => {
+  it('opens the work in the runner, in its unit, and Back returns to Today', () => {
     mockSubmissions = withSelf([selfRow(1)]);
     const onNavigate = jest.fn();
     const tree = render(<SelfCheck onNavigate={onNavigate} />);
@@ -190,6 +190,7 @@ describe('SelfCheck (plan 96, П-15)', () => {
       startIndex: 0,
       unitId: 'unit-7',
       courseId: 'course-1',
+      origin: 'today',
     });
   });
 

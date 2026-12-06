@@ -48,13 +48,14 @@ export function SelfCheck({ onNavigate }: SelfCheckProps) {
 
   const open = (s: Submission) => {
     if (!s.unitId || !s.containerId) return;
-    // The exercise alone: Back from the runner lands on its unit.
+    // The exercise alone, to be rated: Back from the runner returns here (plan 91, 1.4.8).
     onNavigate({
       name: 'ExerciseRunner',
       exerciseIds: [s.exerciseId],
       startIndex: 0,
       unitId: s.unitId,
       courseId: s.containerId,
+      origin: 'today',
     });
   };
 

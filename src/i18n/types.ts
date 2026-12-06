@@ -279,7 +279,11 @@ export interface Translations {
       title: string;
       /** Before the body, when the plan has «Check» (`ai.practice`). */
       precheck: string;
+      /** The same on a paid plan (Student+): no «free, a few times a month». */
+      precheckPlan: string;
       body: string;
+      /** The body when a model reviews the hand-in and suggests the rating (`ai.review_advisory`). */
+      bodyAdvisory: string;
       findSchool: string;
     };
     /** A submission's state, as a tag. The engine has two verdicts, so no «partial» or «failed». */

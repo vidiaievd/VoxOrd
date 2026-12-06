@@ -123,9 +123,10 @@ export type Screen =
       sourceLessonId?: string;
       /**
        * Opened from the Practice tab (a rule's review, a mistake): Back returns there rather
-       * than to the unit, and the tab stays Practice.
+       * than to the unit, and the tab stays Practice. Opened from Today's «Self-check» to rate
+       * a work (platform plan 91, 1.4.8): Back returns to Today, and the tab stays Today.
        */
-      origin?: 'unit' | 'practice';
+      origin?: 'unit' | 'practice' | 'today';
     }
   | { name: 'Settings' }
   | { name: 'AppLanguage' }
@@ -194,6 +195,7 @@ export function backTarget(screen: Screen): Screen | null {
       };
     case 'ExerciseRunner':
       if (screen.origin === 'practice') return { name: 'Practice' };
+      if (screen.origin === 'today') return { name: 'Today' };
       return {
         name: 'UnitContents',
         unitId: screen.unitId,

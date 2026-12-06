@@ -165,7 +165,7 @@ describe('SoloWriting', () => {
 
   it('stays quiet until the stored choice is read, then shows and can be closed for good', async () => {
     mockSoloDismissed = false;
-    const tree = render(<SoloWriting userId="u1" precheck={false} onFindSchool={jest.fn()} />);
+    const tree = render(<SoloWriting userId="u1" precheck={false} advisory={false} onFindSchool={jest.fn()} />);
     expect(tree.toJSON()).toBeNull();
     await flush();
     expect(texts(tree)).toContain('Письмо и речь');
@@ -180,43 +180,60 @@ describe('SoloWriting', () => {
   it('is closed per account: another learner on the same phone still sees it', async () => {
     mockSoloDismissed = false;
     mockSoloDismissedBy.clear();
-    const first = render(<SoloWriting userId="a3" precheck={false} onFindSchool={jest.fn()} />);
+    const first = render(<SoloWriting userId="a3" precheck={false} advisory={false} onFindSchool={jest.fn()} />);
     await flush();
     act(() => first.root.findByProps({ accessibilityLabel: 'Скрыть' }).props.onPress());
 
-    const other = render(<SoloWriting userId="b" precheck={false} onFindSchool={jest.fn()} />);
+    const other = render(<SoloWriting userId="b" precheck={false} advisory={false} onFindSchool={jest.fn()} />);
     await flush();
     expect(texts(other)).toContain('Письмо и речь');
 
-    const again = render(<SoloWriting userId="a3" precheck={false} onFindSchool={jest.fn()} />);
+    const again = render(<SoloWriting userId="a3" precheck={false} advisory={false} onFindSchool={jest.fn()} />);
     await flush();
     expect(again.toJSON()).toBeNull();
   });
 
+  // 1.4.8: a Student+ learner was told «Check» is free and never heard of the model's review.
+  it('words a paid plan with the advisory review apart from the free one', async () => {
+    mockSoloDismissed = false;
+    mockSoloDismissedBy.clear();
+    const free = render(<SoloWriting userId="f" precheck advisory={false} onFindSchool={jest.fn()} />);
+    await flush();
+    const freeText = texts(free).join(' ');
+    expect(freeText).toContain('бесплатно');
+    expect(freeText).not.toContain('предложит оценку');
+
+    const plus = render(<SoloWriting userId="p" precheck advisory onFindSchool={jest.fn()} />);
+    await flush();
+    const plusText = texts(plus).join(' ');
+    expect(plusText).not.toContain('бесплатно');
+    expect(plusText).toContain('ИИ разберёт работу и предложит оценку');
+  });
+
   it('says nothing without a signed-in learner', async () => {
     mockSoloDismissed = false;
-    const tree = render(<SoloWriting userId={null} precheck={false} onFindSchool={jest.fn()} />);
+    const tree = render(<SoloWriting userId={null} precheck={false} advisory={false} onFindSchool={jest.fn()} />);
     await flush();
     expect(tree.toJSON()).toBeNull();
   });
 
   it('is a reference, not an offer: «Check» only where the plan has it, nothing to buy (plan 91, 1a.5)', async () => {
     mockSoloDismissed = false;
-    const withCheck = render(<SoloWriting userId="u1" precheck onFindSchool={jest.fn()} />);
+    const withCheck = render(<SoloWriting userId="u1" precheck advisory={false} onFindSchool={jest.fn()} />);
     await flush();
     const shown = texts(withCheck).join('\n');
     expect(shown).toContain('нажмите «Проверить»');
     expect(shown).toContain('сравните работу с ответом автора');
     expect(shown).not.toContain('Подключить');
 
-    const without = render(<SoloWriting userId="u1" precheck={false} onFindSchool={jest.fn()} />);
+    const without = render(<SoloWriting userId="u1" precheck={false} advisory={false} onFindSchool={jest.fn()} />);
     await flush();
     expect(texts(without).join('\n')).not.toContain('Проверить');
   });
 
   it('is not drawn once dismissed', async () => {
     mockSoloDismissed = true;
-    const tree = render(<SoloWriting userId="u1" precheck={false} onFindSchool={jest.fn()} />);
+    const tree = render(<SoloWriting userId="u1" precheck={false} advisory={false} onFindSchool={jest.fn()} />);
     await flush();
     expect(tree.toJSON()).toBeNull();
   });

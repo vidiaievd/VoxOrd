@@ -10,6 +10,11 @@ interface SoloWritingProps {
   userId: string | null;
   /** The learner's own plan carries «Check» before hand-in (`ai.practice`). */
   precheck: boolean;
+  /**
+   * The plan has the model's advisory review (`ai.review_advisory`, Student+ only): the hand-in is
+   * reviewed, and «Check» is part of a paid plan — not «free, a few times a month» (plan 91, 1.4.8).
+   */
+  advisory: boolean;
   /** The catalogue segment of Courses (it has no school filter — the web's school search is not ported). */
   onFindSchool: () => void;
 }
@@ -22,7 +27,7 @@ interface SoloWritingProps {
  * shows it only when the learner's courses hold such tasks; the phone's course list carries no
  * exercise templates, so a solo learner sees it until they close it.
  */
-export function SoloWriting({ userId, precheck, onFindSchool }: SoloWritingProps) {
+export function SoloWriting({ userId, precheck, advisory, onFindSchool }: SoloWritingProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const [dismissed, setDismissed] = useState<boolean | null>(null);
@@ -69,11 +74,22 @@ export function SoloWriting({ userId, precheck, onFindSchool }: SoloWritingProps
         </Pressable>
       </View>
       <Text style={[typography.secondary, { color: colors.neutral400 }]}>
-        {precheck ? `${t('today.soloWriting.precheck')} ${t('today.soloWriting.body')}` : t('today.soloWriting.body')}
+        {soloWritingText(t, precheck, advisory)}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 }}>
         {link(t('today.soloWriting.findSchool'), onFindSchool)}
       </View>
     </Card>
   );
+}
+
+/** The notice's body: «Check» first when the plan has it, then how the hand-in ends. */
+export function soloWritingText(
+  t: (key: 'today.soloWriting.precheck' | 'today.soloWriting.precheckPlan' | 'today.soloWriting.body' | 'today.soloWriting.bodyAdvisory') => string,
+  precheck: boolean,
+  advisory: boolean,
+): string {
+  const body = t(advisory ? 'today.soloWriting.bodyAdvisory' : 'today.soloWriting.body');
+  if (!precheck) return body;
+  return `${t(advisory ? 'today.soloWriting.precheckPlan' : 'today.soloWriting.precheck')} ${body}`;
 }

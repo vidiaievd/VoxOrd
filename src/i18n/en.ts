@@ -268,7 +268,9 @@ export const en: Translations = {
     soloWriting: {
       title: 'Writing and speaking',
       precheck: 'Before you hand in, tap “Check” — the AI points out what to fix (free, a few times a month).',
+      precheckPlan: 'Before you hand in, tap “Check” — the AI points out what to fix.',
       body: "After handing in, compare your work with the author's answer and rate yourself — your rating decides when the exercise comes back for review.",
+      bodyAdvisory: "After handing in, the AI reviews your work and suggests a rating. Compare it with the author's answer and rate yourself — your rating decides when the exercise comes back for review.",
       findSchool: 'Find a school',
     },
     status: {

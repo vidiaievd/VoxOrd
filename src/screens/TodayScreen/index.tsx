@@ -189,7 +189,7 @@ export function TodayScreen({ due, onNavigate, onOpenTab }: TodayScreenProps) {
         return <Assignment key={id} />;
       case 'soloWriting':
         return (
-          <SoloWriting key={id} userId={user?.id ?? null} precheck={home.caps.practicePlan} onFindSchool={findSchool} />
+          <SoloWriting key={id} userId={user?.id ?? null} precheck={home.caps.practicePlan} advisory={home.caps.reviewAdvisory} onFindSchool={findSchool} />
         );
       case 'aiPlan':
         return <AiPlan key={id} />;

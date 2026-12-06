@@ -11,7 +11,8 @@ export type AiFeatureKey =
   | 'ai.review_draft'
   | 'ai.review_direct'
   | 'ai.student_assist'
-  | 'ai.practice';
+  | 'ai.practice'
+  | 'ai.review_advisory';
 
 /** The part of a school membership the variant reads; `StudentSchool` (step 2) fits it. */
 export interface SchoolMembershipLike {
@@ -40,6 +41,8 @@ export interface AiCaps {
   assist: boolean;
   /** «Plan for today» (variant D). */
   practicePlan: boolean;
+  /** No school: the model reviews free-form work and suggests the learner's rating (platform plan 91, 1.8-91). */
+  reviewAdvisory: boolean;
   /** Credits a month for direct reviews; a decimal string, null = unmetered or not on. */
   directCredits: string | null;
 }
@@ -60,6 +63,7 @@ export function aiCaps(e: EntitlementsLike | null): AiCaps {
     reviewDirect: on('ai.review_direct'),
     assist: on('ai.student_assist'),
     practicePlan: on('ai.practice'),
+    reviewAdvisory: on('ai.review_advisory'),
     directCredits: direct?.enabled === true ? direct.monthlyCredits : null,
   };
 }
