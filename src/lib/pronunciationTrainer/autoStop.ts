@@ -18,6 +18,12 @@
  * stays within `STEADY_SPREAD` for the whole wait and `SPEECH_ABOVE_NOISE` under the loudest voice
  * is quiet too — the room after the phone's gain rose, not speech.
  *
+ * The recording also fades in over its first second, so the readings calibration gets can sit
+ * 8–14 dB under the room: a room louder than 4 dB of movement then stayed «voice» after the voice
+ * (1.8-124, phone check 07.12: a 10.3 s take, the word in its first 3 s). So once voice has been
+ * heard, a level `VOICE_BELOW_PEAK` under the loudest voice is not voice either, whatever the
+ * calibration said — the room after the word is far under the word.
+ *
  * The pause inside a word (the closure of *kk*, ~150 ms) is far below 0.8 s. A take of the
  * pronunciation session is a carrier frame («Nå sier jeg … igjen.»), with pauses between its words:
  * it waits longer (`FRAME_TIMING`, platform plan 91, П-24). Thresholds live here only; the web keeps
@@ -42,6 +48,8 @@ export const MAX_TAKE_MS = 10000;
 const NOISE_CAP = 0.5;
 /** 0.1 of the level scale = 4 dB: a level that moves less for the whole wait is not speech. */
 export const STEADY_SPREAD = 0.1;
+/** 0.3 of the level scale = 12 dB: after voice, a level this far under the loudest voice is the room. */
+export const VOICE_BELOW_PEAK = 0.3;
 
 export type AutoStopVerdict = 'go' | 'stop' | 'silent';
 
@@ -113,7 +121,8 @@ export function createAutoStop(timing: AutoStopTiming = WORD_TIMING): AutoStop {
         // The quietest reading of the first moments: the learner may already be speaking.
         noise = Math.min(NOISE_CAP, calibration.length > 0 ? Math.min(...calibration) : 0);
       }
-      const voice = level >= noise + SPEECH_ABOVE_NOISE;
+      const voice =
+        level >= noise + SPEECH_ABOVE_NOISE && (!spoke || level >= peak - VOICE_BELOW_PEAK);
       if (voice) {
         runFrom ??= atMs;
         lastVoiceAt = atMs;

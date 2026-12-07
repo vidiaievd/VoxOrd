@@ -157,6 +157,24 @@ describe('createAutoStop over a room with noise (plan 91, 1.8-124)', () => {
     expect(r.atMs).toBeLessThan(1_900 + FRAME_TIMING.silenceAfterSpeechMs + 3 * STEP);
   });
 
+  it('stops after the voice over a room the fade-in hid from calibration and that moves', () => {
+    // The recording fades in: calibration reads 0.05, the room is 0.32 ± 0.08 (more than 4 dB of movement).
+    const movingRoom = (ms: number) =>
+      Array.from({ length: Math.ceil(ms / STEP) }, (_, i) => ({ ms: STEP, level: 0.32 + (i % 3 - 1) * 0.08 }));
+    const r = play(
+      [
+        { ms: 180, level: 0 },
+        { ms: 270, level: 0.05 },
+        ...movingRoom(810),
+        { ms: 1_530, level: 0.85 },
+        ...movingRoom(FRAME_TIMING.maxTakeMs),
+      ],
+      createAutoStop(FRAME_TIMING),
+    );
+    expect(r.verdict).toBe('stop');
+    expect(r.atMs).toBeLessThan(2_790 + FRAME_TIMING.silenceAfterSpeechMs + 3 * STEP);
+  });
+
   it('does not take speech that moves for a steady room', () => {
     const speech = Array.from({ length: 40 }, (_, i) => ({ ms: STEP, level: i % 2 === 0 ? 0.45 : 0.7 }));
     const r = play([...room(400, 0.1), { ms: 300, level: 0.8 }, ...speech], createAutoStop(FRAME_TIMING));
