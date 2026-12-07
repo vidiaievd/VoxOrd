@@ -27,7 +27,7 @@ import type { WordReference } from './useWordClips';
  * ones banded. A tap on a wave plays it; a tap on a sound plays that sound in the word alone, then
  * in the take. The toneme is not drawn here: its verdict has the two syllables' arrows (`ToneSyllablesChart`).
  *
- * The take's wave is the verdict's envelope (20 ms frames, 1.8-107) when the engine sent one: the
+ * The take's wave is the verdict's envelope (10 ms frames, 1.8-107, 1.8-121) when the engine sent one: the
  * phone's own envelope (100 ms) or media's 100 peaks leave the word a dozen bars against the word
  * alone's hundred. All are on the axis of the whole recording: the same span cuts the word out.
  * ────────────────────────────────────────────────────────────────────── */
