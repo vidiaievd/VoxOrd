@@ -997,11 +997,14 @@ export interface Translations {
       reload: string;
       restart: string;
     };
-    melody: {
-      yours: string;
+    syllables: {
+      caption: string;
       model: string;
-      label: string;
-      none: string;
+      yours: string;
+      syllable: string;
+      up: string;
+      down: string;
+      level: string;
     };
     card: {
       train: string;

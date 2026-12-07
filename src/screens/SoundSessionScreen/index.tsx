@@ -12,7 +12,7 @@ import { ClipButtons } from './ClipButtons';
 import { useWordClips, useWordReference } from './useWordClips';
 import { TakeComparison } from './TakeComparison';
 import { useTakeRecorder } from './useTakeRecorder';
-import { MelodyChart } from './MelodyChart';
+import { ToneSyllablesChart } from './ToneSyllablesChart';
 import {
   eventLine,
   isFramed,
@@ -417,7 +417,7 @@ function VerdictCard({
       {toneText !== null ? (
         <Text style={[typography.secondary, { color: colors.neutral400 }]}>{toneText}</Text>
       ) : null}
-      {take.toneme !== null ? <MelodyChart melody={take.toneme.melody} /> : null}
+      {take.toneme?.syllables != null ? <ToneSyllablesChart syllables={take.toneme.syllables} /> : null}
       {word !== null ? (
         <TakeComparison
           recording={recording}

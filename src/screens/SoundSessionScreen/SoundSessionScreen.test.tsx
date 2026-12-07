@@ -19,7 +19,7 @@ jest.mock('../../api/soundSession', () => ({ getSoundCard: jest.fn() }));
 jest.mock('../../hooks/useSoundSession', () => ({ useSoundSession: () => mockHook }));
 jest.mock('./TakeButton', () => ({ TakeButton: () => null }));
 jest.mock('./ClipButtons', () => ({ ClipButtons: () => null }));
-jest.mock('./MelodyChart', () => ({ MelodyChart: () => null }));
+jest.mock('./ToneSyllablesChart', () => ({ ToneSyllablesChart: () => null }));
 jest.mock('./useTakeRecorder', () => ({
   useTakeRecorder: () => ({ recording: false, heard: false, levels: [], mic: null, silent: false }),
 }));
@@ -292,12 +292,12 @@ describe('SoundSessionScreen', () => {
     expect(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).text).toContain('comparison:kyss');
   });
 
-  it('leaves a toneme to its melodies, and a phrase without a comparison', () => {
-    const melody = { stepMs: 10, learner: [], reference: [] };
+  it('leaves a toneme to its syllables, and a phrase without a comparison', () => {
+    const syllables = { labels: null, reference: ['down', 'up'], learner: ['down', 'up'] };
     mockHook = hook({
       phase: 'verdict',
       session: session(),
-      take: verdictTake({ toneme: { tone: 2, verdict: 'other_tone', melody } }),
+      take: verdictTake({ toneme: { tone: 2, verdict: 'other_tone', syllables } }),
       recording,
     });
     expect(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).text).not.toContain('comparison');

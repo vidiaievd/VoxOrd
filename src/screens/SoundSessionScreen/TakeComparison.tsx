@@ -25,7 +25,7 @@ import type { WordReference } from './useWordClips';
  * sounds on its time axis; below, the learner's take cut to the word practised (the take is a whole
  * carrier frame — `heardWord` finds the word in what Azure timed), its sounds named and the weak
  * ones banded. A tap on a wave plays it; a tap on a sound plays that sound in the word alone, then
- * in the take. The toneme is not drawn here: its verdict has the two melodies (`MelodyChart`).
+ * in the take. The toneme is not drawn here: its verdict has the two syllables' arrows (`ToneSyllablesChart`).
  *
  * The take's wave is the verdict's envelope (20 ms frames, 1.8-107) when the engine sent one: the
  * phone's own envelope (100 ms) or media's 100 peaks leave the word a dozen bars against the word

@@ -98,13 +98,18 @@ describe('soundSession parsing', () => {
     expect(parseItems({ session: { nope: 1 } })).toBeNull();
   });
 
-  it('reads a take: events, verdict, toneme melody', () => {
+  it('reads a take: events, verdict, toneme syllables (П-25)', () => {
     const out = parseTake({
       outcome: 'judged',
       reason: null,
       verdict: { measured: true, passed: false, key: 'KJ:major' },
       feedback: null,
-      toneme: { tone: 2, verdict: 'wrong', melody: { stepMs: 10, learner: [1, null], reference: [2, 3] } },
+      toneme: {
+        tone: 2,
+        verdict: 'wrong',
+        melody: { stepMs: 10, learner: [1, null], reference: [2, 3] },
+        syllables: { labels: ['jen', 'te'], reference: ['down', 'up'], learner: ['level', 'up'] },
+      },
       events: [
         { kind: 'sound_failed', atomId: 'nb:kj' },
         { kind: 'diagnostic_done', weak: ['nb:kj', 3] },
@@ -113,20 +118,29 @@ describe('soundSession parsing', () => {
       session,
     });
     expect(out?.verdict).toEqual({ measured: true, passed: false, key: 'KJ:major' });
-    expect(out?.toneme?.melody.learner).toEqual([1, null]);
+    expect(out?.toneme).toEqual({
+      tone: 2,
+      verdict: 'wrong',
+      syllables: { labels: ['jen', 'te'], reference: ['down', 'up'], learner: ['level', 'up'] },
+    });
     expect(out?.events).toEqual([
       { kind: 'sound_failed', atomId: 'nb:kj' },
       { kind: 'diagnostic_done', weak: ['nb:kj'] },
     ]);
   });
 
-  it('drops a toneme with a broken melody and rejects an unknown outcome', () => {
-    const t = parseTake({
-      outcome: 'retry',
-      toneme: { tone: 1, verdict: 'ok', melody: { stepMs: 0, learner: [], reference: [] } },
-      session,
+  it('keeps the verdict line without readable syllables, drops an unknown tone and outcome', () => {
+    const toneme = (syllables: unknown) =>
+      parseTake({ outcome: 'judged', toneme: { tone: 1, verdict: 'unsure', syllables }, session })?.toneme;
+    expect(toneme(undefined)).toEqual({ tone: 1, verdict: 'unsure', syllables: null });
+    expect(toneme({ labels: null, reference: ['up'], learner: ['up', 'up'] })?.syllables).toBeNull();
+    expect(toneme({ labels: null, reference: ['up', 'sideways'], learner: ['up', 'up'] })?.syllables).toBeNull();
+    expect(toneme({ labels: ['x'], reference: ['down', 'down'], learner: ['up', 'up'] })?.syllables).toEqual({
+      labels: null,
+      reference: ['down', 'down'],
+      learner: ['up', 'up'],
     });
-    expect(t?.toneme).toBeNull();
+    expect(parseTake({ outcome: 'retry', toneme: { tone: 3, verdict: 'ok' }, session })?.toneme).toBeNull();
     expect(parseTake({ outcome: 'weird', session })).toBeNull();
   });
 

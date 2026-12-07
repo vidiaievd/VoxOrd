@@ -1006,11 +1006,14 @@ export const en: Translations = {
       reload: 'Reload',
       restart: 'Start over',
     },
-    melody: {
-      yours: 'Yours',
-      model: 'Model',
-      label: 'Pitch of your word against the model: yours is solid, the model is dashed.',
-      none: 'No melody could be drawn.',
+    syllables: {
+      caption: 'The melody syllable by syllable: the arrow shows where the voice goes.',
+      model: 'As it should be',
+      yours: 'As you said it',
+      syllable: 'Syllable {n}',
+      up: 'up',
+      down: 'down',
+      level: 'level',
     },
     card: {
       train: 'Train this sound',
