@@ -1,4 +1,4 @@
-import { createAutoStop, FRAME_TIMING, MAX_TAKE_MS, NO_SPEECH_MS, SILENCE_AFTER_SPEECH_MS, type AutoStopVerdict } from './autoStop';
+import { CALIBRATE_MAX_MS, createAutoStop, FRAME_TIMING, MAX_TAKE_MS, NO_SPEECH_MS, SILENCE_AFTER_SPEECH_MS, type AutoStopVerdict } from './autoStop';
 
 const STEP = 90;
 
@@ -110,5 +110,56 @@ describe('createAutoStop with the session frame (plan 91, П-24)', () => {
     auto.feed(0.8, 790);
     auto.feed(0.8, 880);
     expect(auto.heard()).toBe(true);
+  });
+});
+
+describe('createAutoStop over a room with noise (plan 91, 1.8-124)', () => {
+  /** A room that never reads the same twice: `base` ± 0.03. */
+  const room = (ms: number, base: number) =>
+    Array.from({ length: Math.ceil(ms / STEP) }, (_, i) => ({ ms: STEP, level: base + (i % 3 - 1) * 0.03 }));
+
+  it('does not take the meter’s first zeros for the room', () => {
+    const r = play(
+      [
+        { ms: 180, level: 0 }, // the meter has not spoken yet; Android's first amplitude is 0
+        ...room(400, 0.35),
+        { ms: 1_500, level: 0.75 }, // a quiet voice, 16 dB over the room
+        ...room(FRAME_TIMING.maxTakeMs, 0.35),
+      ],
+      createAutoStop(FRAME_TIMING),
+    );
+    expect(r.verdict).toBe('stop');
+    expect(r.atMs).toBeLessThan(2_080 + FRAME_TIMING.silenceAfterSpeechMs + 3 * STEP);
+  });
+
+  it('takes a meter that stays at 0 for a room below its floor', () => {
+    const r = play(
+      [
+        { ms: CALIBRATE_MAX_MS + 200, level: 0 },
+        { ms: 600, level: 0.7 },
+        { ms: 3_000, level: 0 },
+      ],
+      createAutoStop(),
+    );
+    expect(r.verdict).toBe('stop');
+  });
+
+  it('stops when the room comes up after the voice and stays steady', () => {
+    const r = play(
+      [
+        ...room(400, 0.1),
+        { ms: 1_500, level: 0.8 },
+        ...room(FRAME_TIMING.maxTakeMs, 0.4), // the phone's gain rose: 12 dB over the calibrated room
+      ],
+      createAutoStop(FRAME_TIMING),
+    );
+    expect(r.verdict).toBe('stop');
+    expect(r.atMs).toBeLessThan(1_900 + FRAME_TIMING.silenceAfterSpeechMs + 3 * STEP);
+  });
+
+  it('does not take speech that moves for a steady room', () => {
+    const speech = Array.from({ length: 40 }, (_, i) => ({ ms: STEP, level: i % 2 === 0 ? 0.45 : 0.7 }));
+    const r = play([...room(400, 0.1), { ms: 300, level: 0.8 }, ...speech], createAutoStop(FRAME_TIMING));
+    expect(r.verdict).toBe('go');
   });
 });
