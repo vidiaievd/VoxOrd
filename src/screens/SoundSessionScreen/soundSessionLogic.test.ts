@@ -1,6 +1,8 @@
 import type { SessionStep } from '../../api/soundSession';
 import {
   eventLine,
+  whyLine,
+  wordSkipped,
   familyOf,
   isFramed,
   isSoundAtomId,
@@ -63,6 +65,18 @@ describe('soundSessionLogic', () => {
       ]),
     ).toBe('sound_failed');
     expect(eventLine([{ kind: 'retry', atomId: 'a' }])).toBeNull();
+  });
+
+  it('says when a word was left, and why a take measured nothing (1.8-123)', () => {
+    expect(wordSkipped([{ kind: 'element_skipped', atomId: 'a', reason: null }])).toBe(true);
+    expect(wordSkipped([{ kind: 'retry', atomId: 'a' }])).toBe(false);
+    const unmeasured = (u: string | null) =>
+      ({ measured: false, passed: null, key: null, unmeasured: u } as never);
+    expect(whyLine(unmeasured('quiet'))).toBe('quiet');
+    expect(whyLine(unmeasured('between_tones'))).toBeNull();
+    expect(whyLine(unmeasured(null))).toBeNull();
+    expect(whyLine({ measured: true, passed: true, key: null, unmeasured: null })).toBeNull();
+    expect(whyLine(null)).toBeNull();
   });
 
   it('keeps only the toneme verdicts it has words for', () => {

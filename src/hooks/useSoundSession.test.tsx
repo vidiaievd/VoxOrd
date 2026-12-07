@@ -34,7 +34,7 @@ const session = (over: Partial<SoundSession> = {}): SoundSession => ({
 const take = (over: Partial<TakeResult> = {}): TakeResult => ({
   outcome: 'judged',
   reason: null,
-  verdict: { measured: true, passed: true, key: null },
+  verdict: { measured: true, passed: true, key: null, unmeasured: null },
   feedback: null,
   envelope: null,
   toneme: null,

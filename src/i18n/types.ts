@@ -904,6 +904,8 @@ export interface Translations {
       open: string;
       passed: string;
       failed: string;
+      /** Its words could not be measured and nothing on it passed (platform plan 91, 1.8-123). */
+      skipped: string;
     };
     step: {
       sayWord: string;
@@ -956,6 +958,13 @@ export interface Translations {
         other_tone: string;
         unsure: string;
       };
+      /** Why a take measured nothing (platform plan 91, 1.8-123). */
+      why: {
+        quiet: string;
+        unreadable: string;
+        not_heard: string;
+        melody_unclear: string;
+      };
       next: string;
       toEnd: string;
     };
@@ -963,6 +972,8 @@ export interface Translations {
       sound_passed: string;
       sound_failed: string;
       element_passed: string;
+      /** The word measured nothing twice in a row; the session went on (1.8-123). */
+      element_skipped: string;
       side_passed: string;
       diagnostic_done: string;
     };

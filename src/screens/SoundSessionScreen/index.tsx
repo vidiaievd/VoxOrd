@@ -21,6 +21,8 @@ import {
   promptOf,
   takeWord,
   toneKeyOf,
+  whyLine,
+  wordSkipped,
 } from './soundSessionLogic';
 import { useSoundNames } from './useSoundNames';
 import { TakeButton } from './TakeButton';
@@ -286,6 +288,8 @@ function Progress({ session }: { session: SoundSession }) {
       ? t('soundSession.status.open')
       : st === 'passed'
       ? t('soundSession.status.passed')
+      : st === 'skipped'
+      ? t('soundSession.status.skipped')
       : t('soundSession.status.failed');
   return (
     <View style={{ gap: 8 }}>
@@ -394,6 +398,21 @@ function VerdictCard({
       : tone === 'unsure'
       ? t('soundSession.verdict.tone.unsure')
       : null;
+  // Why nothing was measured (platform plan 91, 1.8-123); a melody between the tonemes has its tone line.
+  const why = toneText === null ? whyLine(v) : null;
+  const whyText =
+    why === 'quiet'
+      ? t('soundSession.verdict.why.quiet')
+      : why === 'unreadable'
+      ? t('soundSession.verdict.why.unreadable')
+      : why === 'not_heard'
+      ? t('soundSession.verdict.why.not_heard')
+      : why === 'melody_unclear'
+      ? t('soundSession.verdict.why.melody_unclear')
+      : v !== null && !v.measured && v.unmeasured === 'between_tones'
+      ? t('soundSession.verdict.tone.unsure')
+      : null;
+  const skippedText = wordSkipped(take.events) ? t('soundSession.events.element_skipped') : null;
   const line = eventLine(take.events);
   const lineText =
     line === 'sound_failed'
@@ -417,6 +436,9 @@ function VerdictCard({
       {toneText !== null ? (
         <Text style={[typography.secondary, { color: colors.neutral400 }]}>{toneText}</Text>
       ) : null}
+      {whyText !== null ? (
+        <Text style={[typography.secondary, { color: colors.neutral400 }]}>{whyText}</Text>
+      ) : null}
       {take.toneme?.syllables != null ? <ToneSyllablesChart syllables={take.toneme.syllables} /> : null}
       {word !== null ? (
         <TakeComparison
@@ -437,6 +459,9 @@ function VerdictCard({
             </Text>
           ))}
         </View>
+      ) : null}
+      {skippedText !== null ? (
+        <Text style={[typography.body, { color: colors.text }]}>{skippedText}</Text>
       ) : null}
       {lineText !== null ? (
         <Text style={[typography.body, { color: colors.text }]}>{lineText}</Text>

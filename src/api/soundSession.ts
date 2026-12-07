@@ -47,7 +47,8 @@ export type SessionStep =
       fails: number;
     };
 
-export type SoundStatus = 'pending' | 'open' | 'passed' | 'failed';
+/** `skipped` — its words could not be measured and nothing on it passed (platform plan 91, 1.8-123). */
+export type SoundStatus = 'pending' | 'open' | 'passed' | 'failed' | 'skipped';
 
 export type DoneReason = 'finished' | 'take_limit' | 'stopped' | 'pool_empty' | 'not_available';
 
@@ -105,6 +106,8 @@ export type StepEvent =
       atomId: string;
     }
   | { kind: 'diagnostic_measured'; atomId: string; weak: boolean }
+  /** The word measured nothing twice in a row; the session went on (platform plan 91, 1.8-123). */
+  | { kind: 'element_skipped'; atomId: string; reason: UnmeasuredReason | null }
   | { kind: 'diagnostic_done'; weak: string[] }
   | { kind: 'session_done'; reason: DoneReason };
 
@@ -121,11 +124,19 @@ export interface ToneSyllables {
   learner: [SyllableArrow, SyllableArrow];
 }
 
+/**
+ * Why a take measured nothing (platform plan 91, 1.8-123): too little voice, a file that could not
+ * be read, the word not heard, a melody between the tonemes, a melody not traced.
+ */
+export type UnmeasuredReason = 'quiet' | 'unreadable' | 'not_heard' | 'between_tones' | 'melody_unclear';
+
 export interface TakeVerdict {
   measured: boolean;
   passed: boolean | null;
   /** The kind of miss (`KJ:major`, `TONE:1`). */
   key: string | null;
+  /** Why nothing was measured; null when measured, or from an engine before 1.8-123. */
+  unmeasured: UnmeasuredReason | null;
 }
 
 /**
@@ -189,7 +200,19 @@ const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
 const DONE: readonly string[] = ['finished', 'take_limit', 'stopped', 'pool_empty', 'not_available'];
-const STATUS: readonly string[] = ['pending', 'open', 'passed', 'failed'];
+const STATUS: readonly string[] = ['pending', 'open', 'passed', 'failed', 'skipped'];
+
+const UNMEASURED: ReadonlySet<unknown> = new Set([
+  'quiet',
+  'unreadable',
+  'not_heard',
+  'between_tones',
+  'melody_unclear',
+]);
+
+function unmeasuredReason(raw: unknown): UnmeasuredReason | null {
+  return UNMEASURED.has(raw) ? (raw as UnmeasuredReason) : null;
+}
 
 function doneReason(v: unknown): DoneReason | null {
   return typeof v === 'string' && DONE.includes(v) ? (v as DoneReason) : null;
@@ -361,6 +384,11 @@ function parseEvents(raw: unknown): StepEvent[] {
       case 'sound_passed':
         if (typeof e.atomId === 'string') events.push({ kind: e.kind, atomId: e.atomId });
         break;
+      case 'element_skipped':
+        if (typeof e.atomId === 'string') {
+          events.push({ kind: e.kind, atomId: e.atomId, reason: unmeasuredReason(e.reason) });
+        }
+        break;
       case 'diagnostic_measured':
         if (typeof e.atomId === 'string') {
           events.push({ kind: e.kind, atomId: e.atomId, weak: e.weak === true });
@@ -432,6 +460,7 @@ export function parseTake(raw: unknown): TakeResult | null {
             measured: v.measured === true,
             passed: typeof v.passed === 'boolean' ? v.passed : null,
             key: str(v.key),
+            unmeasured: unmeasuredReason(v.unmeasured),
           },
     feedback: raw.feedback == null ? null : parseFeedback(raw.feedback),
     envelope: parseEnvelope(raw.envelope),

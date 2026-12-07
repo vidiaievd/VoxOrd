@@ -1,4 +1,4 @@
-import type { SessionBudget, SessionStep, StepEvent } from '../../api/soundSession';
+import type { SessionBudget, SessionStep, StepEvent, TakeVerdict } from '../../api/soundSession';
 
 /** `nb:kj` → `kj`. */
 export const familyOf = (atomId: string): string => atomId.split(':')[1] ?? atomId;
@@ -66,6 +66,26 @@ const ORDER: readonly EventLine[] = [
 /** One line is enough: the strongest news first. */
 export function eventLine(events: readonly StepEvent[]): EventLine | null {
   return ORDER.find(k => events.some(e => e.kind === k)) ?? null;
+}
+
+/**
+ * The session left a word it could not measure (platform plan 91, 1.8-123): said beside the
+ * strongest news, so the learner knows why the step moved on.
+ */
+export function wordSkipped(events: readonly StepEvent[]): boolean {
+  return events.some(e => e.kind === 'element_skipped');
+}
+
+/**
+ * Which «why» line a take that measured nothing gets; null when measured, when the engine did not
+ * say, or for a melody between the tonemes — its toneme line says it already.
+ */
+export type WhyLine = 'quiet' | 'unreadable' | 'not_heard' | 'melody_unclear';
+
+export function whyLine(verdict: TakeVerdict | null): WhyLine | null {
+  if (verdict === null || verdict.measured) return null;
+  const r = verdict.unmeasured;
+  return r === 'quiet' || r === 'unreadable' || r === 'not_heard' || r === 'melody_unclear' ? r : null;
 }
 
 /** The toneme verdicts the screen has words for; anything else is not shown. */

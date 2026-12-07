@@ -914,6 +914,7 @@ export const en: Translations = {
       open: 'now',
       passed: 'done',
       failed: 'to repeat',
+      skipped: 'not measured',
     },
     step: {
       sayWord: 'Say this word',
@@ -963,7 +964,13 @@ export const en: Translations = {
       tone: {
         like_reference: 'The melody matches the model.',
         other_tone: 'The melody went the other way.',
-        unsure: 'Hard to tell the melody; try again.',
+        unsure: 'The melody lies between the two tonemes — neither the first nor the second. Listen to the model and say it again, more clearly.',
+      },
+      why: {
+        quiet: 'Your voice is barely heard over the noise. Speak louder or closer to the microphone.',
+        unreadable: 'The recording could not be read. Record it again.',
+        not_heard: 'We did not hear this very word in the sentence. Say the whole sentence clearly, as in the model.',
+        melody_unclear: 'Could not follow the melody of the word. Say it a little slower and louder.',
       },
       next: 'Next',
       toEnd: 'Finish',
@@ -972,6 +979,7 @@ export const en: Translations = {
       sound_passed: 'Sound done.',
       sound_failed: 'This sound needs more time. See the hint and the lesson, and we will come back to it.',
       element_passed: 'Good, next step.',
+      element_skipped: 'This word could not be measured twice in a row — we move on. It does not count as a mistake.',
       side_passed: 'One word of the pair done.',
       diagnostic_done: 'Check finished.',
     },

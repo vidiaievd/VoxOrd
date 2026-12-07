@@ -254,6 +254,26 @@ describe('SoundSessionScreen', () => {
     expect(text).toContain('soundSession.events.sound_failed');
   });
 
+  it('a take too quiet says so, and a word left says the session moved on (1.8-123)', () => {
+    mockHook = hook({
+      phase: 'verdict',
+      session: session(),
+      take: {
+        outcome: 'judged',
+        reason: null,
+        verdict: { measured: false, passed: null, key: null, unmeasured: 'quiet' },
+        feedback: null,
+        toneme: null,
+        events: [{ kind: 'element_skipped', atomId: 'nb:tone', reason: 'quiet' }],
+        session: session(),
+      },
+    });
+    const { text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(text).toContain('soundSession.verdict.unmeasured');
+    expect(text).toContain('soundSession.verdict.why.quiet');
+    expect(text).toContain('soundSession.events.element_skipped');
+  });
+
   it('draws the ratings after the hand-in, sounds by name', async () => {
     answerCards();
     mockHook = hook({

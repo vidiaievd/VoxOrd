@@ -98,6 +98,27 @@ describe('soundSession parsing', () => {
     expect(parseItems({ session: { nope: 1 } })).toBeNull();
   });
 
+  it('reads why a take measured nothing, and a word the session left (1.8-123)', () => {
+    const out = parseTake({
+      outcome: 'judged',
+      reason: null,
+      verdict: { measured: false, passed: null, key: null, unmeasured: 'quiet' },
+      feedback: null,
+      toneme: null,
+      events: [
+        { kind: 'element_skipped', atomId: 'nb:tone', reason: 'melody_unclear' },
+        { kind: 'element_skipped', atomId: 'nb:tone', reason: 'loud' },
+      ],
+      session: { ...session, sounds: [{ atomId: 'nb:tone', family: 'tone', status: 'skipped' }] },
+    });
+    expect(out?.verdict).toEqual({ measured: false, passed: null, key: null, unmeasured: 'quiet' });
+    expect(out?.events).toEqual([
+      { kind: 'element_skipped', atomId: 'nb:tone', reason: 'melody_unclear' },
+      { kind: 'element_skipped', atomId: 'nb:tone', reason: null },
+    ]);
+    expect(out?.session.sounds).toEqual([{ atomId: 'nb:tone', family: 'tone', status: 'skipped' }]);
+  });
+
   it('reads a take: events, verdict, toneme syllables (П-25)', () => {
     const out = parseTake({
       outcome: 'judged',
@@ -117,7 +138,7 @@ describe('soundSession parsing', () => {
       ],
       session,
     });
-    expect(out?.verdict).toEqual({ measured: true, passed: false, key: 'KJ:major' });
+    expect(out?.verdict).toEqual({ measured: true, passed: false, key: 'KJ:major', unmeasured: null });
     expect(out?.toneme).toEqual({
       tone: 2,
       verdict: 'wrong',
