@@ -22,6 +22,7 @@ import {
   takeWord,
   toneKeyOf,
   whyLine,
+  betweenTonesLine,
   wordSkipped,
 } from './soundSessionLogic';
 import { useSoundNames } from './useSoundNames';
@@ -409,7 +410,7 @@ function VerdictCard({
       ? t('soundSession.verdict.why.not_heard')
       : why === 'melody_unclear'
       ? t('soundSession.verdict.why.melody_unclear')
-      : v !== null && !v.measured && v.unmeasured === 'between_tones'
+      : betweenTonesLine(v, toneText !== null)
       ? t('soundSession.verdict.tone.unsure')
       : null;
   const skipped = wordSkipped(take.events);

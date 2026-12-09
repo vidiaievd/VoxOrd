@@ -93,6 +93,14 @@ export function whyLine(verdict: TakeVerdict | null): WhyLine | null {
   return r === 'quiet' || r === 'unreadable' || r === 'not_heard' || r === 'melody_unclear' ? r : null;
 }
 
+/**
+ * A melody between the tonemes that came without a toneme verdict says so by itself; with a toneme
+ * verdict its toneme line already says it, and a second copy is not shown (platform plan 91, 1.8-128).
+ */
+export function betweenTonesLine(verdict: TakeVerdict | null, hasToneLine: boolean): boolean {
+  return !hasToneLine && verdict !== null && !verdict.measured && verdict.unmeasured === 'between_tones';
+}
+
 /** The toneme verdicts the screen has words for; anything else is not shown. */
 export const toneKeyOf = (
   verdict: string | undefined,

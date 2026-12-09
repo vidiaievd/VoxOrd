@@ -2,6 +2,7 @@ import type { SessionStep } from '../../api/soundSession';
 import {
   eventLine,
   whyLine,
+  betweenTonesLine,
   wordSkipped,
   familyOf,
   isFramed,
@@ -79,6 +80,15 @@ describe('soundSessionLogic', () => {
     expect(whyLine(unmeasured(null))).toBeNull();
     expect(whyLine({ measured: true, passed: true, key: null, unmeasured: null })).toBeNull();
     expect(whyLine(null)).toBeNull();
+  });
+
+  it('says a melody between the tonemes once: only when no toneme line says it (1.8-128)', () => {
+    const unmeasured = (u: string | null) =>
+      ({ measured: false, passed: null, key: null, unmeasured: u } as never);
+    expect(betweenTonesLine(unmeasured('between_tones'), true)).toBe(false);
+    expect(betweenTonesLine(unmeasured('between_tones'), false)).toBe(true);
+    expect(betweenTonesLine(unmeasured('quiet'), false)).toBe(false);
+    expect(betweenTonesLine(null, false)).toBe(false);
   });
 
   it('keeps only the toneme verdicts it has words for', () => {
