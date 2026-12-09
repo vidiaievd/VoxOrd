@@ -412,7 +412,13 @@ function VerdictCard({
       : v !== null && !v.measured && v.unmeasured === 'between_tones'
       ? t('soundSession.verdict.tone.unsure')
       : null;
-  const skippedText = wordSkipped(take.events) ? t('soundSession.events.element_skipped') : null;
+  const skipped = wordSkipped(take.events);
+  const skippedText =
+    skipped === 'unavailable'
+      ? t('soundSession.events.word_unavailable')
+      : skipped === 'unmeasured'
+      ? t('soundSession.events.element_skipped')
+      : null;
   const line = eventLine(take.events);
   const lineText =
     line === 'sound_failed'

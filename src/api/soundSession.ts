@@ -106,8 +106,11 @@ export type StepEvent =
       atomId: string;
     }
   | { kind: 'diagnostic_measured'; atomId: string; weak: boolean }
-  /** The word measured nothing twice in a row; the session went on (platform plan 91, 1.8-123). */
-  | { kind: 'element_skipped'; atomId: string; reason: UnmeasuredReason | null }
+  /**
+   * The session left the word and went on: it measured nothing twice in a row (platform plan 91,
+   * 1.8-123), or it cannot be checked at all — `no_reference` (1.8-125).
+   */
+  | { kind: 'element_skipped'; atomId: string; reason: UnmeasuredReason | 'no_reference' | null }
   | { kind: 'diagnostic_done'; weak: string[] }
   | { kind: 'session_done'; reason: DoneReason };
 
@@ -386,7 +389,11 @@ function parseEvents(raw: unknown): StepEvent[] {
         break;
       case 'element_skipped':
         if (typeof e.atomId === 'string') {
-          events.push({ kind: e.kind, atomId: e.atomId, reason: unmeasuredReason(e.reason) });
+          events.push({
+            kind: e.kind,
+            atomId: e.atomId,
+            reason: e.reason === 'no_reference' ? 'no_reference' : unmeasuredReason(e.reason),
+          });
         }
         break;
       case 'diagnostic_measured':

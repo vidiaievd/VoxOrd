@@ -980,6 +980,7 @@ export const en: Translations = {
       sound_failed: 'This sound needs more time. See the hint and the lesson, and we will come back to it.',
       element_passed: 'Good, next step.',
       element_skipped: 'This word could not be measured twice in a row — we move on. It does not count as a mistake.',
+      word_unavailable: 'This word cannot be checked right now — we move on. It does not count as a mistake.',
       side_passed: 'One word of the pair done.',
       diagnostic_done: 'Check finished.',
     },

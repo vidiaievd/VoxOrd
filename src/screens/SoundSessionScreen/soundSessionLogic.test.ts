@@ -68,8 +68,10 @@ describe('soundSessionLogic', () => {
   });
 
   it('says when a word was left, and why a take measured nothing (1.8-123)', () => {
-    expect(wordSkipped([{ kind: 'element_skipped', atomId: 'a', reason: null }])).toBe(true);
-    expect(wordSkipped([{ kind: 'retry', atomId: 'a' }])).toBe(false);
+    expect(wordSkipped([{ kind: 'element_skipped', atomId: 'a', reason: null }])).toBe('unmeasured');
+    expect(wordSkipped([{ kind: 'retry', atomId: 'a' }])).toBeNull();
+    // A word with no reference to check against (1.8-125) is said as such.
+    expect(wordSkipped([{ kind: 'element_skipped', atomId: 'a', reason: 'no_reference' }])).toBe('unavailable');
     const unmeasured = (u: string | null) =>
       ({ measured: false, passed: null, key: null, unmeasured: u } as never);
     expect(whyLine(unmeasured('quiet'))).toBe('quiet');

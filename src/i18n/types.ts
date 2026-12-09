@@ -974,6 +974,7 @@ export interface Translations {
       element_passed: string;
       /** The word measured nothing twice in a row; the session went on (1.8-123). */
       element_skipped: string;
+      word_unavailable: string;
       side_passed: string;
       diagnostic_done: string;
     };

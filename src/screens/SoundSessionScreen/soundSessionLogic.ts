@@ -69,11 +69,16 @@ export function eventLine(events: readonly StepEvent[]): EventLine | null {
 }
 
 /**
- * The session left a word it could not measure (platform plan 91, 1.8-123): said beside the
- * strongest news, so the learner knows why the step moved on.
+ * The session left a word (platform plan 91): said beside the strongest news, so the learner knows
+ * why the step moved on — `unmeasured` when it measured nothing twice in a row (1.8-123),
+ * `unavailable` when it cannot be checked at all (`no_reference`, 1.8-125); null when none was left.
  */
-export function wordSkipped(events: readonly StepEvent[]): boolean {
-  return events.some(e => e.kind === 'element_skipped');
+export function wordSkipped(events: readonly StepEvent[]): 'unmeasured' | 'unavailable' | null {
+  const skipped = events.filter(e => e.kind === 'element_skipped');
+  if (skipped.length === 0) return null;
+  return skipped.some(e => e.kind === 'element_skipped' && e.reason === 'no_reference')
+    ? 'unavailable'
+    : 'unmeasured';
 }
 
 /**
