@@ -74,7 +74,7 @@ function fakeSounds() {
 }
 
 describe('TakeComparison (plan 91, П-24)', () => {
-  it('draws the word alone over the take cut to the word, and plays a sound in both', async () => {
+  it('draws the word alone over the take cut to the word, and plays the word, never one sound (1.8-130)', async () => {
     const s = fakeSounds();
     let tree!: ReactTestRenderer.ReactTestRenderer;
     await act(async () => {
@@ -93,19 +93,19 @@ describe('TakeComparison (plan 91, П-24)', () => {
     expect(tree.root.findAllByProps({ testID: 'wave-reference' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'wave-try' }).length).toBeGreaterThan(0);
 
-    // The take's «ç» — cut from 1100 ms (100 before the word), so it sits at 100 ms on its wave.
+    // The symbols are labels: no sound alone to tap.
+    expect(tree.root.findAllByProps({ testID: 'sound-try-100' })).toHaveLength(0);
+    expect(tree.root.findAll(n => n.props.accessibilityLabel === 'ç')).toHaveLength(0);
+
+    // The take's wave plays the word, cut from 1100 ms (100 before it).
+    const wave = tree.root.findAll(
+      n => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === 'soundSession.compare.yours',
+    )[0]!;
     await act(async () => {
-      tree.root.findByProps({ testID: 'sound-try-100' }).props.onPress();
+      wave.props.onPress();
       await Promise.resolve();
     });
-    // The reference's «ç» first (100 − 60 ms pad)…
-    expect(s.played).toEqual(['https://media/kyss.wav@0.04']);
-    await act(async () => {
-      s.end();
-      await Promise.resolve();
-    });
-    // …then the take's (1200 − 60 ms).
-    expect(s.played).toEqual(['https://media/kyss.wav@0.04', '/cache/take-1.m4a@1.14']);
+    expect(s.played).toEqual(['/cache/take-1.m4a@1.1']);
     act(() => tree.unmount());
   });
 
@@ -133,7 +133,7 @@ describe('TakeComparison (plan 91, П-24)', () => {
     expect(await barsOf({ stepMs: 20, levels: new Array(120).fill(0.5) })).toBeGreaterThanOrEqual(coarse * 4);
   });
 
-  it('without a word alone, the hint promises a sound in the take only', async () => {
+  it('says a wave plays when tapped, with a word alone or without', async () => {
     const hintOf = async (ref: WordReference | null) => {
       let tree!: ReactTestRenderer.ReactTestRenderer;
       await act(async () => {
@@ -150,8 +150,8 @@ describe('TakeComparison (plan 91, П-24)', () => {
       act(() => tree.unmount());
       return texts;
     };
-    expect(await hintOf(null)).toContain('soundSession.compare.hintSoundsMine');
-    expect(await hintOf(reference)).toContain('soundSession.compare.hintSounds');
+    expect(await hintOf(null)).toContain('soundSession.compare.hint');
+    expect(await hintOf(reference)).toContain('soundSession.compare.hint');
   });
 
   it('draws nothing with neither a take nor a word alone', () => {

@@ -4,17 +4,14 @@ import type { FeedbackWord } from '../../api/precheck';
 import type { TakeEnvelope } from '../../api/soundSession';
 import type { TakeRecording } from '../../hooks/useSoundSession';
 import { DualWave, type WaveTrack } from '../../components/pronunciation/DualWave';
-import { useWavePlayer, type PlayRequest, type WaveSoundFactory } from '../../hooks/useWavePlayer';
+import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import {
   heardWord,
-  matchingMark,
   referenceMarks,
   sharedScaleMs,
   slicePeaks,
-  soundSpan,
-  type SoundMark,
 } from '../../lib/pronunciationTrainer/waves';
 import type { WordReference } from './useWordClips';
 
@@ -24,8 +21,8 @@ import type { WordReference } from './useWordClips';
  * The reading trainer's two waves (plan 95), as they are: above, the word alone (П-23) with its
  * sounds on its time axis; below, the learner's take cut to the word practised (the take is a whole
  * carrier frame — `heardWord` finds the word in what Azure timed), its sounds named and the weak
- * ones banded. A tap on a wave plays it; a tap on a sound plays that sound in the word alone, then
- * in the take. The toneme is not drawn here: its verdict has the two syllables' arrows (`ToneSyllablesChart`).
+ * ones banded. A tap on a wave plays it; a sound's symbol is a label only (one sound alone was taken
+ * away, platform plan 91, 1.8-130). The toneme is not drawn here: its verdict has the two syllables' arrows (`ToneSyllablesChart`).
  *
  * The take's wave is the verdict's envelope (10 ms frames, 1.8-107, 1.8-121) when the engine sent one: the
  * phone's own envelope (100 ms) or media's 100 peaks leave the word a dozen bars against the word
@@ -94,27 +91,6 @@ export function TakeComparison({ recording, reference, words, envelope = null, s
     }
   };
 
-  /** The sound in the word alone, then in the take; whichever has it. No cursor: it is a sliver. */
-  const playSound = (trackKey: string, mark: SoundMark) => {
-    const refMark = trackKey === 'reference' ? mark : matchingMark(tryMarks, mark, refMarks);
-    const tryMark = trackKey === 'try' ? mark : matchingMark(refMarks, mark, tryMarks);
-    const plays: PlayRequest[] = [];
-    if (refMark !== null && reference !== null) {
-      plays.push({ key: 'reference-sound', url: reference.clipUrl, speed: 1, ...soundSpan(refMark, 0, reference.durationMs) });
-    }
-    if (tryMark !== null && mine !== null) {
-      plays.push({
-        key: 'try-sound',
-        url: mine.path,
-        speed: 1,
-        ...soundSpan(tryMark, span.fromMs, span.toMs - span.fromMs),
-      });
-    }
-    const [first, second] = plays;
-    if (first === undefined) return;
-    void player.play(second === undefined ? first : { ...first, onEnd: () => void player.play(second) });
-  };
-
   return (
     <View style={{ gap: 6 }} testID="take-comparison">
       <DualWave
@@ -124,15 +100,9 @@ export function TakeComparison({ recording, reference, words, envelope = null, s
         playing={player.key}
         position={player.position}
         onPlay={playWave}
-        onPlaySound={refMarks.length > 0 || tryMarks.length > 0 ? playSound : undefined}
       />
       <Text style={[typography.meta, { color: colors.neutral500 }]}>
-        {/* A step without a word alone (no reference) plays a sound in the take only: say so. */}
-        {refMarks.length > 0
-          ? t('soundSession.compare.hintSounds')
-          : tryMarks.length > 0
-          ? t('soundSession.compare.hintSoundsMine')
-          : t('soundSession.compare.hint')}
+        {t('soundSession.compare.hint')}
       </Text>
     </View>
   );

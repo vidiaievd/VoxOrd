@@ -938,9 +938,6 @@ export interface Translations {
       reference: string;
       yours: string;
       hint: string;
-      hintSounds: string;
-      /** No word alone to compare with: a sound plays in the learner's take only. */
-      hintSoundsMine: string;
     };
     notice: {
       uploadFailed: string;
