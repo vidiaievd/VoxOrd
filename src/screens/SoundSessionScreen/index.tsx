@@ -19,6 +19,8 @@ import {
   lowBudget,
   pairNow,
   promptOf,
+  renewalDate,
+  spentUntil,
   takeWord,
   toneKeyOf,
   whyLine,
@@ -78,8 +80,11 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
 
   if (s.phase === 'idle' || s.phase === 'starting' || s.phase === 'refused') {
     const code = s.refusal?.code;
+    const renews = spentUntil(s.refusal);
     const refused =
-      code === 'SESSION_LIMIT'
+      renews !== null
+        ? t('soundSession.refused.POOL_EMPTY_UNTIL', { date: renewalDate(renews, language) })
+        : code === 'SESSION_LIMIT'
         ? t('soundSession.refused.SESSION_LIMIT')
         : code === 'POOL_EMPTY'
         ? t('soundSession.refused.POOL_EMPTY')
@@ -89,6 +94,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
     const sound = atomId === undefined ? '' : soundName(atomId);
     const chosen = atomId !== undefined;
     const limitReached = s.phase === 'refused' && code === 'SESSION_LIMIT';
+    const poolSpent = s.phase === 'refused' && renews !== null;
     // A start with a sound chosen may begin a new session; only without one does it go on with
     // the open session — and that is what is left to do once the day's sessions are spent
     // (the web's rule, 1.8-38; on the phone 1.8-110).
@@ -104,8 +110,8 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
             {refused}
           </Text>
         ) : null}
-        {/* The day's sessions spent and none open: asking again only repeats the refusal. */}
-        {!(limitReached && !continuing) ? (
+        {/* The day's sessions or the month's pool spent and none open: asking again only repeats the refusal. */}
+        {!(limitReached && !continuing) && !(poolSpent && !continuing) ? (
           <Button
             block
             size={48}
@@ -494,8 +500,9 @@ function ResultCard({
   onAgain: () => void;
   onOpenCard: (atomId: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { colors, typography } = useTheme();
+  const renews = spentUntil(again?.state === 'refused' ? again.refusal : null);
   const soundName = useSoundNames([...result.sounds.map(sound => sound.atomId), ...result.diagnosticWeak]);
   const rating = (r: SessionResult['sounds'][number]['rating']) =>
     r === 'GOOD'
@@ -569,21 +576,25 @@ function ResultCard({
         <>
           {again?.state === 'refused' ? (
             <Text accessibilityRole="alert" style={[typography.body, { color: colors.text }]}>
-              {again.refusal.code === 'POOL_EMPTY'
+              {renews !== null
+                ? t('soundSession.refused.POOL_EMPTY_UNTIL', { date: renewalDate(renews, language) })
+                : again.refusal.code === 'POOL_EMPTY'
                 ? t('soundSession.refused.POOL_EMPTY')
                 : again.refusal.code === 'NOT_AVAILABLE'
                 ? t('soundSession.refused.NOT_AVAILABLE')
                 : t('soundSession.refused.generic')}
             </Text>
           ) : null}
-          <Button
-            block
-            size={48}
-            variant="secondary"
-            busy={again?.state === 'starting'}
-            label={t('soundSession.result.again')}
-            onPress={onAgain}
-          />
+          {renews === null ? (
+            <Button
+              block
+              size={48}
+              variant="secondary"
+              busy={again?.state === 'starting'}
+              label={t('soundSession.result.again')}
+              onPress={onAgain}
+            />
+          ) : null}
         </>
       )}
     </View>

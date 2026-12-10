@@ -1,4 +1,4 @@
-import type { SessionBudget, SessionStep, StepEvent, TakeVerdict } from '../../api/soundSession';
+import type { SessionBudget, SessionStep, SoundRefusal, StepEvent, TakeVerdict } from '../../api/soundSession';
 
 /** `nb:kj` → `kj`. */
 export const familyOf = (atomId: string): string => atomId.split(':')[1] ?? atomId;
@@ -16,6 +16,25 @@ export function lowBudget(b: SessionBudget | null): b is SessionBudget {
     b.estimatedCredits !== null &&
     b.remainingCredits < b.estimatedCredits
   );
+}
+
+/**
+ * The day a spent pool renews, while it is still ahead: asking again before it only repeats the
+ * refusal, so the screen names the day and offers no retry (platform plan 91, 1.8-143; the web's rule).
+ */
+export function spentUntil(refusal: SoundRefusal | null | undefined, now: Date = new Date()): Date | null {
+  if (refusal?.code !== 'POOL_EMPTY' || !refusal.periodEnd) return null;
+  const end = new Date(refusal.periodEnd);
+  return end.getTime() > now.getTime() ? end : null;
+}
+
+/** The renewal day in the interface language («1 января 2027 г.»). */
+export function renewalDate(date: Date, language: string): string {
+  try {
+    return date.toLocaleDateString(language, { day: 'numeric', month: 'long', year: 'numeric' });
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
 }
 
 export type PromptKey = 'sayWord' | 'sayPair' | 'sayPhrase';

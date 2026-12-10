@@ -248,6 +248,15 @@ describe('soundRefusal', () => {
     expect(soundRefusal(e)).toEqual({ status: 409, code: 'STALE_TAKE', retryAfterMs: null, takeIndex: 3 });
   });
 
+  it('keeps the renewal day of a spent pool and drops an unreadable one (1.8-143)', () => {
+    const spent = new ApiError({ message: 'x', status: 422, body: { code: 'POOL_EMPTY', periodEnd: '2027-01-01T00:00:00.000Z' } });
+    expect(soundRefusal(spent)).toMatchObject({ code: 'POOL_EMPTY', periodEnd: '2027-01-01T00:00:00.000Z' });
+    const bad = new ApiError({ message: 'x', status: 422, body: { code: 'POOL_EMPTY', periodEnd: 'soon' } });
+    expect(soundRefusal(bad)).not.toHaveProperty('periodEnd');
+    const none = new ApiError({ message: 'x', status: 422, body: { code: 'POOL_EMPTY', periodEnd: null } });
+    expect(soundRefusal(none)).not.toHaveProperty('periodEnd');
+  });
+
   it('falls back to the code in the body, and is null for faults', () => {
     const e = new ApiError({ message: 'x', status: 422, body: { code: 'SESSION_LIMIT', retryAfterMs: 5000 } });
     expect(soundRefusal(e)).toMatchObject({ code: 'SESSION_LIMIT', retryAfterMs: 5000 });

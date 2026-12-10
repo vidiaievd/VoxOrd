@@ -620,6 +620,8 @@ export interface SoundRefusal {
   code: string | null;
   retryAfterMs: number | null;
   takeIndex: number | null;
+  /** `POOL_EMPTY` only: when the allowance renews (ISO), absent when the engine did not say or it is unreadable (1.8-143). */
+  periodEnd?: string | null;
 }
 
 /** Null for anything that is not an `ApiError` (a fault in this app, not a refusal). */
@@ -631,5 +633,8 @@ export function soundRefusal(e: unknown): SoundRefusal | null {
     code: e.code ?? str(body.code),
     retryAfterMs: num(body.retryAfterMs),
     takeIndex: num(body.takeIndex),
+    ...(typeof body.periodEnd === 'string' && !Number.isNaN(Date.parse(body.periodEnd))
+      ? { periodEnd: body.periodEnd }
+      : {}),
   };
 }

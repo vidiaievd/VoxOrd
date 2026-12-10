@@ -10,6 +10,8 @@ import {
   lowBudget,
   pairNow,
   promptOf,
+  renewalDate,
+  spentUntil,
   toneKeyOf,
 } from './soundSessionLogic';
 
@@ -25,6 +27,22 @@ const drill = (element: Extract<SessionStep, { phase: 'drill' }>['element'], say
 });
 
 describe('soundSessionLogic', () => {
+  it('a spent pool is "until" only while its renewal day is ahead (1.8-143)', () => {
+    const now = new Date('2026-12-10T12:00:00Z');
+    const r = (code: string, periodEnd?: string | null) => ({ status: 422, code, retryAfterMs: null, takeIndex: null, periodEnd });
+    expect(spentUntil(r('POOL_EMPTY', '2027-01-01T00:00:00.000Z'), now)?.toISOString()).toBe('2027-01-01T00:00:00.000Z');
+    expect(spentUntil(r('POOL_EMPTY', '2026-12-01T00:00:00.000Z'), now)).toBeNull();
+    expect(spentUntil(r('POOL_EMPTY'), now)).toBeNull();
+    expect(spentUntil(r('POOL_EMPTY', null), now)).toBeNull();
+    expect(spentUntil(r('SESSION_LIMIT', '2027-01-01T00:00:00.000Z'), now)).toBeNull();
+    expect(spentUntil(null, now)).toBeNull();
+  });
+
+  it('writes the renewal day in the interface language', () => {
+    expect(renewalDate(new Date('2027-01-01T12:00:00Z'), 'en')).toMatch(/January/);
+    expect(renewalDate(new Date('2027-01-01T12:00:00Z'), 'ru')).toMatch(/января/);
+  });
+
   it('names the family and checks the id', () => {
     expect(familyOf('nb:kj')).toBe('kj');
     expect(isSoundAtomId('nb:kj')).toBe(true);

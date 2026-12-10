@@ -890,6 +890,7 @@ export interface Translations {
     refused: {
       SESSION_LIMIT: string;
       POOL_EMPTY: string;
+      POOL_EMPTY_UNTIL: string;
       NOT_AVAILABLE: string;
       generic: string;
       retry: string;

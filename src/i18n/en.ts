@@ -900,6 +900,7 @@ export const en: Translations = {
     refused: {
       SESSION_LIMIT: 'You have done today\'s sessions. Come back tomorrow.',
       POOL_EMPTY: 'The AI allowance for sessions has run out for now.',
+      POOL_EMPTY_UNTIL: 'The AI allowance for sessions has run out. It renews on {date}.',
       NOT_AVAILABLE: 'Pronunciation sessions are not part of your plan.',
       generic: 'The session could not start. Try again in a moment.',
       retry: 'Try again',

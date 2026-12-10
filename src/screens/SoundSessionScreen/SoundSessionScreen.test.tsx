@@ -183,6 +183,25 @@ describe('SoundSessionScreen', () => {
     expect(tree.root.findAll(n => n.props.label === 'soundSession.refused.retry')).toHaveLength(0);
   });
 
+  it('a spent pool names the day it renews and offers no retry until then (1.8-143)', () => {
+    const periodEnd = new Date(Date.now() + 5 * 86_400_000).toISOString();
+    mockHook = hook({ phase: 'refused', refusal: { status: 422, code: 'POOL_EMPTY', retryAfterMs: null, takeIndex: null, periodEnd } });
+    const { tree, text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(text).toContain('soundSession.refused.POOL_EMPTY_UNTIL');
+    expect(text).not.toContain('"date":"Invalid');
+    expect(tree.root.findAll(n => n.props.label === 'soundSession.refused.retry')).toHaveLength(0);
+  });
+
+  it('a spent pool whose day is unknown or past keeps the plain line and the retry', () => {
+    for (const periodEnd of [undefined, new Date(Date.now() - 86_400_000).toISOString()]) {
+      mockHook = hook({ phase: 'refused', refusal: { status: 422, code: 'POOL_EMPTY', retryAfterMs: null, takeIndex: null, periodEnd } });
+      const { tree, text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+      expect(text).toContain('soundSession.refused.POOL_EMPTY');
+      expect(text).not.toContain('POOL_EMPTY_UNTIL');
+      expect(tree.root.findAll(n => n.props.label === 'soundSession.refused.retry').length).toBeGreaterThan(0);
+    }
+  });
+
   it('asks the word alone only of the word said now — not of the pair\'s other side (1.8-115)', () => {
     mockWordClips.mockClear();
     const step: SoundSession['step'] = {
@@ -346,6 +365,15 @@ describe('SoundSessionScreen', () => {
     mockHook = hook({ phase: 'result', session: session(), result, againStatus: { state: 'refused', refusal } });
     const { tree, text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
     expect(text).toContain('soundSession.result.dayDone');
+    expect(tree.root.findAll(n => n.props.label === 'soundSession.result.again')).toHaveLength(0);
+  });
+
+  it('a spent pool on the result names the day and has no «one more session» until then (1.8-143)', () => {
+    const periodEnd = new Date(Date.now() + 5 * 86_400_000).toISOString();
+    const refusal = { status: 422, code: 'POOL_EMPTY', retryAfterMs: null, takeIndex: null, periodEnd };
+    mockHook = hook({ phase: 'result', session: session(), result, againStatus: { state: 'refused', refusal } });
+    const { tree, text } = draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    expect(text).toContain('soundSession.refused.POOL_EMPTY_UNTIL');
     expect(tree.root.findAll(n => n.props.label === 'soundSession.result.again')).toHaveLength(0);
   });
 
