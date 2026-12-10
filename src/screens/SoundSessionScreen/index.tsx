@@ -523,7 +523,8 @@ function ResultCard({
         </Text>
       ) : (
         <>
-          {result.score !== null ? (
+          {/* No sound rated (every word was left unmeasured): «0 % passed» would read as a failure it was not. */}
+          {result.score !== null && result.sounds.some(sound => sound.rating !== null) ? (
             <Text style={[typography.secondary, { color: colors.neutral400 }]}>
               {t('soundSession.result.score', { score: Math.round(result.score) })}
             </Text>

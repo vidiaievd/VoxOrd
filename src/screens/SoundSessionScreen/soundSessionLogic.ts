@@ -28,10 +28,15 @@ export function spentUntil(refusal: SoundRefusal | null | undefined, now: Date =
   return end.getTime() > now.getTime() ? end : null;
 }
 
-/** The renewal day in the interface language («1 января 2027 г.»). */
+/**
+ * The renewal day in the interface language, for the end of a sentence: ru and uk abbreviate the year
+ * with its own full stop («1 января 2027 г.»), and the sentence would end with two.
+ */
 export function renewalDate(date: Date, language: string): string {
   try {
-    return date.toLocaleDateString(language, { day: 'numeric', month: 'long', year: 'numeric' });
+    return date
+      .toLocaleDateString(language, { day: 'numeric', month: 'long', year: 'numeric' })
+      .replace(/\.$/, '');
   } catch {
     return date.toISOString().slice(0, 10);
   }

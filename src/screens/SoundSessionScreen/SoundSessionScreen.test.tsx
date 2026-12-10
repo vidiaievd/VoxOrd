@@ -352,6 +352,14 @@ describe('SoundSessionScreen', () => {
     flagged: [],
   };
 
+  it('says no percentage when no sound was rated (every word left unmeasured)', () => {
+    const unrated = { ...result, score: 0, sounds: [{ atomId: 'nb:tone', status: 'skipped', passes: 0, fails: 0, rating: null }] };
+    mockHook = hook({ phase: 'result', session: session(), result: unrated });
+    expect(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).text).not.toContain('soundSession.result.score');
+    mockHook = hook({ phase: 'result', session: session(), result });
+    expect(draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />).text).toContain('soundSession.result.score');
+  });
+
   it('starts one more session straight from the result (plan 91, 1.8-102)', () => {
     mockHook = hook({ phase: 'result', session: session(), result });
     const { tree } = draw(<SoundSessionScreen atomId="nb:kj" onBack={() => undefined} onOpenCard={() => undefined} />);

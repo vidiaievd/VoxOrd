@@ -41,6 +41,8 @@ describe('soundSessionLogic', () => {
   it('writes the renewal day in the interface language', () => {
     expect(renewalDate(new Date('2027-01-01T12:00:00Z'), 'en')).toMatch(/January/);
     expect(renewalDate(new Date('2027-01-01T12:00:00Z'), 'ru')).toMatch(/января/);
+    // the sentence brings its own full stop: the date must not end with one
+    for (const l of ['ru', 'uk', 'en']) expect(renewalDate(new Date('2027-01-01T12:00:00Z'), l)).not.toMatch(/\.$/);
   });
 
   it('names the family and checks the id', () => {
