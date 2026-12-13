@@ -29,3 +29,11 @@ describe('feedbackLine', () => {
     });
   });
 });
+
+describe('feedbackLine — advisory hand-in (platform plan 91, 1.8-91)', () => {
+  it('drops the engine’s English line: the AI review panel under the work says it', () => {
+    expect(
+      feedbackLine('Your answer has been saved. AI is reading it and will suggest a rating; the rating is yours.'),
+    ).toEqual({ kind: 'none' });
+  });
+});

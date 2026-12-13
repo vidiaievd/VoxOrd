@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TextInput, ActivityIndicator } from 'react-native';
-import { findOpenAttempt, type AnsweredQuestion } from '../../api/exercises';
+import { findOpenAttempt, ratesOwnWork, type AnsweredQuestion } from '../../api/exercises';
+import { readShortAnswerDraft, shortAnswerDraft } from './templates/draft';
+import { useDraftAutosave } from './useDraftAutosave';
 import { Icon } from '../../components/ui';
 import { useTranslation } from '../../i18n';
 import { useModal } from '../../providers/ModalProvider';
@@ -19,6 +21,7 @@ import type { ExerciseBodyProps } from './ExerciseBody';
 import { ShortAnswerLegacyBody } from './ShortAnswerLegacyBody';
 import { RunnerPrecheck } from './RunnerPrecheck';
 import { stepSendError } from './errorMessage';
+import { PassageMarkdown } from './PassageMarkdown';
 import {
   buildShortAnswerSubmission,
   canHandIn,
@@ -38,6 +41,8 @@ import {
   type ShortAnswerWalk,
   unansweredCount,
 } from './templates/shortAnswer';
+
+const noSave = () => Promise.resolve();
 
 /**
  * `short_answer` — a set of open comprehension questions, answered one at a time.
@@ -142,11 +147,22 @@ function ShortAnswerSet({
   precheckAvailable,
   set,
   verdict: closingVerdict,
+  schoolLearner,
+  saveDraft,
 }: ExerciseBodyProps & { set: Set }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const { show } = useModal();
+  /**
+   * The learner's own work: no school, so no teacher. The author's `teacherReview` is a
+   * school's setting, untrue on one's own — the per-question «a teacher reads it» line goes and
+   * the set ends on «Done» (platform plan 91, findings 1.8-18 and 1.8-67).
+   */
+  const ownWork = schoolLearner === false;
+  const lastLabel = ownWork
+    ? t('exerciseRunner.shortAnswer.finishOwn')
+    : t('exerciseRunner.shortAnswer.last');
 
   const [index, setIndex] = useState(0);
   /** Questions handed in and questions skipped, by id — see `ShortAnswerWalk`. */
@@ -204,6 +220,12 @@ function ShortAnswerSet({
       const known = (open?.answeredQuestions ?? []).filter((a: AnsweredQuestion) =>
         set.questions.some(q => q.id === a.questionId),
       );
+      // The text typed into the question the set was left on (platform plan 91, 1.8-84) — put
+      // back only into that question, and only while it is still open.
+      const typed = readShortAnswerDraft(open?.draftAnswer);
+      const restoreInto = (at: number) => {
+        if (typed !== null && set.questions[at]?.id === typed.questionId) setValue(typed.text);
+      };
       if (known.length > 0) {
         answers.current = known.map(({ questionId, text }) => ({ questionId, text }));
         setTally(
@@ -225,7 +247,10 @@ function ShortAnswerSet({
           setPhase('done');
         } else {
           setIndex(nextIndex);
+          restoreInto(nextIndex);
         }
+      } else {
+        restoreInto(0);
       }
 
       setResuming(false);
@@ -237,6 +262,17 @@ function ShortAnswerSet({
     // The set and the exercise are what this reads; the rest is written, not read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [display.id, set]);
+
+  /**
+   * The open question's text, kept on the attempt while it is typed (1.8-84) — the questions
+   * handed in are on it already. Not while a question or the set is on its way in: that save
+   * would land on a closed question or a closed attempt.
+   */
+  useDraftAutosave(
+    phase === 'writing' && question && !resuming ? shortAnswerDraft(question.id, value) : null,
+    saveDraft ?? noSave,
+    { enabled: !disabled && !sending && !closing && saveDraft !== undefined },
+  );
 
   // The shell's own Check never closes this set — the set is sent by its own button in the
   // footer — so the shell is never handed an answer it could submit.
@@ -380,11 +416,11 @@ function ShortAnswerSet({
         onPress: backToSkipped,
         busy: closing,
         error,
-        secondary: { label: t('exerciseRunner.shortAnswer.last'), onPress: send },
+        secondary: { label: lastLabel, onPress: send },
       });
     } else {
       setFooterAction({
-        label: t('exerciseRunner.shortAnswer.last'),
+        label: lastLabel,
         onPress: send,
         busy: closing,
         error,
@@ -410,6 +446,7 @@ function ShortAnswerSet({
     skip,
     backToSkipped,
     send,
+    lastLabel,
     t,
   ]);
 
@@ -432,7 +469,7 @@ function ShortAnswerSet({
   }
 
   if (phase === 'done') {
-    const withTeacher = set.settings.teacherReview !== 'none';
+    const withTeacher = set.settings.teacherReview !== 'none' && !ownWork;
     return (
       <View style={styles.done}>
         <View style={styles.doneEmoji}>
@@ -456,9 +493,11 @@ function ShortAnswerSet({
         {/* Who reads it is the hand-in's answer (plan 79, 2.1c): a model's review lands
             under the set; with nobody to read it the learner compares and rates it under the
             set (`WorkOutcome`, platform plan 91, 1a.5). */}
-        {withTeacher ? (
+        {withTeacher || ratesOwnWork(closingVerdict) ? (
           <Text style={styles.doneNote}>
-            {closingVerdict?.reviewer === 'none'
+            {closingVerdict?.reviewer === 'advisory'
+              ? t('exerciseRunner.shortAnswer.doneAdvised')
+              : closingVerdict?.reviewer === 'none'
               ? t('exerciseRunner.shortAnswer.doneSelf')
               : closingVerdict?.reviewer === 'ai'
               ? t('exerciseRunner.shortAnswer.doneAi')
@@ -556,7 +595,12 @@ function ShortAnswerSet({
 
       {/* `reading` only. A `listening` transcript is the author's own and the projection
           never sends it; an `opinion` question has no passage to send. */}
-      {question.passage ? <Text style={styles.passage}>{question.passage}</Text> : null}
+      {/* The passage is the lesson's Markdown — quotes, lists, bold (plan 91, 1.8-64). */}
+      {question.passage ? (
+        <View style={styles.passage}>
+          <PassageMarkdown markdown={question.passage} textStyle={styles.passageText} />
+        </View>
+      ) : null}
 
       <Text style={styles.prompt}>{question.prompt}</Text>
 
@@ -596,6 +640,7 @@ function ShortAnswerSet({
           answer={value.trim() ? { answers: [{ questionId: question.id, text: value.trim() }] } : null}
           disabled={disabled || sending || locked}
           openAttempt={openAttempt}
+          ownPlan={ownWork}
         />
       ) : null}
 
@@ -643,7 +688,7 @@ function ShortAnswerSet({
             </Text>
           ) : null}
 
-          {set.settings.teacherReview !== 'none' ? (
+          {set.settings.teacherReview !== 'none' && !ownWork ? (
             <Text style={styles.routing}>
               {set.settings.teacherReview === 'flagged' && result?.verdict === 'pass'
                 ? t('exerciseRunner.shortAnswer.routingIfUnclear')
@@ -734,9 +779,6 @@ const makeStyles = (colors: ColorScheme) =>
       lineHeight: 19,
     },
     passage: {
-      fontSize: 14,
-      color: colors.neutral400,
-      lineHeight: 22,
       paddingHorizontal: 12,
       paddingVertical: 10,
       marginBottom: 12,
@@ -744,6 +786,11 @@ const makeStyles = (colors: ColorScheme) =>
       borderLeftColor: colors.neutral800,
       backgroundColor: colors.surface,
       borderRadius: 8,
+    },
+    passageText: {
+      fontSize: 14,
+      color: colors.neutral400,
+      lineHeight: 22,
     },
     prompt: {
       fontSize: 18,

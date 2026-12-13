@@ -8,6 +8,7 @@ import { useSoundSession, type SoundSessionApi, type UseSoundSessionResult } fro
 const session = (over: Partial<SoundSession> = {}): SoundSession => ({
   attemptId: 'a1',
   resumed: false,
+  expiresAt: '2026-12-07T10:00:00.000Z',
   language: 'nb',
   basis: 'diagnostic',
   phase: 'drill',
@@ -33,8 +34,9 @@ const session = (over: Partial<SoundSession> = {}): SoundSession => ({
 const take = (over: Partial<TakeResult> = {}): TakeResult => ({
   outcome: 'judged',
   reason: null,
-  verdict: { measured: true, passed: true, key: null },
+  verdict: { measured: true, passed: true, key: null, unmeasured: null },
   feedback: null,
+  envelope: null,
   toneme: null,
   events: [],
   session: session({ takes: 1, takeIndex: 1 }),
@@ -42,6 +44,11 @@ const take = (over: Partial<TakeResult> = {}): TakeResult => ({
 });
 
 const capture: Capture = { path: '/c/t.m4a', mimeType: 'audio/mp4', seconds: 1, size: 10, envelope: [] };
+
+const kept: { value: TakeResult | null } = { value: null };
+beforeEach(() => {
+  kept.value = null;
+});
 
 function makeApi(over: Partial<SoundSessionApi> = {}) {
   const api = {
@@ -52,6 +59,21 @@ function makeApi(over: Partial<SoundSessionApi> = {}) {
     settle: jest.fn(async () => undefined),
     upload: jest.fn(async () => ({ assetId: 'asset-1' })),
     discard: jest.fn(async () => undefined),
+    // The phone's kept verdict, in memory (`services/soundSessionVerdict` has its own test).
+    keepVerdict: jest.fn(async (t: TakeResult) => {
+      kept.value = t;
+    }),
+    keptVerdict: jest.fn(async (s: Pick<SoundSession, 'attemptId' | 'takeIndex'>) =>
+      kept.value !== null && kept.value.session.attemptId === s.attemptId && kept.value.session.takeIndex === s.takeIndex
+        ? kept.value
+        : null,
+    ),
+    dropVerdict: jest.fn(async () => {
+      kept.value = null;
+    }),
+    markOpen: jest.fn(async () => undefined),
+    clearOpen: jest.fn(async () => undefined),
+    hasOpen: jest.fn(async () => false),
     ...over,
   };
   return api as unknown as SoundSessionApi & typeof api;
@@ -114,6 +136,30 @@ describe('useSoundSession', () => {
     expect(api.discard).toHaveBeenCalledWith('asset-1');
     expect(h.current.phase).toBe('verdict');
     expect(h.current.session?.takeIndex).toBe(1);
+  });
+
+  it('left on a verdict, opens on it again until «Next» (plan 91, 1.8-103)', async () => {
+    const api = makeApi({ take: jest.fn(async () => take({ events: [{ kind: 'element_passed', atomId: 'nb:kj' }] })) });
+    const first = await render(api);
+    await act(() => first.current.start());
+    await act(() => first.current.sendTake(capture));
+    expect(api.keepVerdict).toHaveBeenCalledTimes(1);
+
+    // Back later: the engine resumes one take further on — the take's verdict, not the next step.
+    (api.start as jest.Mock).mockResolvedValue({ session: session({ takes: 1, takeIndex: 1, resumed: true }), budget: null });
+    (api.items as jest.Mock).mockClear();
+    const again = await render(api);
+    await act(() => again.current.start());
+    expect(again.current.phase).toBe('verdict');
+    expect(again.current.take?.events).toEqual([{ kind: 'element_passed', atomId: 'nb:kj' }]);
+    expect(api.items).not.toHaveBeenCalled();
+
+    await act(() => again.current.next());
+    expect(api.dropVerdict).toHaveBeenCalled();
+    expect(again.current.phase).toBe('step');
+    const third = await render(api);
+    await act(() => third.current.start());
+    expect(third.current.phase).toBe('step');
   });
 
   it('a failed upload costs no try and asks nothing of the engine', async () => {
@@ -189,6 +235,36 @@ describe('useSoundSession', () => {
     expect(h.current.refusal?.code).toBe('SESSION_CLOSED');
   });
 
+  it('marks the session open on entry and clears the mark once handed in (1.8-110)', async () => {
+    const api = makeApi({ take: jest.fn(async () => take({ outcome: 'stopped' })) });
+    const h = await render(api);
+    expect(h.current.resumable).toBe(false);
+    await act(async () => h.current.start());
+    expect(api.markOpen).toHaveBeenCalledWith('a1', '2026-12-07T10:00:00.000Z');
+    expect(h.current.resumable).toBe(true);
+    await act(async () => h.current.sendTake(capture));
+    await act(async () => h.current.next());
+    await act(async () => h.current.finish());
+    expect(api.clearOpen).toHaveBeenCalled();
+    expect(h.current.resumable).toBe(false);
+  });
+
+  it('reads the mark on mount; a 409 on hand-in clears it', async () => {
+    const api = makeApi({
+      hasOpen: jest.fn(async () => true),
+      take: jest.fn(async () => take({ outcome: 'stopped' })),
+      submit: jest.fn(async () => { throw refuse(409, { code: 'SESSION_CLOSED' }); }),
+    });
+    const h = await render(api);
+    expect(h.current.resumable).toBe(true);
+    await act(async () => h.current.start());
+    await act(async () => h.current.sendTake(capture));
+    await act(async () => h.current.next());
+    await act(async () => h.current.finish());
+    expect(api.clearOpen).toHaveBeenCalled();
+    expect(h.current.resumable).toBe(false);
+  });
+
   it('reload asks the engine where the session stands', async () => {
     const api = makeApi({ take: jest.fn(async () => { throw refuse(404, {}); }) });
     const h = await render(api);
@@ -198,5 +274,45 @@ describe('useSoundSession', () => {
     await act(async () => h.current.reload());
     expect(h.current.phase).toBe('step');
     expect(h.current.refusal).toBeNull();
+  });
+
+  it('keeps the take for the verdict until «Next», with the server\'s peaks and the step\'s word (plan 91, П-24)', async () => {
+    const api = makeApi({ settle: jest.fn(async () => ({ peaks: [0.2, 0.9], durationMs: 2400 })) });
+    const h = await render(api);
+    await act(async () => h.current.start());
+    await act(async () => h.current.sendTake({ ...capture, envelope: [0.5] }));
+    expect(h.current.recording).toEqual({ path: '/c/t.m4a', totalMs: 2400, peaks: [0.2, 0.9], word: 'kyss' });
+    await act(async () => h.current.next());
+    expect(h.current.recording).toBeNull();
+  });
+
+  it('falls back to the recorder\'s envelope when media-service gave no peaks', async () => {
+    const api = makeApi();
+    const h = await render(api);
+    await act(async () => h.current.start());
+    await act(async () => h.current.sendTake({ ...capture, seconds: 2.5, envelope: [0.5, 0.1] }));
+    expect(h.current.recording).toMatchObject({ totalMs: 2500, peaks: [0.5, 0.1] });
+  });
+
+  it('«one more session» goes straight to the new step; a refusal stays on the result (plan 91, 1.8-102)', async () => {
+    const api = makeApi({ start: jest.fn(async () => ({ session: session({ phase: 'done', step: null }), budget: null })) });
+    const h = await render(api);
+    await act(async () => h.current.start());
+    await act(async () => h.current.finish());
+    expect(h.current.phase).toBe('result');
+
+    (api.start as jest.Mock).mockRejectedValueOnce(refuse(422, { code: 'SESSION_LIMIT' }));
+    await act(async () => h.current.again('nb:kj'));
+    expect(api.start).toHaveBeenLastCalledWith('nb', 'nb:kj');
+    expect(h.current.phase).toBe('result');
+    expect(h.current.result).not.toBeNull();
+    expect(h.current.againStatus).toMatchObject({ state: 'refused', refusal: { code: 'SESSION_LIMIT' } });
+
+    (api.start as jest.Mock).mockResolvedValueOnce({ session: session({ attemptId: 'a2' }), budget: null });
+    await act(async () => h.current.again());
+    expect(h.current.phase).toBe('step');
+    expect(h.current.result).toBeNull();
+    expect(h.current.againStatus).toBeNull();
+    expect(api.items).toHaveBeenLastCalledWith('a2', 'uk');
   });
 });

@@ -43,6 +43,8 @@ export interface FeedbackItem {
   explanation: string;
   severity: 'minor' | 'major';
   atom: FeedbackAtom | null;
+  /** A remark filed under a sound (`nb:kj`, plan 86): its card explains how to make it (platform plan 91, 1.8-104). */
+  soundAtomId: string | null;
 }
 
 /** One sound of a heard word (plan 88; times — plan 95, step 3). */
@@ -114,6 +116,12 @@ export interface PrecheckResult {
   remaining: PrecheckRemaining | null;
 }
 
+/** A sound atom's natural key (`nb:kj`, plan 86) — anything else is no card to open. As the web's `parseSoundAtom`. */
+function parseSoundAtom(raw: unknown): string | null {
+  if (!isRecord(raw) || raw.atomType !== 'sound' || !isString(raw.atomId)) return null;
+  return /^[a-z]{2,3}:[a-z0-9_]+$/.test(raw.atomId) ? raw.atomId : null;
+}
+
 /** Null unless all four fields are readable: half a rule is no rule to offer. */
 function parseAtom(raw: unknown): FeedbackAtom | null {
   if (!isRecord(raw) || raw.atomType !== 'grammar_rule_atom' || !isString(raw.atomId)) return null;
@@ -154,6 +162,7 @@ export function parseFeedback(raw: unknown): Feedback | null {
       explanation: entry.explanation,
       severity: entry.severity === 'major' ? 'major' : 'minor',
       atom: parseAtom(entry.atomRef),
+      soundAtomId: parseSoundAtom(entry.atomRef),
     });
   }
   const words: FeedbackWord[] = [];

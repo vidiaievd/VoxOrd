@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
+  Keyboard,
   Pressable,
   ScrollView,
   Text,
@@ -71,6 +70,13 @@ export function SpellingPhase({
     }
   }, [isLoading, state.currentIndex, state.isAnswered, state.isSkipped]);
 
+  // A checked or given-up word puts its verdict and «Next» in the footer; the keyboard would
+  // cover them, and there is nothing left to type.
+  const answered = state.isAnswered || state.isSkipped;
+  useEffect(() => {
+    if (answered) Keyboard.dismiss();
+  }, [answered]);
+
   const question = state.questions[state.currentIndex];
   if (isLoading) {
     return (
@@ -83,9 +89,27 @@ export function SpellingPhase({
   }
   if (!question || state.isComplete) return null;
 
-  const done = state.isAnswered || state.isSkipped;
+  const done = answered;
   // A wrong try: the hook cleared the field and keeps the word up.
   const retrying = !done && state.isCorrect === false;
+
+  const actionsInline = keyboardShown && !done;
+  const actions = (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <Button
+        variant="ghost"
+        label={t('reviewSession.dontKnow')}
+        onPress={skip}
+        style={{ flex: 1 }}
+      />
+      <Button
+        label={t('reviewSession.check')}
+        disabled={state.input.trim() === ''}
+        onPress={submit}
+        style={{ flex: 1.4 }}
+      />
+    </View>
+  );
 
   const insert = (letter: string) => {
     const { text, caret: at } = insertAt(state.input, selection.current, letter);
@@ -104,11 +128,10 @@ export function SpellingPhase({
       : null;
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      enabled={keyboardShown}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
+    // No keyboard-avoiding view (1.8-82): under targetSdk 36's enforced edge-to-edge this phone
+    // reports the keyboard's height wrong, and both `height` and `padding` left «Check» under it.
+    // While the keyboard is up the two buttons stand right under the field instead.
+    <View style={{ flex: 1 }}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingTop: 14, paddingHorizontal: 20, gap: 18 }}
@@ -193,28 +216,15 @@ export function SpellingPhase({
             ) : null}
           </View>
         ) : null}
+
+        {actionsInline ? actions : null}
       </ScrollView>
 
-      <PhaseFooter feedback={feedback} keyboardShown={keyboardShown}>
-        {done ? (
-          <Button block label={t('reviewSession.next')} onPress={next} />
-        ) : (
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button
-              variant="ghost"
-              label={t('reviewSession.dontKnow')}
-              onPress={skip}
-              style={{ flex: 1 }}
-            />
-            <Button
-              label={t('reviewSession.check')}
-              disabled={state.input.trim() === ''}
-              onPress={submit}
-              style={{ flex: 1.4 }}
-            />
-          </View>
-        )}
-      </PhaseFooter>
-    </KeyboardAvoidingView>
+      {actionsInline ? null : (
+        <PhaseFooter feedback={feedback}>
+          {done ? <Button block label={t('reviewSession.next')} onPress={next} /> : actions}
+        </PhaseFooter>
+      )}
+    </View>
   );
 }

@@ -15,6 +15,20 @@ export interface StoredDraft {
   stepIndex: number;
 }
 
+/**
+ * A draft kept before plan 91, П-22 / П-22б (one goal per language, interests without an order) is
+ * dropped: the learner starts the screens again from what the server has.
+ */
+function isCurrentDraft(draft: unknown): draft is StudentIntakeDraft {
+  const d = draft as Partial<StudentIntakeDraft> | null;
+  return (
+    !!d &&
+    Array.isArray(d.interestOrder) &&
+    Array.isArray(d.languages) &&
+    d.languages.every((l) => Array.isArray((l as { goals?: unknown }).goals))
+  );
+}
+
 export const onboardingStore = {
   async isDone(userId: string): Promise<boolean> {
     try {
@@ -36,7 +50,8 @@ export const onboardingStore = {
   async loadDraft(userId: string): Promise<StoredDraft | null> {
     try {
       const raw = await storage.getItem(`draft:${userId}`);
-      return raw ? (JSON.parse(raw) as StoredDraft) : null;
+      const stored = raw ? (JSON.parse(raw) as StoredDraft) : null;
+      return stored && isCurrentDraft(stored.draft) ? stored : null;
     } catch {
       return null;
     }

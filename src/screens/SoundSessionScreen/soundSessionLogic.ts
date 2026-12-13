@@ -1,4 +1,4 @@
-import type { SessionBudget, SessionStep, StepEvent } from '../../api/soundSession';
+import type { SessionBudget, SessionStep, SoundRefusal, StepEvent, TakeVerdict } from '../../api/soundSession';
 
 /** `nb:kj` → `kj`. */
 export const familyOf = (atomId: string): string => atomId.split(':')[1] ?? atomId;
@@ -16,6 +16,30 @@ export function lowBudget(b: SessionBudget | null): b is SessionBudget {
     b.estimatedCredits !== null &&
     b.remainingCredits < b.estimatedCredits
   );
+}
+
+/**
+ * The day a spent pool renews, while it is still ahead: asking again before it only repeats the
+ * refusal, so the screen names the day and offers no retry (platform plan 91, 1.8-143; the web's rule).
+ */
+export function spentUntil(refusal: SoundRefusal | null | undefined, now: Date = new Date()): Date | null {
+  if (refusal?.code !== 'POOL_EMPTY' || !refusal.periodEnd) return null;
+  const end = new Date(refusal.periodEnd);
+  return end.getTime() > now.getTime() ? end : null;
+}
+
+/**
+ * The renewal day in the interface language, for the end of a sentence: ru and uk abbreviate the year
+ * with its own full stop («1 января 2027 г.»), and the sentence would end with two.
+ */
+export function renewalDate(date: Date, language: string): string {
+  try {
+    return date
+      .toLocaleDateString(language, { day: 'numeric', month: 'long', year: 'numeric' })
+      .replace(/\.$/, '');
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
 }
 
 export type PromptKey = 'sayWord' | 'sayPair' | 'sayPhrase';
@@ -37,6 +61,17 @@ export const isFramed = (step: SessionStep): boolean =>
 export const pairNow = (step: SessionStep): string | null =>
   step.phase === 'drill' && step.element.kind === 'pair' ? step.say : null;
 
+/**
+ * The one word a take is judged on — what the verdict draws beside the word alone (platform plan 91,
+ * П-24). A phrase has none: its line is heard as a whole.
+ */
+export function takeWord(step: SessionStep | null): string | null {
+  if (step === null) return null;
+  if (step.phase === 'diagnostic') return step.word;
+  if (step.element.kind === 'phrase') return null;
+  return step.say ?? (step.element.kind === 'word' ? step.element.word : null);
+}
+
 export type EventLine =
   | 'sound_failed'
   | 'sound_passed'
@@ -55,6 +90,39 @@ const ORDER: readonly EventLine[] = [
 /** One line is enough: the strongest news first. */
 export function eventLine(events: readonly StepEvent[]): EventLine | null {
   return ORDER.find(k => events.some(e => e.kind === k)) ?? null;
+}
+
+/**
+ * The session left a word (platform plan 91): said beside the strongest news, so the learner knows
+ * why the step moved on — `unmeasured` when it measured nothing twice in a row (1.8-123),
+ * `unavailable` when it cannot be checked at all (`no_reference`, 1.8-125); null when none was left.
+ */
+export function wordSkipped(events: readonly StepEvent[]): 'unmeasured' | 'unavailable' | null {
+  const skipped = events.filter(e => e.kind === 'element_skipped');
+  if (skipped.length === 0) return null;
+  return skipped.some(e => e.kind === 'element_skipped' && e.reason === 'no_reference')
+    ? 'unavailable'
+    : 'unmeasured';
+}
+
+/**
+ * Which «why» line a take that measured nothing gets; null when measured, when the engine did not
+ * say, or for a melody between the tonemes — its toneme line says it already.
+ */
+export type WhyLine = 'quiet' | 'unreadable' | 'not_heard' | 'melody_unclear';
+
+export function whyLine(verdict: TakeVerdict | null): WhyLine | null {
+  if (verdict === null || verdict.measured) return null;
+  const r = verdict.unmeasured;
+  return r === 'quiet' || r === 'unreadable' || r === 'not_heard' || r === 'melody_unclear' ? r : null;
+}
+
+/**
+ * A melody between the tonemes that came without a toneme verdict says so by itself; with a toneme
+ * verdict its toneme line already says it, and a second copy is not shown (platform plan 91, 1.8-128).
+ */
+export function betweenTonesLine(verdict: TakeVerdict | null, hasToneLine: boolean): boolean {
+  return !hasToneLine && verdict !== null && !verdict.measured && verdict.unmeasured === 'between_tones';
 }
 
 /** The toneme verdicts the screen has words for; anything else is not shown. */

@@ -1,12 +1,17 @@
 import type { SessionStep } from '../../api/soundSession';
 import {
   eventLine,
+  whyLine,
+  betweenTonesLine,
+  wordSkipped,
   familyOf,
   isFramed,
   isSoundAtomId,
   lowBudget,
   pairNow,
   promptOf,
+  renewalDate,
+  spentUntil,
   toneKeyOf,
 } from './soundSessionLogic';
 
@@ -22,6 +27,24 @@ const drill = (element: Extract<SessionStep, { phase: 'drill' }>['element'], say
 });
 
 describe('soundSessionLogic', () => {
+  it('a spent pool is "until" only while its renewal day is ahead (1.8-143)', () => {
+    const now = new Date('2026-12-10T12:00:00Z');
+    const r = (code: string, periodEnd?: string | null) => ({ status: 422, code, retryAfterMs: null, takeIndex: null, periodEnd });
+    expect(spentUntil(r('POOL_EMPTY', '2027-01-01T00:00:00.000Z'), now)?.toISOString()).toBe('2027-01-01T00:00:00.000Z');
+    expect(spentUntil(r('POOL_EMPTY', '2026-12-01T00:00:00.000Z'), now)).toBeNull();
+    expect(spentUntil(r('POOL_EMPTY'), now)).toBeNull();
+    expect(spentUntil(r('POOL_EMPTY', null), now)).toBeNull();
+    expect(spentUntil(r('SESSION_LIMIT', '2027-01-01T00:00:00.000Z'), now)).toBeNull();
+    expect(spentUntil(null, now)).toBeNull();
+  });
+
+  it('writes the renewal day in the interface language', () => {
+    expect(renewalDate(new Date('2027-01-01T12:00:00Z'), 'en')).toMatch(/January/);
+    expect(renewalDate(new Date('2027-01-01T12:00:00Z'), 'ru')).toMatch(/января/);
+    // the sentence brings its own full stop: the date must not end with one
+    for (const l of ['ru', 'uk', 'en']) expect(renewalDate(new Date('2027-01-01T12:00:00Z'), l)).not.toMatch(/\.$/);
+  });
+
   it('names the family and checks the id', () => {
     expect(familyOf('nb:kj')).toBe('kj');
     expect(isSoundAtomId('nb:kj')).toBe(true);
@@ -63,6 +86,29 @@ describe('soundSessionLogic', () => {
       ]),
     ).toBe('sound_failed');
     expect(eventLine([{ kind: 'retry', atomId: 'a' }])).toBeNull();
+  });
+
+  it('says when a word was left, and why a take measured nothing (1.8-123)', () => {
+    expect(wordSkipped([{ kind: 'element_skipped', atomId: 'a', reason: null }])).toBe('unmeasured');
+    expect(wordSkipped([{ kind: 'retry', atomId: 'a' }])).toBeNull();
+    // A word with no reference to check against (1.8-125) is said as such.
+    expect(wordSkipped([{ kind: 'element_skipped', atomId: 'a', reason: 'no_reference' }])).toBe('unavailable');
+    const unmeasured = (u: string | null) =>
+      ({ measured: false, passed: null, key: null, unmeasured: u } as never);
+    expect(whyLine(unmeasured('quiet'))).toBe('quiet');
+    expect(whyLine(unmeasured('between_tones'))).toBeNull();
+    expect(whyLine(unmeasured(null))).toBeNull();
+    expect(whyLine({ measured: true, passed: true, key: null, unmeasured: null })).toBeNull();
+    expect(whyLine(null)).toBeNull();
+  });
+
+  it('says a melody between the tonemes once: only when no toneme line says it (1.8-128)', () => {
+    const unmeasured = (u: string | null) =>
+      ({ measured: false, passed: null, key: null, unmeasured: u } as never);
+    expect(betweenTonesLine(unmeasured('between_tones'), true)).toBe(false);
+    expect(betweenTonesLine(unmeasured('between_tones'), false)).toBe(true);
+    expect(betweenTonesLine(unmeasured('quiet'), false)).toBe(false);
+    expect(betweenTonesLine(null, false)).toBe(false);
   });
 
   it('keeps only the toneme verdicts it has words for', () => {

@@ -53,3 +53,18 @@ jest.mock('react-native-localize', () => ({
 jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
+
+// notifee's own jest-mock is ESM; a CommonJS stand-in with its real enums (plan 97, step 16b).
+jest.mock('@notifee/react-native', () => ({
+  __esModule: true,
+  ...jest.requireActual('@notifee/react-native/dist/types/Trigger'),
+  ...jest.requireActual('@notifee/react-native/dist/types/NotificationAndroid'),
+  default: {
+    createChannel: jest.fn(async (channel) => channel.id),
+    createTriggerNotification: jest.fn(async (notification) => notification.id),
+    cancelTriggerNotification: jest.fn(async () => undefined),
+    // Exact alarms not allowed unless a test says so (platform plan 91, OQ-136).
+    getNotificationSettings: jest.fn(async () => ({ android: { alarm: 0 } })),
+    openAlarmPermissionSettings: jest.fn(async () => undefined),
+  },
+}));

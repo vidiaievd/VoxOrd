@@ -368,7 +368,13 @@ export interface UnitContentsItem {
   id: string;
   contentType: UnitContentsItemType;
   contentId: string;
+  /**
+   * The author's title. An untitled exercise comes as `null` with its `templateCode` and is
+   * named here by its template, in the interface language (plan 91, 1.8-72).
+   */
   title: string | null;
+  /** The exercise's template; `null` for other items. Absent from an older learning-service. */
+  templateCode?: string | null;
   lessonKind: string | null;
   durationMinutes: number | null;
   xpReward: number | null;

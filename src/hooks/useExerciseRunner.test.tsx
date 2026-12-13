@@ -6,9 +6,13 @@ const mockStartOrJoin = jest.fn();
 const mockAnswerQuestion = jest.fn();
 const mockCheckRow = jest.fn();
 const mockRecentAttempts = jest.fn();
+const mockFindOpenAttempt = jest.fn().mockResolvedValue(null);
+const mockSaveDraft = jest.fn();
 let mockTemplateCode: string | undefined;
 jest.mock('../api/exercises', () => ({
   recentAttempts: (...args: unknown[]) => mockRecentAttempts(...args),
+  findOpenAttempt: (...args: unknown[]) => mockFindOpenAttempt(...args),
+  saveDraft: (...args: unknown[]) => mockSaveDraft(...args),
   isLocalAttempt: (id: string) => id.startsWith('offline:'),
   startOrJoinAttempt: (...args: unknown[]) => mockStartOrJoin(...args),
   answerQuestion: (...args: unknown[]) => mockAnswerQuestion(...args),
@@ -134,5 +138,93 @@ describe('useExerciseRunner — work handed in before reopens on itself (OQ-S3 s
     await mountLoaded();
     expect(mockRecentAttempts).not.toHaveBeenCalled();
     expect(controller.state.phase).toBe('answering');
+  });
+});
+
+describe('useExerciseRunner — free-form work in progress opens on its draft (plan 91, 1.8-84)', () => {
+  const sent = {
+    id: 'att-sent',
+    status: 'NO_REVIEWER',
+    templateCode: 'writing_task',
+    submittedAnswer: { text: 'Gammel tekst.', ticked: [] },
+    draftAnswer: null,
+    schoolId: null,
+  };
+  const open = (draftAnswer: unknown, answeredQuestions: unknown[] = []) => ({
+    attemptId: 'att-open',
+    answeredQuestions,
+    checkedRows: [],
+    pickedOptions: [],
+    questionStates: [],
+    segmentStates: [],
+    draftAnswer,
+  });
+
+  beforeEach(() => {
+    mockStartOrJoin.mockReset().mockResolvedValue({ attemptId: 'att-new' });
+    mockRecentAttempts.mockReset().mockResolvedValue([sent]);
+    mockFindOpenAttempt.mockReset().mockResolvedValue(null);
+    mockSaveDraft.mockReset().mockResolvedValue({ savedAt: 'now' });
+  });
+  afterEach(() => {
+    mockTemplateCode = undefined;
+  });
+
+  it('a text being rewritten after a hand-in opens on its draft, not on the old work', async () => {
+    mockTemplateCode = 'writing_task';
+    mockFindOpenAttempt.mockResolvedValue(open({ text: 'Ny tekst', ticked: ['p1'] }));
+    await mountLoaded();
+    expect(controller.state.phase).toBe('answering');
+    expect(controller.state.handedIn).toBeNull();
+    expect(controller.state.resumedDraft).toEqual({ text: 'Ny tekst', ticked: ['p1'] });
+    expect(mockRecentAttempts).not.toHaveBeenCalled();
+  });
+
+  it('the draft is saved onto that same attempt, starting nothing', async () => {
+    mockTemplateCode = 'writing_task';
+    mockFindOpenAttempt.mockResolvedValue(open({ text: 'Ny tekst', ticked: [] }));
+    await mountLoaded();
+    await act(async () => {
+      await controller.saveDraft({ text: 'Ny tekst, lengre', ticked: [] });
+    });
+    expect(mockStartOrJoin).not.toHaveBeenCalled();
+    expect(mockSaveDraft).toHaveBeenCalledWith('ex-1', 'att-open', { text: 'Ny tekst, lengre', ticked: [] });
+  });
+
+  it('an empty attempt in progress still opens on the hand-in', async () => {
+    mockTemplateCode = 'writing_task';
+    mockFindOpenAttempt.mockResolvedValue(open(null));
+    await mountLoaded();
+    expect(controller.state.handedIn?.id).toBe('att-sent');
+    expect(controller.state.resumedDraft).toBeNull();
+  });
+
+  it('with nothing open, the first save opens the attempt', async () => {
+    mockTemplateCode = 'writing_task';
+    mockRecentAttempts.mockResolvedValue([]);
+    await mountLoaded();
+    expect(mockStartOrJoin).not.toHaveBeenCalled();
+    await act(async () => {
+      await controller.saveDraft({ text: 'Hei', ticked: [] });
+    });
+    expect(mockStartOrJoin).toHaveBeenCalledTimes(1);
+    expect(mockSaveDraft).toHaveBeenCalledWith('ex-1', 'att-new', { text: 'Hei', ticked: [] });
+  });
+
+  it('a short_answer set with questions in resumes rather than showing a hand-in', async () => {
+    mockTemplateCode = 'short_answer';
+    mockRecentAttempts.mockResolvedValue([{ ...sent, templateCode: 'short_answer' }]);
+    mockFindOpenAttempt.mockResolvedValue(
+      open(null, [{ questionId: 'q1', text: 'svar', verdict: 'correct' }]),
+    );
+    await mountLoaded();
+    expect(controller.state.phase).toBe('answering');
+    expect(controller.state.handedIn).toBeNull();
+  });
+
+  it('a template without drafts never asks for the attempt in progress', async () => {
+    mockTemplateCode = 'error_correction';
+    await mountLoaded();
+    expect(mockFindOpenAttempt).not.toHaveBeenCalled();
   });
 });

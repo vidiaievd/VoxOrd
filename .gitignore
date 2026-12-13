@@ -74,3 +74,7 @@ yarn-error.log
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# Local adb debugging (not for the repo)
+android/app/src/main/res/xml/network_security_config.xml
+src/screens/ExerciseRunner/README-pronunciation-trainer.md

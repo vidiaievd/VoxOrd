@@ -216,7 +216,9 @@ export function TakeRow({
           accessibilityLabel={t('exerciseRunner.readAloud.uploadingTake')}
         />
       ) : (
-        <Text style={styles.dur}>{formatSeconds(seconds)}</Text>
+        // Down, not to the nearest: a take of 7.6 s read «0:08» beside a minimum of 0:08 and was
+        // still refused as short (platform plan 91, 1.8-78).
+        <Text style={styles.dur}>{formatSeconds(Math.floor(seconds))}</Text>
       )}
     </View>
   );

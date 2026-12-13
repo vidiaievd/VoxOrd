@@ -2,13 +2,14 @@ import { getDatabase } from '../db/database';
 import type { ReplicaQuota, ReplicaRow } from '../lib/srsReplica';
 
 /**
- * Storage of the vocabulary card copy (migration v11). Plain reads and writes only — what the
+ * Storage of the learner's card copy (migration v11; card types since v13). Plain reads and writes only — what the
  * rows mean, and when they are replaced, is `services/vocabularyReplica`'s business.
  */
 
 const COLUMNS = [
   'cardId',
   'userId',
+  'contentType',
   'contentId',
   'state',
   'stability',
@@ -33,6 +34,7 @@ function toParams(userId: string, row: ReplicaRow): Params {
   return [
     row.cardId,
     userId,
+    row.contentType,
     row.contentId,
     row.state,
     row.stability,
@@ -52,6 +54,7 @@ function toParams(userId: string, row: ReplicaRow): Params {
 function fromDb(r: Record<string, unknown>): ReplicaRow {
   return {
     cardId: r.cardId as string,
+    contentType: ((r.contentType as string | null) ?? 'VOCABULARY_WORD') as ReplicaRow['contentType'],
     contentId: r.contentId as string,
     state: r.state as ReplicaRow['state'],
     stability: r.stability as number,

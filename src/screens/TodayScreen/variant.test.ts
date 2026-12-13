@@ -80,8 +80,15 @@ describe('aiCaps', () => {
       reviewDirect: false,
       assist: true,
       practicePlan: false,
+      reviewAdvisory: false,
       directCredits: null,
     });
+  });
+
+  it('reads the advisory review key (Student+, plan 91 1.8-91)', () => {
+    expect(aiCaps({ features: { 'ai.review_advisory': { enabled: true, monthlyCredits: '1500' } } }).reviewAdvisory).toBe(
+      true,
+    );
   });
 
   it('passes direct-review credits through as the decimal string they are', () => {

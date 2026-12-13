@@ -5,6 +5,8 @@ import type { CourseReviewOverview } from '../lib/courseReviewLoader';
 import { useCourseReviewSets } from './useCourseReviewSets';
 import { useGrammarDue, type GrammarDue } from './useGrammarDue';
 import { useMistakes } from './useMistakes';
+import { useDueExercises } from './useDueExercises';
+import type { LoadedDueExercises } from '../services/exerciseReview';
 import type { MergedMistakes } from '../lib/mistakes';
 import { useTranslationLanguage } from './useAccountPrefs';
 
@@ -34,6 +36,8 @@ export interface PracticeHome {
   grammar: GrammarDue | null;
   /** Exercises with an uncorrected mistake, offline included; `null` when unknown. */
   mistakes: MergedMistakes | null;
+  /** Exercises of the due queue, offline included; `null` when unknown (plan 91, 1.8-75). */
+  dueExercises: LoadedDueExercises | null;
   loading: boolean;
   reload: () => void;
 }
@@ -62,6 +66,7 @@ export function usePracticeHome(): PracticeHome {
   const [nonce, setNonce] = useState(0);
   const grammar = useGrammarDue(nonce);
   const mistakes = useMistakes(nonce);
+  const dueExercises = useDueExercises(nonce);
 
   useEffect(() => {
     let live = true;
@@ -108,6 +113,7 @@ export function usePracticeHome(): PracticeHome {
     myWords: myWords.status === 'loaded' ? myWords.data : null,
     grammar,
     mistakes,
+    dueExercises,
     loading:
       sets.loading || decks.status === 'loading' || myWords.status === 'loading',
     reload,

@@ -11,7 +11,9 @@ import { normalise, type SoundMark } from '../../lib/pronunciationTrainer/waves'
  * The reference above, the learner's try below, both from 0 on the same scale — `scaleMs` is
  * the width, so a longer sound is a longer wave (*takk* against *tak*). Sounds are marked on
  * their starts with the NB Uttale symbol; a weak sound of the try is banded. A tap on a wave
- * plays it, and while it plays a cursor runs along it (`position`, ms into the wave).
+ * plays it, and while it plays a cursor runs along it (`position`, ms into the wave). The symbols
+ * are labels only: playing one sound (platform plan 91, П-24) was taken away on the owner's word
+ * (1.8-130) — a 100 ms sliver is a stutter, not a lesson.
  * ────────────────────────────────────────────────────────────────────── */
 
 export interface WaveTrack {
@@ -38,7 +40,15 @@ export interface DualWaveProps {
 const WAVE_HEIGHT = 56;
 const GRID_MS = 100;
 
-export function DualWave({ reference, attempt, scaleMs, playing, position, onPlay, disabled = false }: DualWaveProps) {
+export function DualWave({
+  reference,
+  attempt,
+  scaleMs,
+  playing,
+  position,
+  onPlay,
+  disabled = false,
+}: DualWaveProps) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const [width, setWidth] = useState(0);

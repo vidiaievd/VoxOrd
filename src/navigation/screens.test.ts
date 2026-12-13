@@ -172,6 +172,12 @@ const CASES: {
       { name: 'Practice' },
       'Practice',
     ],
+    // 1.4.8: rating a work from Today's «Self-check» left the learner in the unit on Back.
+    [
+      { name: 'ExerciseRunner', exerciseIds: ['e1'], startIndex: 0, ...unit, origin: 'today' },
+      { name: 'Today' },
+      'Today',
+    ],
   ],
   GrammarReview: [
     [

@@ -16,7 +16,7 @@ describe('intake steps (plan 97, §4)', () => {
     // «I don't know» is an answer.
     draft.languages[0]!.level = null;
     expect(stepProblem({ kind: 'level', index: 0 }, draft)).toBeNull();
-    expect(stepProblem({ kind: 'goal', index: 0 }, draft)?.code).toBe('GOAL_REQUIRED');
+    expect(stepProblem({ kind: 'goal', index: 0 }, draft)?.code).toBe('GOALS_REQUIRED');
     expect(stepProblem({ kind: 'rhythm' }, draft)?.code).toBe('DAILY_GOAL_REQUIRED');
     expect(stepProblem({ kind: 'interests' }, draft)).toBeNull();
   });

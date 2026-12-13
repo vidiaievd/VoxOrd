@@ -330,4 +330,23 @@ describe('SessionSync', () => {
 
     expect(world.hasListeners()).toBe(false);
   });
+
+  it('tells listeners each queue it has sent, not one that failed (platform plan 91, 1.8-85)', async () => {
+    const world = makeWorld(ONLINE);
+    (world.deps.queues[0].flush as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const sync = new SessionSync(world.deps);
+    const flushed: string[] = [];
+    const off = sync.onQueueFlushed(q => flushed.push(q));
+
+    sync.start();
+    await settle();
+    await settle();
+
+    expect(flushed).toEqual(['captured words']);
+    off();
+    await sync.drain();
+    expect(flushed).toEqual(['captured words']);
+    sync.stop();
+  });
 });

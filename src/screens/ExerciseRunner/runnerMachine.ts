@@ -1,6 +1,6 @@
 import type { ExerciseDisplay } from '../../api/types';
 import type { AttemptRow, SubmitAttemptResponse } from '../../api/exercises';
-import { handedInVerdictOf } from './templates/handedIn';
+import { handedInVerdictOf, rewriteUnread } from './templates/handedIn';
 
 /**
  * Pure state machine driving the exercise runner. All side effects (fetching
@@ -34,6 +34,16 @@ export type RunnerPhase =
   | 'feedback'
   | 'loadError'
   | 'complete';
+
+/**
+ * Leaving the set asks first only while an answer is on screen and not handed in yet
+ * (`answering`, or being checked). On an item's verdict (`feedback`) everything shown has
+ * reached the engine and the items ahead are not started: asking «your unsent answer will be
+ * lost» there warned of nothing — on a reopened hand-in too (platform plan 91, 1.4.8).
+ */
+export function asksBeforeLeaving(phase: RunnerPhase): boolean {
+  return phase === 'answering' || phase === 'checking';
+}
 
 /** One item's outcome, recorded on CHECK_SUCCESS and kept for the set's results summary. */
 export interface ItemResult {
@@ -76,8 +86,15 @@ export interface RunnerState {
    * with its verdict instead of a fresh attempt. `null` for an item being answered here.
    */
   handedIn: AttemptRow | null;
-  /** The reopened hand-in is kept on the phone, not on the server yet. */
+  /** The reopened hand-in is the phone's own copy (read offline), not the server's row. */
   handedInOnPhone: boolean;
+  /** That copy has been sent already; the phone does not know its review (1.4.8). */
+  handedInSent: boolean;
+  /**
+   * The draft of the attempt in progress this item opened on (platform plan 91, 1.8-84) — the
+   * body starts from it. `null`: a fresh answer.
+   */
+  resumedDraft: unknown;
 }
 
 export type RunnerAction =
@@ -87,7 +104,15 @@ export type RunnerAction =
    * `handedIn`: the item was already handed in to a reader on an earlier visit — it opens on
    * that work and its verdict ('feedback'), not on a fresh attempt.
    */
-  | { type: 'LOAD_SUCCESS'; display: ExerciseDisplay; handedIn?: AttemptRow | null; handedInOnPhone?: boolean }
+  | {
+      type: 'LOAD_SUCCESS';
+      display: ExerciseDisplay;
+      handedIn?: AttemptRow | null;
+      handedInOnPhone?: boolean;
+      handedInSent?: boolean;
+      /** The item opens on the work of its attempt in progress, this draft first. */
+      resumedDraft?: unknown;
+    }
   | { type: 'LOAD_FAILURE'; message: string }
   | { type: 'ANSWER_CHANGE'; answer: unknown; canSubmit: boolean }
   | { type: 'CHECK_START' }
@@ -123,6 +148,8 @@ function freshItemFields(): Omit<RunnerState, 'exerciseIds' | 'idx' | 'phase' | 
     attemptSeq: 0,
     handedIn: null,
     handedInOnPhone: false,
+    handedInSent: false,
+    resumedDraft: null,
   };
 }
 
@@ -159,12 +186,19 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
       if (state.phase !== 'loading') return state;
       const handedIn = action.handedIn ?? null;
       if (handedIn === null) {
-        return { ...state, phase: 'answering', display: action.display, loadError: null };
+        return {
+          ...state,
+          phase: 'answering',
+          display: action.display,
+          loadError: null,
+          resumedDraft: action.resumedDraft ?? null,
+        };
       }
       // Reopened on the hand-in: the item is closed as it was, and the set's results hold it
       // as it stands — still waiting is not passed (OQ-110).
       const onPhone = action.handedInOnPhone === true;
-      const verdict = handedInVerdictOf(handedIn, onPhone);
+      const sent = onPhone && action.handedInSent === true;
+      const verdict = handedInVerdictOf(handedIn, onPhone, sent);
       const exerciseId = currentExerciseId(state);
       const results: ItemResult[] = exerciseId
         ? [...state.results, { exerciseId, verdict, timeSpentSeconds: 0, reopened: true }]
@@ -178,6 +212,7 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
         results,
         handedIn,
         handedInOnPhone: onPhone,
+        handedInSent: sent,
       };
     }
 
@@ -247,7 +282,9 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
       // «Again» under a reopened hand-in is a new attempt at the work, whatever its verdict —
       // the shell offers it only where the template allows one (`againAllowed`).
       const reopened = state.handedIn !== null;
-      if (!reopened && (state.verdict.correct || state.verdict.requiresReview)) return state;
+      // A writing_task nobody reads may be written anew at once (`rewriteUnread`).
+      const rewrite = rewriteUnread(state.display?.templateCode ?? '', state.verdict);
+      if (!reopened && !rewrite && (state.verdict.correct || state.verdict.requiresReview)) return state;
       // Drop this item's just-recorded wrong result — the retry's outcome
       // replaces it (only the latest attempt counts toward progress).
       const exerciseId = currentExerciseId(state);
@@ -265,6 +302,9 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
         attemptSeq: state.attemptSeq + 1,
         handedIn: null,
         handedInOnPhone: false,
+        handedInSent: false,
+        // A retry is a new attempt: the draft was the last one's.
+        resumedDraft: null,
       };
     }
 

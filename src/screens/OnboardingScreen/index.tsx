@@ -49,7 +49,7 @@ export function OnboardingScreen({ userId, intake, onFinished }: Props) {
           userId={userId}
           initialDraft={
             ready.stored?.draft ??
-            draftFromIntake(intake, { displayName: intake.displayName, uiLocale: intake.uiLocale || language })
+            draftFromIntake(intake, { displayName: intake.displayName, uiLocale: language })
           }
           initialStep={ready.stored?.stepIndex ?? 0}
           catalog={ready.catalog}

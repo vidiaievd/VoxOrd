@@ -270,3 +270,26 @@ describe('latestSchoolFeedback (plan 80)', () => {
     expect(latestSchoolFeedback([waiting, cached], now)).toBeNull();
   });
 });
+
+describe('advisory suggestion on a self row (platform plan 91, 1.8-91)', () => {
+  const row = { ...recorded.mine.items[0], status: 'self', decision: null, selfRating: null };
+
+  it('reads the suggestion once ready, the status while it is not', () => {
+    expect(parseSubmission({ ...row, advisory: { status: 'ready', suggestedRating: 'HARD' } })?.advisory).toEqual({
+      status: 'ready',
+      suggestedRating: 'HARD',
+    });
+    expect(parseSubmission({ ...row, advisory: { status: 'pending', suggestedRating: 'GOOD' } })?.advisory).toEqual({
+      status: 'pending',
+      suggestedRating: null,
+    });
+  });
+
+  it('none asked for, an unknown shape, or another status → null', () => {
+    expect(parseSubmission({ ...row, advisory: null })?.advisory).toBeNull();
+    expect(parseSubmission({ ...row, advisory: { status: 'thinking' } })?.advisory).toBeNull();
+    expect(
+      parseSubmission({ ...recorded.mine.items[0], advisory: { status: 'ready', suggestedRating: 'GOOD' } })?.advisory,
+    ).toBeNull();
+  });
+});

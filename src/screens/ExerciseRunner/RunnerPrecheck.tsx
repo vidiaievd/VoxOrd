@@ -35,6 +35,7 @@ export function RunnerPrecheck({
         busy={check.busy}
         disabled={disabled || answer === null || !mayAskAgain(check.result?.remaining ?? null)}
         error={check.error}
+        busyNote={t('exerciseRunner.precheck.busy')}
         onPress={() => void check.run(answer)}
       />
       {check.result !== null ? <PrecheckPanel result={check.result} ownPlan={ownPlan} /> : null}

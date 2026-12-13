@@ -11,6 +11,7 @@ import type { PhaseScore } from '../../lib/sessionEvidence';
 import { useReviewQueue } from '../../hooks/useReviewQueue';
 import { deepSessionRepository } from '../../repositories/DeepSessionRepository';
 import type { DeepSessionWord } from '../../hooks/useDeepSession';
+import type { SubmittedReview } from '../../hooks/useCourseReviewSession';
 import { formatSetTime } from '../ExerciseRunner/resultsSummary';
 
 const PHASE_KEY: Record<string, string> = {
@@ -22,7 +23,7 @@ const PHASE_KEY: Record<string, string> = {
 const HARD_WORDS_SHOWN = 5;
 
 interface SessionSummaryProps {
-  submitted: Array<{ wordId: number; rating: ReviewRating }>;
+  submitted: SubmittedReview[];
   ungradedCount: number;
   byPhase: PhaseScore[];
   elapsedMs: number;
@@ -38,6 +39,30 @@ export function hardWordIds(
     ...submitted.filter(e => e.rating === 'HARD'),
   ].map(e => e.wordId);
 }
+
+export type HardWordsReturn = 'today' | 'tomorrow' | 'later';
+
+/**
+ * When the hard words come back, said by the latest of their due dates (1.8-82: a lapsed or
+ * learning card returns within minutes under FSRS learning steps, so «tomorrow» was wrong for
+ * most of them). Any unknown date, or one past tomorrow, says only «sooner than the rest».
+ */
+export function hardWordsReturn(dueAts: Array<number | null>, now: number): HardWordsReturn {
+  if (dueAts.length === 0 || dueAts.some(d => d === null)) return 'later';
+  const latest = Math.max(...(dueAts as number[]));
+  const endOfToday = new Date(now);
+  endOfToday.setHours(24, 0, 0, 0);
+  if (latest < endOfToday.getTime()) return 'today';
+  const endOfTomorrow = new Date(endOfToday);
+  endOfTomorrow.setDate(endOfTomorrow.getDate() + 1);
+  return latest < endOfTomorrow.getTime() ? 'tomorrow' : 'later';
+}
+
+const HARD_WORDS_KEY: Record<HardWordsReturn, string> = {
+  today: 'reviewSession.hardWordsToday',
+  tomorrow: 'reviewSession.hardWords',
+  later: 'reviewSession.hardWordsLater',
+};
 
 /**
  * What the session saved (Practice §7.5, 6f): three figures, how each phase went and the words
@@ -57,6 +82,11 @@ export function SessionSummary({
   const insets = useSafeAreaInsets();
   const pendingCount = useReviewQueue();
   const hardIds = hardWordIds(submitted);
+  const [now] = useState(() => Date.now());
+  const hardReturn = hardWordsReturn(
+    submitted.filter(e => e.rating === 'AGAIN' || e.rating === 'HARD').map(e => e.dueAt),
+    now,
+  );
   const [hardWords, setHardWords] = useState<DeepSessionWord[]>([]);
 
   const hardKey = hardIds.slice(0, HARD_WORDS_SHOWN).join(',');
@@ -139,7 +169,7 @@ export function SessionSummary({
 
         {hardWords.length > 0 ? (
           <View>
-            <View style={{ paddingBottom: 6 }}>{sectionTitle(t('reviewSession.hardWords'))}</View>
+            <View style={{ paddingBottom: 6 }}>{sectionTitle(t(HARD_WORDS_KEY[hardReturn]))}</View>
             {hardWords.map(word => (
               <View
                 key={word.wordId}

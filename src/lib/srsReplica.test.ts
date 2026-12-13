@@ -1,6 +1,7 @@
 import type { ReplicaCard, SrsCard } from '../api/srs';
 import { FsrsAdapter } from '../srs/fsrs-adapter';
 import {
+  exerciseIdOf,
   applyLocalReview,
   countReview,
   dueRows,
@@ -48,6 +49,7 @@ describe('fromReplicaCard', () => {
   it('keeps every field the scheduler reads, with times as epoch ms', () => {
     expect(fromReplicaCard(replicaCard({ learningSteps: 1 }))).toEqual({
       cardId: 'card-1',
+      contentType: 'VOCABULARY_WORD',
       contentId: 'item-1',
       state: 'REVIEW',
       stability: 5,
@@ -174,5 +176,14 @@ describe('the day budget', () => {
       reviewedToday: 50,
       dailyLimit: 200,
     });
+  });
+});
+
+// Platform plan 91, 1.8-75.
+describe('exerciseIdOf', () => {
+  it('names the exercise of an exercise card and of a gap card, and nothing for a word', () => {
+    expect(exerciseIdOf({ contentType: 'EXERCISE', contentId: 'ex-1' })).toBe('ex-1');
+    expect(exerciseIdOf({ contentType: 'EXERCISE_GAP', contentId: 'ex-1#p3' })).toBe('ex-1');
+    expect(exerciseIdOf({ contentType: 'VOCABULARY_WORD', contentId: 'item-1' })).toBeNull();
   });
 });

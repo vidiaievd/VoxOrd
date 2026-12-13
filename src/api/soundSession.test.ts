@@ -1,5 +1,6 @@
 import { ApiError, apiClient } from './client';
 import {
+  getSessionWordReference,
   getSoundCard,
   getSoundSessionItems,
   parseItems,
@@ -97,13 +98,39 @@ describe('soundSession parsing', () => {
     expect(parseItems({ session: { nope: 1 } })).toBeNull();
   });
 
-  it('reads a take: events, verdict, toneme melody', () => {
+  it('reads why a take measured nothing, and a word the session left (1.8-123)', () => {
+    const out = parseTake({
+      outcome: 'judged',
+      reason: null,
+      verdict: { measured: false, passed: null, key: null, unmeasured: 'quiet' },
+      feedback: null,
+      toneme: null,
+      events: [
+        { kind: 'element_skipped', atomId: 'nb:tone', reason: 'melody_unclear' },
+        { kind: 'element_skipped', atomId: 'nb:tone', reason: 'loud' },
+      ],
+      session: { ...session, sounds: [{ atomId: 'nb:tone', family: 'tone', status: 'skipped' }] },
+    });
+    expect(out?.verdict).toEqual({ measured: false, passed: null, key: null, unmeasured: 'quiet' });
+    expect(out?.events).toEqual([
+      { kind: 'element_skipped', atomId: 'nb:tone', reason: 'melody_unclear' },
+      { kind: 'element_skipped', atomId: 'nb:tone', reason: null },
+    ]);
+    expect(out?.session.sounds).toEqual([{ atomId: 'nb:tone', family: 'tone', status: 'skipped' }]);
+  });
+
+  it('reads a take: events, verdict, toneme syllables (П-25)', () => {
     const out = parseTake({
       outcome: 'judged',
       reason: null,
       verdict: { measured: true, passed: false, key: 'KJ:major' },
       feedback: null,
-      toneme: { tone: 2, verdict: 'wrong', melody: { stepMs: 10, learner: [1, null], reference: [2, 3] } },
+      toneme: {
+        tone: 2,
+        verdict: 'wrong',
+        melody: { stepMs: 10, learner: [1, null], reference: [2, 3] },
+        syllables: { labels: ['jen', 'te'], reference: ['down', 'up'], learner: ['level', 'up'] },
+      },
       events: [
         { kind: 'sound_failed', atomId: 'nb:kj' },
         { kind: 'diagnostic_done', weak: ['nb:kj', 3] },
@@ -111,22 +138,38 @@ describe('soundSession parsing', () => {
       ],
       session,
     });
-    expect(out?.verdict).toEqual({ measured: true, passed: false, key: 'KJ:major' });
-    expect(out?.toneme?.melody.learner).toEqual([1, null]);
+    expect(out?.verdict).toEqual({ measured: true, passed: false, key: 'KJ:major', unmeasured: null });
+    expect(out?.toneme).toEqual({
+      tone: 2,
+      verdict: 'wrong',
+      syllables: { labels: ['jen', 'te'], reference: ['down', 'up'], learner: ['level', 'up'] },
+    });
     expect(out?.events).toEqual([
       { kind: 'sound_failed', atomId: 'nb:kj' },
       { kind: 'diagnostic_done', weak: ['nb:kj'] },
     ]);
   });
 
-  it('drops a toneme with a broken melody and rejects an unknown outcome', () => {
-    const t = parseTake({
-      outcome: 'retry',
-      toneme: { tone: 1, verdict: 'ok', melody: { stepMs: 0, learner: [], reference: [] } },
-      session,
+  it('keeps the verdict line without readable syllables, drops an unknown tone and outcome', () => {
+    const toneme = (syllables: unknown) =>
+      parseTake({ outcome: 'judged', toneme: { tone: 1, verdict: 'unsure', syllables }, session })?.toneme;
+    expect(toneme(undefined)).toEqual({ tone: 1, verdict: 'unsure', syllables: null });
+    expect(toneme({ labels: null, reference: ['up'], learner: ['up', 'up'] })?.syllables).toBeNull();
+    expect(toneme({ labels: null, reference: ['up', 'sideways'], learner: ['up', 'up'] })?.syllables).toBeNull();
+    expect(toneme({ labels: ['x'], reference: ['down', 'down'], learner: ['up', 'up'] })?.syllables).toEqual({
+      labels: null,
+      reference: ['down', 'down'],
+      learner: ['up', 'up'],
     });
-    expect(t?.toneme).toBeNull();
+    expect(parseTake({ outcome: 'retry', toneme: { tone: 3, verdict: 'ok' }, session })?.toneme).toBeNull();
     expect(parseTake({ outcome: 'weird', session })).toBeNull();
+  });
+
+  it('reads the take envelope and drops one of another shape (1.8-107)', () => {
+    const envelope = { stepMs: 20, levels: [0, 0.5, 1] };
+    expect(parseTake({ outcome: 'judged', envelope, session })?.envelope).toEqual(envelope);
+    expect(parseTake({ outcome: 'judged', envelope: { stepMs: 20, levels: ['x'] }, session })?.envelope).toBeNull();
+    expect(parseTake({ outcome: 'judged', session })?.envelope).toBeNull();
   });
 
   it('reads the result and ratings', () => {
@@ -205,9 +248,28 @@ describe('soundRefusal', () => {
     expect(soundRefusal(e)).toEqual({ status: 409, code: 'STALE_TAKE', retryAfterMs: null, takeIndex: 3 });
   });
 
+  it('keeps the renewal day of a spent pool and drops an unreadable one (1.8-143)', () => {
+    const spent = new ApiError({ message: 'x', status: 422, body: { code: 'POOL_EMPTY', periodEnd: '2027-01-01T00:00:00.000Z' } });
+    expect(soundRefusal(spent)).toMatchObject({ code: 'POOL_EMPTY', periodEnd: '2027-01-01T00:00:00.000Z' });
+    const bad = new ApiError({ message: 'x', status: 422, body: { code: 'POOL_EMPTY', periodEnd: 'soon' } });
+    expect(soundRefusal(bad)).not.toHaveProperty('periodEnd');
+    const none = new ApiError({ message: 'x', status: 422, body: { code: 'POOL_EMPTY', periodEnd: null } });
+    expect(soundRefusal(none)).not.toHaveProperty('periodEnd');
+  });
+
   it('falls back to the code in the body, and is null for faults', () => {
     const e = new ApiError({ message: 'x', status: 422, body: { code: 'SESSION_LIMIT', retryAfterMs: 5000 } });
     expect(soundRefusal(e)).toMatchObject({ code: 'SESSION_LIMIT', retryAfterMs: 5000 });
     expect(soundRefusal(new Error('boom'))).toBeNull();
+  });
+
+  // Plan 91, П-23: the word alone beside the frame — the trainer's reference shape.
+  it('asks the word alone by its session, the word encoded', async () => {
+    mockGet.mockResolvedValue({ status: 'ok', word: 'blå', clipUrl: 'https://s3/x', durationMs: 400, peaks: [1], sounds: null, tone: 2 });
+    await expect(getSessionWordReference('a1', 'blå')).resolves.toMatchObject({ status: 'ok', clipUrl: 'https://s3/x', tone: 2 });
+    expect(mockGet).toHaveBeenLastCalledWith('/api/v1/sound-sessions/a1/words/bl%C3%A5/reference', { timeoutMs: 60000 });
+
+    mockGet.mockResolvedValue({ status: 'ok', word: 'x' });
+    await expect(getSessionWordReference('a1', 'x')).rejects.toBeInstanceOf(SoundSessionUnreadableError);
   });
 });

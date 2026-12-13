@@ -14,3 +14,15 @@ export function pickCourseId(courseIds: readonly string[], lastId: string | null
   if (lastId !== null && courseIds.includes(lastId)) return lastId;
   return courseIds[0] ?? null;
 }
+
+/**
+ * Who the greeting addresses: the name the learner gave (profile `displayName`), else the
+ * address's first part, else nobody (platform plan 91, 1.4.8 — it used to be the address only,
+ * so «Ученик B» was greeted as «live-91-b»).
+ */
+export function greetingName(displayName: string | null | undefined, email: string | null | undefined): string | null {
+  const given = displayName?.trim();
+  if (given) return given;
+  const local = email?.split('@')[0]?.trim();
+  return local ? local : null;
+}

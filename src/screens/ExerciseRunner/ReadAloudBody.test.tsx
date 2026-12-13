@@ -348,6 +348,36 @@ describe('ReadAloudBody', () => {
     expect(m.texts()).not.toContain('readAloud.readByTeacher');
   });
 
+  // Platform plan 91, 1.8-67: the card promised a teacher's grade and an answer within 48 hours.
+  it('names no teacher and promises no answer on the card of a learner on their own', async () => {
+    const own = await mount({ overrides: { schoolLearner: false } });
+    const ownTexts = own.texts();
+    expect(ownTexts).toContain('readAloud.card.factsOwn');
+    expect(ownTexts).toContain('readAloud.card.rulesListenOwn');
+    expect(ownTexts).not.toMatch(/card\.facts |card\.rulesListen /);
+
+    const school = await mount();
+    const schoolTexts = school.texts();
+    expect(schoolTexts).toContain('readAloud.card.facts ');
+    expect(schoolTexts).toContain('readAloud.card.rulesListen ');
+  });
+
+  // Platform plan 91, 1.8-78: «The teacher gets the recording you chose» under a self-study take.
+  it('says which take is kept, not who gets it, to a learner on their own', async () => {
+    for (const [schoolLearner, key] of [
+      [false, 'readAloud.chosenNoteOwn'],
+      [true, 'readAloud.chosenNote'],
+    ] as const) {
+      const m = await mount({ overrides: { schoolLearner } });
+      await m.press('readAloud.card.start');
+      await recordTake(m);
+      await recordTake(m, 'readAloud.again');
+      await m.flush();
+      expect(m.texts()).toContain(key);
+      expect(m.texts()).not.toMatch(schoolLearner ? /chosenNoteOwn/ : /chosenNote(?!Own)/);
+    }
+  });
+
   // «1 recording left» on the last prompt gave no clue which one was skipped (OQ-S3-CHECKS П-5).
   it('names the prompt without a recording and offers to go to it', async () => {
     const two = display();

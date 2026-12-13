@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, AppState } from 'react-native';
 import { getDatabase } from './src/db/database';
 import { runMigrations } from './src/db/migrationRunner';
 import { seedAppRows } from './src/db/seed';
@@ -14,6 +14,17 @@ import { assistantThreadStore } from './src/store/assistantThreadStore';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { AppProviders } from './src/providers/AppProviders';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { refreshReminder, setReminderScheduler } from './src/lib/reminder';
+import { createNotifeeReminderScheduler } from './src/lib/notifeeReminder';
+
+// The daily study reminder rings through notifee (plan 97, step 16b).
+setReminderScheduler(createNotifeeReminderScheduler());
+// Exact once the learner allows «Alarms & reminders», inexact again if they take it back — checked
+// whenever the app comes to the front (platform plan 91, OQ-136 (b)).
+refreshReminder().catch(() => undefined);
+AppState.addEventListener('change', (state) => {
+  if (state === 'active') refreshReminder().catch(() => undefined);
+});
 
 export default function App() {
   const [ready, setReady] = useState(false);

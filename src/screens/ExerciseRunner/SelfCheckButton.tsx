@@ -16,6 +16,7 @@ export function SelfCheckButton({
   disabled,
   summary,
   error,
+  busyNote,
   onPress,
 }: {
   label: string;
@@ -25,6 +26,8 @@ export function SelfCheckButton({
   disabled: boolean;
   summary: string | null;
   error: string | null;
+  /** Said under the button while a model reads (`viaCheck` only; the key check is instant). */
+  busyNote?: string;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -45,6 +48,13 @@ export function SelfCheckButton({
           <Text style={styles.buttonText}>{left > 0 ? label : spentLabel}</Text>
         )}
       </TouchableOpacity>
+      {/* A model reads the work for 20–30 s; a spinning icon alone looked like nothing was
+          happening (platform plan 91, 1.8-15 on the web, 1.8-67 here). */}
+      {busy && busyNote ? (
+        <Text style={styles.error} accessibilityLiveRegion="polite">
+          {busyNote}
+        </Text>
+      ) : null}
       {error !== null ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );

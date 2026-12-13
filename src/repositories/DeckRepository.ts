@@ -34,6 +34,7 @@ class DeckRepository {
         d.icon,
         d.level,
         d.groupId,
+        d.languageCode,
         d.sortOrder,
         COUNT(wp.wordId)                                       AS totalWords,
         SUM(CASE WHEN ${SQL.isLearned('wp')} THEN 1 ELSE 0 END) AS learnedWords,

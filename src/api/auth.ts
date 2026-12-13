@@ -1,5 +1,5 @@
 import { apiClient, ApiError } from './client';
-import { decodeJwtPayload } from './jwt';
+import { decodeJwtPayload, isTokenExpired } from './jwt';
 import { clearRefreshToken, loadRefreshToken, saveRefreshToken, BiometricLockedError } from './tokenStorage';
 import { clearSessionUser, loadSessionUser, saveSessionUser } from './sessionUser';
 import { authStore, AuthUser } from '../store/authStore';
@@ -117,6 +117,7 @@ class AuthService {
   install(): void {
     apiClient.setAuthHeaderProvider(() => this.accessToken);
     apiClient.setUnauthorizedHandler(() => this.handleUnauthorized());
+    apiClient.setAuthReadiness(() => this.beforeRequest());
   }
 
   /**
@@ -294,6 +295,23 @@ class AuthService {
       this.endSessionByServer();
     }
     return false;
+  }
+
+  /**
+   * Awaited by the API client before an authenticated request reads the token (platform plan 91,
+   * 1.8-88). A refresh already running is waited for — at a cold start the screens open from the
+   * stored session while `restore()` refreshes, and every read sent meanwhile carried no token. A
+   * token within a minute of its expiry (the app back from the background) is renewed first, by
+   * the same single-flight refresh and with the same outcomes as a 401.
+   */
+  private async beforeRequest(): Promise<void> {
+    if (this.refreshInFlight) {
+      await this.refreshInFlight;
+      return;
+    }
+    if (this.accessToken && isTokenExpired(decodeJwtPayload(this.accessToken), 60)) {
+      await this.handleUnauthorized();
+    }
   }
 
   /** Never throws — every failure is an outcome so callers can branch simply. */

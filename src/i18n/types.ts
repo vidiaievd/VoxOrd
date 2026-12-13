@@ -254,6 +254,12 @@ export interface Translations {
       body: string;
       more: string; // '{count}'
       rate: string;
+      /** Rows a model has read in advisory mode (platform plan 91, 1.8-91). */
+      advisoryTitle: string;
+      advisoryBody: string;
+      suggested: string;
+      reading: string;
+      confirm: string;
     };
     /** Block D2: prompts for the assistant, made on the phone. */
     suggest: {
@@ -273,7 +279,11 @@ export interface Translations {
       title: string;
       /** Before the body, when the plan has «Check» (`ai.practice`). */
       precheck: string;
+      /** The same on a paid plan (Student+): no «free, a few times a month». */
+      precheckPlan: string;
       body: string;
+      /** The body when a model reviews the hand-in and suggests the rating (`ai.review_advisory`). */
+      bodyAdvisory: string;
       findSchool: string;
     };
     /** A submission's state, as a tag. The engine has two verdicts, so no «partial» or «failed». */
@@ -394,6 +404,8 @@ export interface Translations {
     grammar_rule: string;
     exercise: string;
   };
+  /** The type of an untitled exercise, by its template code (plan 91, 1.8-72). */
+  templateName: Record<string, string>;
   home: {
     appSubtitle: string;
     learned: string;
@@ -793,6 +805,8 @@ export interface Translations {
     duration: string; // '{minutes} min'
     statusCompleted: string;
     statusSubmitted: string;
+    /** Under a row handed in offline: it goes to the server with the network (plan 91, 1.8-85). */
+    queuedForSync: string;
     statusInProgress: string;
     statusAvailable: string;
     statusLocked: string;
@@ -876,6 +890,7 @@ export interface Translations {
     refused: {
       SESSION_LIMIT: string;
       POOL_EMPTY: string;
+      POOL_EMPTY_UNTIL: string;
       NOT_AVAILABLE: string;
       generic: string;
       retry: string;
@@ -890,6 +905,8 @@ export interface Translations {
       open: string;
       passed: string;
       failed: string;
+      /** Its words could not be measured and nothing on it passed (platform plan 91, 1.8-123). */
+      skipped: string;
     };
     step: {
       sayWord: string;
@@ -899,6 +916,8 @@ export interface Translations {
       frame: string;
       playing: string;
       noClip: string;
+      wordAlone: string;
+      wordAloneA11y: string; // '{word}'
       howTo: string;
       drill: string;
       commonError: string;
@@ -911,6 +930,15 @@ export interface Translations {
       hearing: string;
       micDenied: string;
       micMissing: string;
+      speak: string;
+      listening: string;
+      autoStop: string;
+      nothingHeard: string;
+    };
+    compare: {
+      reference: string;
+      yours: string;
+      hint: string;
     };
     notice: {
       uploadFailed: string;
@@ -928,6 +956,13 @@ export interface Translations {
         other_tone: string;
         unsure: string;
       };
+      /** Why a take measured nothing (platform plan 91, 1.8-123). */
+      why: {
+        quiet: string;
+        unreadable: string;
+        not_heard: string;
+        melody_unclear: string;
+      };
       next: string;
       toEnd: string;
     };
@@ -935,6 +970,9 @@ export interface Translations {
       sound_passed: string;
       sound_failed: string;
       element_passed: string;
+      /** The word measured nothing twice in a row; the session went on (1.8-123). */
+      element_skipped: string;
+      word_unavailable: string;
       side_passed: string;
       diagnostic_done: string;
     };
@@ -961,6 +999,7 @@ export interface Translations {
       again: string;
       empty: string;
       cardsNote: string;
+      dayDone: string;
     };
     broken: {
       title: string;
@@ -968,11 +1007,14 @@ export interface Translations {
       reload: string;
       restart: string;
     };
-    melody: {
-      yours: string;
+    syllables: {
+      caption: string;
       model: string;
-      label: string;
-      none: string;
+      yours: string;
+      syllable: string;
+      up: string;
+      down: string;
+      level: string;
     };
     card: {
       train: string;
@@ -1129,6 +1171,7 @@ export interface Translations {
     leave: {
       title: string;
       message: string;
+      messageDraft: string;
       confirm: string;
       stay: string;
     };
@@ -1190,12 +1233,16 @@ export interface Translations {
     /** «Check» before hand-in — a rehearsal with a model (platform plan 84). */
     precheck: {
       button: string;
+      /** Under «Check» while the model reads (plan 91, 1.8-15 / 1.8-67). */
+      busy: string;
       offline: string;
       failed: string;
       title: string;
       subtitle: string;
       noScores: string;
       noRemarks: string;
+      /** A sound remark's way to the sound's card (platform plan 91, 1.8-104). */
+      soundHowTo: string;
       /** Rules the remarks point at (platform plan 85, step 7). */
       revisit: {
         title: string;
@@ -1251,10 +1298,23 @@ export interface Translations {
       rateClosed: string;
       plusHint: string;
       plusHintClose: string;
+      /** A model's advisory review of work the learner rates (platform plan 91, 1.8-91). */
+      advisory: {
+        label: string;
+        caveat: string;
+        reading: string;
+        unavailable: string;
+        ask: string;
+        askWhy: string;
+        suggested: string;
+        ratedOther: string;
+      };
     };
     handedIn: {
       title: string;
       again: string;
+      /** A writing_task nobody reads, written anew (plan 91, 1.8-67). */
+      rewriteUnread: string;
     };
     tryAgain: string;
     correct: string;
@@ -1266,6 +1326,9 @@ export interface Translations {
     sentForReview: string;
     /** An answer for review graded on the phone: kept, handed in once online (no review promised yet). */
     keptForReview: string;
+    /** A reopened hand-in sent from the phone since, read offline (1.4.8). */
+    sentFromPhone: string;
+    sentFromPhoneNote: string;
     expectedAnswer: string; // '{answer}'
     reviewNote: string;
     /** Free-form work a model reads — `reviewer: ai` (plan 79, step 2.3d). */
@@ -1495,6 +1558,8 @@ export interface Translations {
       irreversible: string;
       next: string;
       last: string;
+      /** The last button of one's own set: nobody reviews it (plan 91, 1.8-67). */
+      finishOwn: string;
       /** Pass over a question and come back to it — nothing is sent. */
       skip: string;
       backToSkipped: string; // '{count}'
@@ -1524,6 +1589,7 @@ export interface Translations {
       doneAi: string;
       /** Nobody reviews the set: compare with the model answers below and rate it (platform plan 91, 1a.5). */
       doneSelf: string;
+      doneAdvised: string;
       sendFailed: string;
       handedInAlready: string;
       empty: string;
@@ -1786,6 +1852,7 @@ export interface Translations {
       again: string; // '{left}'
       spent: PluralForms; // '{count}'
       chosenNote: string;
+      chosenNoteOwn: string;
       prev: string;
       next: string;
       submit: string;
@@ -1846,6 +1913,10 @@ export interface Translations {
         modeDialogue: string;
         rules: PluralForms; // '{count}'
         rulesListen: PluralForms; // '{count}'
+        /** The learner's own work: nobody grades it, nobody answers in 48 hours (plan 91, 1.8-67). */
+        factsOwn: PluralForms; // '{mode}', '{count}'
+        rulesOwn: PluralForms; // '{count}'
+        rulesListenOwn: PluralForms; // '{count}'
         start: string;
       };
       /** Plan 95, phase 2: the pronunciation trainer, word by word. */
@@ -2055,10 +2126,18 @@ export interface Translations {
     resultsHandedInTitle: string;
     resultsHandedInMessage: string;
     resultsNeedsReview: string;
+    /** Work nobody reads, compared with the author's answer (plan 91, 1.8-69). */
+    resultsSelfChecked: string;
+    resultsSelfCheckedMessage: string;
     resultsKicker: string; // '{n}'
     resultsKickerNoUnit: string;
     resultsWaiting: PluralForms; // '{count}'
     resultsWaitingAi: PluralForms; // '{count}'
+    resultsOnPhone: PluralForms; // '{count}'
+    resultsOnPhoneRow: string;
+    /** Work sent from the phone since, reopened offline (platform plan 91, 1.4.8). */
+    resultsSent: PluralForms; // '{count}'
+    resultsSentRow: string;
     statAccuracy: string;
     statCounted: string;
     statCountedValue: string; // '{counted}', '{total}'
@@ -2128,6 +2207,9 @@ export interface Translations {
     grammarSection: string;
     grammarRowSub: PluralForms; // 'Unit {unit} · {count} days without practice'
     grammarRowNever: string; // 'Unit {unit} · not practised yet'
+    dueExercisesSection: string;
+    dueExerciseSub: string;
+    dueExercisesWaiting: string;
     mistakesSection: string;
     mistakeRowSub: string; // 'Unit {unit} · mistake {when}'
     mistakeUntitled: string;
@@ -2164,6 +2246,8 @@ export interface Translations {
     statHard: string;
     byPhase: string;
     hardWords: string;
+    hardWordsToday: string;
+    hardWordsLater: string;
     queuedOffline: PluralForms;
     unresolvedRowSub: PluralForms; // 'Unit {unit} · {count} words waiting'
     saveList: string;

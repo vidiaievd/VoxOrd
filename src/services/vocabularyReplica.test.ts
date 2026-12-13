@@ -31,8 +31,10 @@ jest.mock('../repositories/SrsReplicaRepository', () => ({
 }));
 
 const mockGetReplica = jest.fn();
+const mockGetWordsReplica = jest.fn();
 jest.mock('../api/srs', () => ({
-  getVocabularyReplica: () => mockGetReplica(),
+  getCardReplica: () => mockGetReplica(),
+  getVocabularyReplica: () => mockGetWordsReplica(),
 }));
 
 let mockPending = new Set<string>();
@@ -77,6 +79,7 @@ beforeEach(() => {
   mockQuotas.clear();
   mockPending = new Set();
   mockGetReplica.mockReset();
+  mockGetWordsReplica.mockReset();
   authStore.setSignedIn(USER);
 });
 
@@ -205,12 +208,89 @@ describe('vocabularyReplica', () => {
     expect(await vocabularyReplica.dueCount(now)).toBe(120);
   });
 
+  // Platform plan 91, 1.8-77: a copy taken in the morning counted the day's work again offline.
+  it('takes the copy afresh only when it is older than asked, and fetches once for two callers', async () => {
+    const now = Date.now();
+    mockGetReplica.mockResolvedValue({
+      serverTime: new Date(now).toISOString(),
+      reviewedToday: 3,
+      dailyLimit: 250,
+      cards: [card('a', now - HOUR)],
+    });
+
+    await Promise.all([vocabularyReplica.refreshIfOlderThan(60_000), vocabularyReplica.refresh()]);
+    expect(mockGetReplica).toHaveBeenCalledTimes(1);
+
+    await vocabularyReplica.refreshIfOlderThan(60_000);
+    expect(mockGetReplica).toHaveBeenCalledTimes(1);
+
+    await vocabularyReplica.refreshIfOlderThan(60_000, Date.now() + 61_000);
+    expect(mockGetReplica).toHaveBeenCalledTimes(2);
+  });
+
   it('does nothing without a session', async () => {
     authStore.setSignedOut();
     await vocabularyReplica.refresh();
     expect(mockGetReplica).not.toHaveBeenCalled();
     expect(await vocabularyReplica.dueQueue()).toBeNull();
     expect(await vocabularyReplica.dueCount()).toBeNull();
+  });
+});
+
+// Platform plan 91, 1.8-75 (OQ-137 (a)): the copy carries every card the learner is shown.
+describe('vocabularyReplica with exercise cards', () => {
+  const exercise = (id: string, dueAt: number) =>
+    card(id, dueAt, { contentType: 'EXERCISE', contentId: `ex-${id}` });
+  const gap = (id: string, dueAt: number) =>
+    card(id, dueAt, { contentType: 'EXERCISE_GAP', contentId: `ex-x#p${id}` });
+
+  it('counts words, exercises and gaps as the server does, and drills words only', async () => {
+    const now = Date.now();
+    mockGetReplica.mockResolvedValue({
+      serverTime: new Date(now).toISOString(),
+      reviewedToday: 0,
+      dailyLimit: 200,
+      cards: [
+        card('w', now - HOUR),
+        exercise('e', now - 2 * HOUR),
+        gap('g', now - HOUR),
+        exercise('later', now + HOUR),
+        exercise('off', now - HOUR, ),
+      ].map(c => (c.id === 'off' ? { ...c, state: 'SUSPENDED' } : c)),
+    });
+
+    await vocabularyReplica.refresh();
+
+    expect(await vocabularyReplica.dueCount(now)).toBe(3);
+    expect(await vocabularyReplica.dueSplit(now)).toEqual({ total: 3, words: 1, exercises: 2 });
+    expect((await vocabularyReplica.dueQueue(now))?.cards.map(c => c.id)).toEqual(['w']);
+    expect((await vocabularyReplica.dueAll(now))?.map(r => r.contentType)).toEqual([
+      'EXERCISE',
+      'VOCABULARY_WORD',
+      'EXERCISE_GAP',
+    ]);
+  });
+
+  it('takes the words-only copy from a server without the replica route', async () => {
+    const now = Date.now();
+    mockGetReplica.mockRejectedValue(new ApiError({ message: 'Not Found', status: 404 }));
+    mockGetWordsReplica.mockResolvedValue({
+      serverTime: new Date(now).toISOString(),
+      reviewedToday: 0,
+      dailyLimit: 200,
+      cards: [card('w', now - HOUR)],
+    });
+
+    await vocabularyReplica.refresh();
+
+    expect(await vocabularyReplica.dueCount(now)).toBe(1);
+  });
+
+  it('does not fall back to words when the server is out of reach', async () => {
+    mockGetReplica.mockRejectedValue(new ApiError({ message: 'Network request failed', status: null }));
+
+    await expect(vocabularyReplica.refresh()).rejects.toBeInstanceOf(ApiError);
+    expect(mockGetWordsReplica).not.toHaveBeenCalled();
   });
 });
 

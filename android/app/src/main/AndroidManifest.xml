@@ -3,6 +3,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- An exact daily reminder, only when the learner allows «Alarms & reminders» (platform plan 91, OQ-136).
+         Not USE_EXACT_ALARM: Play grants that to alarm clocks and calendars only. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
       android:name=".MainApplication"

@@ -61,6 +61,12 @@ export interface QueuedSession {
    * s22, finding 6). Absent in entries written before it, and for platform material.
    */
   ownerSchoolId?: string;
+  /**
+   * The phone's attempt was handed in (its status left `IN_PROGRESS`) by the last call recorded
+   * — the unit screen counts the exercise done before the server hears of it (platform plan 91,
+   * 1.8-85). Absent in entries written before it and while the attempt is still open.
+   */
+  handedIn?: boolean;
 }
 
 /** A finished exercise's or lesson's progress record, on its way to learning-service. */
@@ -126,9 +132,10 @@ function schoolRefusal(error: unknown, entry: HeldMark): Refused | null {
 /**
  * `schoolRefusal`, and for a 404 on an entry no school held yet — the phone stayed offline
  * through both the close and the purge, so no 409 ever marked it (plan 90, live check s22,
- * finding 6) — one read of the exercise's school: a learner is answered 404 for a school that
- * is closed or purged, and a closed school's courses are not deleted (the engine says 409
- * `closed` for them), so a 404 on both means the purge took it. A read that does not reach the
+ * finding 6) — one read of the exercise's school status (platform plan 91, OQ-139: any signed-in
+ * user may read it, a learner without a school included). A closed school's courses are not
+ * deleted (the engine says 409 `closed` for them), so a 404 from the engine while the school is
+ * `purged` — or no school at all — means the purge took it. A read that does not reach the
  * server keeps the entry for the next flush; any other answer leaves the 404 as it was.
  */
 async function refusalOf(error: unknown, entry: QueuedSession & HeldMark): Promise<Refused | 'kept' | null> {
@@ -136,8 +143,8 @@ async function refusalOf(error: unknown, entry: QueuedSession & HeldMark): Promi
   if (refused || !entry.ownerSchoolId) return refused;
   if (!(error instanceof ApiError) || error.status !== 404) return null;
   try {
-    await apiClient.get(`/api/v1/schools/${entry.ownerSchoolId}`);
-    return null;
+    const school = await apiClient.get<{ status?: unknown }>(`/api/v1/schools/${entry.ownerSchoolId}/status`);
+    return school?.status === 'purged' ? 'purged' : null;
   } catch (e) {
     if (e instanceof ApiError && e.status === 404) return 'purged';
     return shouldRetry(e instanceof ApiError ? e.status : null) ? 'kept' : null;
@@ -228,6 +235,32 @@ class ExerciseOutboxStore {
   }
 
   /**
+   * The phone's attempt (`offline:…`) still has calls waiting for the server. A local attempt
+   * that is no longer queued has gone out (or was refused for good): its local copy is only a
+   * record of what was sent, not work «kept on the phone» (platform plan 91, 1.4.8).
+   */
+  isWaiting(localAttemptId: string): boolean {
+    return this.queue.some(entry => entry.kind === 'session' && entry.localAttemptId === localAttemptId);
+  }
+
+  /**
+   * Exercises of the signed-in learner handed in on the phone and not yet on the server
+   * (platform plan 91, 1.8-85): a session whose attempt left `IN_PROGRESS`, or an entry of the
+   * older kind, which was always a whole hand-in. A draft or an answer still open is not one.
+   */
+  handedInExerciseIds(): Set<string> {
+    const userId = currentUserId();
+    const ids = new Set<string>();
+    for (const entry of this.queue) {
+      if (!isOwnedBy(entry.userId, userId)) continue;
+      if (entry.kind === 'attempt' || (entry.kind === 'session' && entry.handedIn === true)) {
+        ids.add(entry.exerciseId);
+      }
+    }
+    return ids;
+  }
+
+  /**
    * Close enough to the cap that the oldest work is about to be dropped (offline plan, B7.5).
    * Counts every learner's entries: they share the stored queue, and its cap.
    */
@@ -245,16 +278,20 @@ class ExerciseOutboxStore {
       startedAt?: string;
       probeDraw?: unknown;
       ownerSchoolId?: string | null;
+      /** The attempt's status after this call (`LocalStatus`); absent in older callers. */
+      status?: string;
     },
     op: JournalOp,
   ): Promise<void> {
     await this.load();
+    const handedIn = attempt.status !== undefined && attempt.status !== 'IN_PROGRESS';
     const open = this.queue.find(
       (entry): entry is QueuedSession =>
         entry.kind === 'session' && entry.localAttemptId === attempt.id,
     );
     if (open) {
       open.ops = [...open.ops, op];
+      if (handedIn) open.handedIn = true;
       await this.persist();
       return;
     }
@@ -270,6 +307,7 @@ class ExerciseOutboxStore {
       ...(attempt.startedAt ? { startedAt: attempt.startedAt } : {}),
       ...(Array.isArray(attempt.probeDraw) ? { probeDraw: attempt.probeDraw } : {}),
       ...(attempt.ownerSchoolId ? { ownerSchoolId: attempt.ownerSchoolId } : {}),
+      ...(handedIn ? { handedIn: true } : {}),
     });
   }
 

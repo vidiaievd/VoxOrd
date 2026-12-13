@@ -38,7 +38,8 @@ export const REVIEW_RATINGS = ['AGAIN', 'HARD', 'GOOD', 'EASY'] as const;
 
 export type ReviewRating = (typeof REVIEW_RATINGS)[number];
 
-export type SrsContentType = 'EXERCISE' | 'VOCABULARY_WORD';
+/** `EXERCISE_GAP`: one gap of an exercise, `contentId` = `<exerciseId>#<gapKey>`. */
+export type SrsContentType = 'EXERCISE' | 'EXERCISE_GAP' | 'VOCABULARY_WORD';
 
 export type SrsCardState = 'NEW' | 'LEARNING' | 'REVIEW' | 'RELEARNING' | 'SUSPENDED';
 
@@ -192,6 +193,18 @@ export interface VocabularyReplica {
  */
 export async function getVocabularyReplica(): Promise<VocabularyReplica> {
   return apiClient.get<VocabularyReplica>(SRS_VOCABULARY_REPLICA_PATH);
+}
+
+const SRS_CARD_REPLICA_PATH = '/api/v1/srs/cards/replica';
+
+/**
+ * `GET /srs/cards/replica` — every card the learner is shown (words, exercises, gaps) in the
+ * vocabulary replica's envelope, so the phone's own count is the server's `dueNowCount`
+ * (platform plan 91, 1.8-75). A server without the route answers 404; the caller falls back
+ * to the words-only copy.
+ */
+export async function getCardReplica(): Promise<VocabularyReplica> {
+  return apiClient.get<VocabularyReplica>(SRS_CARD_REPLICA_PATH);
 }
 
 /** The subset a word trainer can render: vocabulary cards with content. */

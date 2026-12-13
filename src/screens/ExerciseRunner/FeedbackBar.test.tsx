@@ -38,6 +38,12 @@ describe('FeedbackBar for work that goes to review', () => {
     expect(shown).not.toContain(translate('exerciseRunner.sentForReview'));
   });
 
+  it('says work sent since is sent, not kept on the phone (platform plan 91, 1.4.8)', () => {
+    const shown = texts(verdict({ onPhone: true, sent: true }));
+    expect(shown).toContain(translate('exerciseRunner.sentFromPhone'));
+    expect(shown).not.toContain(translate('exerciseRunner.keptForReview'));
+  });
+
   it('says a teacher will read it when the server says so', () => {
     expect(texts(verdict({ reviewer: 'teacher' }))).toContain(translate('exerciseRunner.sentForReview'));
   });

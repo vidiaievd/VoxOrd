@@ -16,6 +16,8 @@ interface HandedInWorkProps {
   attempt: AttemptRow;
   /** Kept on the phone, not on the server yet. */
   onPhone: boolean;
+  /** With `onPhone`: that copy has been sent already (platform plan 91, 1.4.8). */
+  sent?: boolean;
 }
 
 /**
@@ -25,14 +27,14 @@ interface HandedInWorkProps {
  * that has a model read first. Work still waiting says so in the runner's footer, as after a
  * hand-in on this screen; the model's provisional verdict is drawn under this card by the runner.
  */
-export function HandedInWork({ display, attempt, onPhone }: HandedInWorkProps) {
+export function HandedInWork({ display, attempt, onPhone, sent = false }: HandedInWorkProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const lines = useMemo(
     () => handedInLines(display.templateCode, display.content, attempt.submittedAnswer),
     [display.templateCode, display.content, attempt.submittedAnswer],
   );
-  const state = handedInState(attempt, onPhone);
+  const state = handedInState(attempt, onPhone, sent);
 
   return (
     <View style={{ gap: 14 }}>

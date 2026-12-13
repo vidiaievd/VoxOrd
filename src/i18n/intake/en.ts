@@ -74,8 +74,9 @@ export const intakeEn = {
   },
   "goal": {
     "title": "Why are you learning {language}?",
-    "subtitle": "The main reason — we'll pick the course and topics for it.",
+    "subtitle": "Pick as many as apply. The first is the main one — we choose your course by it.",
     "label": "Goal",
+    "main": "main",
     "options": {
       "exam": "An exam",
       "work": "Work",
@@ -119,9 +120,10 @@ export const intakeEn = {
   },
   "interests": {
     "title": "What do you like to talk about?",
-    "subtitle": "Up to five topics — texts and conversations will lean on them.",
+    "subtitle": "The first three are your main topics — texts and conversations lean on them. Tick more if they interest you too.",
     "label": "Interests",
-    "counter": "{used} of {max} chosen",
+    "counter": "Main: {used} of {max}",
+    "extraCounter": "extra: {count}",
     "options": {
       "work": "Work",
       "family": "Family and home",
@@ -135,7 +137,9 @@ export const intakeEn = {
       "books": "Books"
     },
     "own": "Your own topic",
-    "ownPlaceholder": "E.g. chess"
+    "ownPlaceholder": "E.g. chess",
+    "ownMain": "Among your main topics",
+    "ownExtra": "Among your extra topics"
   },
   "rhythm": {
     "title": "How much time a day?",
@@ -149,8 +153,11 @@ export const intakeEn = {
     "reminderAt": "At",
     "permissionDenied": "Notifications are off for VoxOrd. Turn them on in the phone settings — the time is kept.",
     "notScheduled": "The time is saved. Reminders start working in an app update.",
+    "inexact": "Android may send the reminder up to an hour late.",
+    "allowExact": "Turn on exact time",
     "notificationTitle": "Time to practise",
-    "notificationBody": "{minutes} minutes today — a little every day works best."
+    "notificationBody": "{minutes} minutes today — a little every day works best.",
+    "channelName": "Study reminders"
   },
   "done": {
     "title": "All set, {name}!",
@@ -166,7 +173,8 @@ export const intakeEn = {
     "LANGUAGE_REPEATED": "Each language once",
     "LEVEL_REQUIRED": "Choose a level — or «I don't know»",
     "LEVEL_UNKNOWN": "Choose a level from the list",
-    "GOAL_REQUIRED": "Choose a goal",
+    "GOALS_REQUIRED": "Choose at least one goal",
+    "GOAL_REPEATED": "Each goal only once",
     "GOAL_UNKNOWN": "Choose a goal from the list",
     "GOAL_DETAIL_REQUIRED": "Choose one of the options",
     "GOAL_DETAIL_NOT_ALLOWED": "This goal needs no details",
@@ -176,7 +184,8 @@ export const intakeEn = {
     "GOAL_NOTE_TOO_LONG": "60 characters at most",
     "DEADLINE_INVALID": "Pick a date from the calendar",
     "INTERESTS_UNKNOWN": "Choose topics from the list",
-    "INTERESTS_TOO_MANY": "Five topics at most, your own included",
+    "INTEREST_REPEATED": "Each topic only once",
+    "INTERESTS_TOO_MANY": "No more than three main topics",
     "INTEREST_NOTE_TOO_LONG": "40 characters at most",
     "DAILY_GOAL_REQUIRED": "Choose how much time a day"
   },

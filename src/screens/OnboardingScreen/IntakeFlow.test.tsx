@@ -110,14 +110,24 @@ describe('IntakeFlow (plan 97, step 16)', () => {
     await tap('intake-level-unknown');
     await pressButton('intake.next');
 
+    await pressButton('intake.next');
+    expect(shown()).toContain('intake.problem.GOALS_REQUIRED');
+    // Several goals (plan 91, П-22): the first chosen is the main one and says so
     await tap('intake-goal-exam');
+    await tap('intake-goal-life');
+    expect(shown()).toContain('intake.goal.options.exam · intake.goal.main');
+    expect(shown()).not.toContain('intake.goal.options.life · intake.goal.main');
     await pressButton('intake.next');
     expect(shown()).toContain('intake.problem.GOAL_DETAIL_REQUIRED');
     await tap('intake-detail-norskproven_a2_b1');
     await pressButton('intake.next');
 
-    // Interests: nothing chosen → «Later» in one press.
-    await pressButton('intake.later');
+    // Interests: nothing chosen offers «Later»; the first three chosen are main, the rest extra
+    expect(r.root.findAll((n) => n.props.label === 'intake.later').length).toBeGreaterThan(0);
+    for (const tag of ['travel', 'news', 'nature', 'books']) await tap(`intake-interest-${tag}`);
+    await act(async () => byId('intake-interest-note', 'onChangeText').props.onChangeText('sjakk'));
+    expect(shown()).toContain('intake.interests.ownExtra');
+    await pressButton('intake.next');
 
     await tap('intake-minutes-10');
     expect(mockSave).not.toHaveBeenCalled();
@@ -129,8 +139,21 @@ describe('IntakeFlow (plan 97, step 16)', () => {
       uiLocale: 'ru',
       explanationLanguage: 'ru',
       nativeLanguage: 'ru',
-      languages: [{ code: 'nb', level: null, goal: 'exam', goalDetail: 'norskproven_a2_b1', deadline: null }],
-      interests: [],
+      languages: [
+        {
+          code: 'nb',
+          level: null,
+          goals: [
+            { goal: 'exam', goalDetail: 'norskproven_a2_b1', goalNote: null },
+            { goal: 'life', goalDetail: null, goalNote: null },
+          ],
+          deadline: null,
+        },
+      ],
+      interests: ['travel', 'news', 'nature'],
+      extraInterests: ['books'],
+      interestNote: 'sjakk',
+      interestNoteExtra: true,
       dailyGoalMin: 10,
     });
     expect(mockFillZone).toHaveBeenCalledWith('Europe/Oslo');
@@ -150,6 +173,14 @@ describe('IntakeFlow (plan 97, step 16)', () => {
     const stored = JSON.parse(mockStorage.get('draft:u1')!);
     expect(stored.stepIndex).toBe(1);
     expect(stored.draft.displayName).toBe('Olena');
+  });
+
+  it('a draft kept in the older shape (one goal, interests unordered) is dropped (plan 91, П-22)', async () => {
+    const old = draftFromIntake(null, { displayName: 'Olena', uiLocale: 'ru' }) as unknown as Record<string, unknown>;
+    delete old.interestOrder;
+    mockStorage.set('draft:u1', JSON.stringify({ draft: { ...old, interests: ['travel'] }, stepIndex: 3 }));
+    const { onboardingStore } = jest.requireActual('../../store/onboardingStore') as typeof import('../../store/onboardingStore');
+    await expect(onboardingStore.loadDraft('u1')).resolves.toBeNull();
   });
 
   it('says so when the save fails, and stays on the screen', async () => {
@@ -179,10 +210,14 @@ describe('IntakeFlow (plan 97, step 16)', () => {
       uiLocale: 'uk',
       explanationLanguage: 'uk',
       nativeLanguage: 'uk',
-      languages: [{ code: 'nb', level: 'A2' as const, goal: 'life' as const, goalDetail: null, goalNote: null, deadline: null }],
+      languages: [
+        { code: 'nb', level: 'A2' as const, goals: [{ goal: 'life' as const, goalDetail: null, goalNote: null }], deadline: null },
+      ],
       languagesOfInterest: [],
       interests: ['travel'],
+      extraInterests: [],
       interestNote: null,
+      interestNoteExtra: false,
       dailyGoalMin: 15,
     };
     mockSave.mockImplementation(async (input) => ({ ...saved, ...input }));
@@ -199,5 +234,47 @@ describe('IntakeFlow (plan 97, step 16)', () => {
     expect(shown()).not.toContain('intake.done.title');
     // Editing keeps no draft of its own.
     expect(mockStorage.has('draft:u1')).toBe(false);
+  });
+});
+
+// Platform plan 91, 1.8-73 / OQ-136 (b): an inexact reminder may ring up to an hour late.
+describe('RhythmScreen — exact time of the reminder', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const { RhythmScreen } = require('./IntakeScreens') as typeof import('./IntakeScreens');
+  const draft = draftFromIntake(null, { displayName: '', uiLocale: 'ru' });
+
+  async function render(props: { enabled: boolean; inexact: boolean; note?: string | null }) {
+    const onAllowExact = jest.fn();
+    await act(async () => {
+      r = ReactTestRenderer.create(
+        <RhythmScreen
+          draft={draft}
+          patch={jest.fn()}
+          problem={null}
+          reminder={{ enabled: props.enabled, hour: 19, minute: 0 }}
+          onReminderChange={jest.fn()}
+          reminderNote={props.note ?? null}
+          inexact={props.inexact}
+          onAllowExact={onAllowExact}
+        />,
+      );
+    });
+    return onAllowExact;
+  }
+
+  it('offers exact time in one quiet line that opens the system screen', async () => {
+    const onAllowExact = await render({ enabled: true, inexact: true });
+    expect(shown()).toContain('intake.rhythm.inexact');
+    await tap('intake-reminder-exact');
+    expect(onAllowExact).toHaveBeenCalled();
+  });
+
+  it('says nothing when exact, when off, or when another note is due', async () => {
+    await render({ enabled: true, inexact: false });
+    expect(shown()).not.toContain('intake.rhythm.inexact');
+    await render({ enabled: false, inexact: true });
+    expect(shown()).not.toContain('intake.rhythm.inexact');
+    await render({ enabled: true, inexact: true, note: 'intake.rhythm.permissionDenied' });
+    expect(shown()).not.toContain('intake.rhythm.inexact');
   });
 });

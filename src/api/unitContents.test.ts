@@ -8,6 +8,9 @@ jest.mock('./client', () => ({
 jest.mock('./mastery', () => ({
   getGrammarRuleMastery: jest.fn(),
 }));
+jest.mock('../i18n', () => ({
+  templateName: (code: string) => (code === 'match_pairs' ? 'Сопоставьте пары' : null),
+}));
 
 const mockGet = apiClient.get as jest.Mock;
 const mockGetGrammarRuleMastery = getGrammarRuleMastery as jest.Mock;
@@ -107,6 +110,33 @@ describe('getUnitContents', () => {
       xpReward: 10,
       status: 'available',
     });
+  });
+
+  it('names an untitled exercise by its template, keeps an author title (1.8-72)', async () => {
+    const base = wirePayload();
+    const payload = { ...base, ungroupedItems: [] as Record<string, unknown>[] };
+    payload.ungroupedItems = [
+      { ...base.ungroupedItems[0], id: 'a', title: null, templateCode: 'match_pairs' },
+      { ...base.ungroupedItems[0], id: 'b', title: 'Hvem bor hvor?', templateCode: 'match_pairs' },
+      { ...base.ungroupedItems[0], id: 'c', title: null, templateCode: 'brand_new' },
+      { ...base.ungroupedItems[0], id: 'd', title: null },
+    ];
+    mockGet.mockResolvedValue(payload);
+
+    const result = await getUnitContents('unit-1');
+
+    expect(result.ungroupedItems.map((i) => i.title)).toEqual([
+      'Сопоставьте пары',
+      'Hvem bor hvor?',
+      null,
+      null,
+    ]);
+    expect(result.ungroupedItems.map((i) => i.templateCode)).toEqual([
+      'match_pairs',
+      'match_pairs',
+      'brand_new',
+      null,
+    ]);
   });
 
   it('attaches mastery percent to grammar_rule items only', async () => {

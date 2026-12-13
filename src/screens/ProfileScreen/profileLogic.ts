@@ -1,4 +1,4 @@
-import type { OwnSubscription } from '../../api/ownSubscription';
+import { isFreeOwnPlan, type OwnSubscription } from '../../api/ownSubscription';
 import { isPlaced, type StudentSchool } from '../../api/schools';
 
 type T = (path: string, vars?: Record<string, string | number>) => string;
@@ -42,7 +42,9 @@ export function subscriptionCard(
   t: T,
   formatDate: (iso: string) => string,
 ): SubscriptionCard {
-  if (sub.source === 'free_plan' || !sub.planName) {
+  // A learner on `free_individual` holds a subscription to it: «free» is the plan's code, not
+  // a missing subscription (platform plan 91, 1.8-67).
+  if (isFreeOwnPlan(sub) || !sub.planName) {
     return { lit: false, title: t('profile.sub.free'), meta: null, tag: null };
   }
   return {

@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Text, View } from 'react-native';
-import { getDueCards } from '../../../api/srs';
 import { Button, Icon, PressableScale } from '../../../components/ui';
 import type { DueCount } from '../../../hooks/useDueCount';
+import { useDueSplit } from '../../../hooks/useDueSplit';
 import { useTranslation } from '../../../i18n';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { radii, spacing } from '../../../theme/spacing';
@@ -16,44 +16,12 @@ interface ReviewProps {
 
 /** A card takes about this long; the server gives no estimate (Home spec §6.2, block 5). */
 const SECONDS_PER_CARD = 20;
-/** The breakdown reads the queue itself; the server caps a page here, so past it there is none. */
-const BREAKDOWN_MAX = 100;
-
-interface Split {
-  words: number;
-  exercises: number;
-}
-
-/** Words and exercises among the cards due, or null while unknown or when too many to read. */
-function useSplit(due: DueCount): Split | null {
-  const [split, setSplit] = useState<Split | null>(null);
-  const count = due.count;
-  const worth = count !== null && count > 0 && count <= BREAKDOWN_MAX && !due.fromReplica;
-  useEffect(() => {
-    if (!worth) {
-      setSplit(null);
-      return;
-    }
-    let live = true;
-    getDueCards({ limit: BREAKDOWN_MAX })
-      .then((env) => {
-        if (!live) return;
-        const words = env.cards.filter((c) => c.contentType === 'VOCABULARY_WORD').length;
-        setSplit({ words, exercises: env.cards.length - words });
-      })
-      .catch(() => live && setSplit(null));
-    return () => {
-      live = false;
-    };
-  }, [worth, count]);
-  return split;
-}
 
 /** Block 5: what is due, and the way in. With nothing due it says so and offers no button. */
 export function Review({ due, onOpenPractice, onStart }: ReviewProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const split = useSplit(due);
+  const split = useDueSplit(due);
 
   if (due.status === 'loading') return <ReviewSkeleton />;
 
@@ -105,11 +73,14 @@ export function Review({ due, onOpenPractice, onStart }: ReviewProps) {
   }
 
   const minutes = Math.ceil((due.count * SECONDS_PER_CARD) / 60);
-  const caption = due.fromReplica
-    ? t('today.reviewOffline')
-    : split
-      ? t('today.reviewSplit', { words: split.words, exercises: split.exercises })
+  const caption = split
+    ? t('today.reviewSplit', { words: split.words, exercises: split.exercises })
+    : due.fromReplica
+      ? t('today.reviewOffline')
       : null;
+  // The session drills words; with none due, «Start» opens the exercises to review instead
+  // of an empty session (platform plan 91, 1.8-75).
+  const start = split && split.words === 0 ? onOpenPractice : onStart;
 
   return (
     <PressableScale
@@ -134,7 +105,7 @@ export function Review({ due, onOpenPractice, onStart }: ReviewProps) {
             <Text style={[typography.meta, { color: colors.neutral500 }]}>{caption}</Text>
           ) : null}
         </View>
-        <Button variant="secondary" size={44} label={t('today.reviewStartShort')} onPress={onStart} />
+        <Button variant="secondary" size={44} label={t('today.reviewStartShort')} onPress={start} />
       </View>
     </PressableScale>
   );

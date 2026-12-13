@@ -34,7 +34,9 @@ import { FeedbackBar } from './FeedbackBar';
 import { SetResultsScreen } from './SetResultsScreen';
 import { HandedInWork } from './HandedInWork';
 import { WorkOutcome } from './WorkOutcome';
-import { againAllowed, outcomeUnderVerdict } from './templates/handedIn';
+import { againAllowed, outcomeUnderVerdict, rewriteUnread } from './templates/handedIn';
+import { keepsDraft } from './templates/draft';
+import { asksBeforeLeaving } from './runnerMachine';
 import type { Screen } from '../../navigation/screens';
 
 interface ExerciseRunnerScreenProps {
@@ -111,6 +113,7 @@ function ExerciseRunnerBody({
     finishTable,
     openAttempt,
     openedContent,
+    saveDraft,
     check,
     advance,
     retry,
@@ -140,12 +143,9 @@ function ExerciseRunnerBody({
   /*
     Leaving a set mid-way asks first — the arrow and the phone's Back alike. What was handed
     in is on the server already; what is lost is the answer on screen, not sent yet. Nothing
-    to ask once the set is finished, or before an item has even loaded.
+    to ask once the set is finished, on an item's verdict, or before an item has even loaded.
   */
-  const midSet =
-    state.phase === 'answering' ||
-    state.phase === 'checking' ||
-    state.phase === 'feedback';
+  const midSet = asksBeforeLeaving(state.phase);
   const leave = useCallback(() => {
     if (!midSet) {
       onBack();
@@ -154,12 +154,15 @@ function ExerciseRunnerBody({
     show({
       type: 'confirm',
       title: t('exerciseRunner.leave.title'),
-      message: t('exerciseRunner.leave.message'),
+      // Free-form work on screen is kept on its attempt as it is typed (platform plan 91, 1.8-84).
+      message: keepsDraft(state.phase === 'answering' ? state.display : null)
+        ? t('exerciseRunner.leave.messageDraft')
+        : t('exerciseRunner.leave.message'),
       confirmLabel: t('exerciseRunner.leave.confirm'),
       cancelLabel: t('exerciseRunner.leave.stay'),
       onConfirm: onBack,
     });
-  }, [midSet, onBack, show, t]);
+  }, [midSet, onBack, show, t, state.phase, state.display]);
   useBackIntercept(() => {
     leave();
     return true;
@@ -289,6 +292,7 @@ function ExerciseRunnerBody({
                 display={state.display}
                 attempt={state.handedIn}
                 onPhone={state.handedInOnPhone}
+                sent={state.handedInSent}
               />
             ) : (
             <ExerciseBody
@@ -308,6 +312,8 @@ function ExerciseRunnerBody({
               finishTable={finishTable}
               openAttempt={openAttempt}
               openedContent={openedContent}
+              saveDraft={saveDraft}
+              resumedDraft={state.resumedDraft}
               onOpenSourceLesson={onOpenSourceLesson}
               setFooterAction={setFooterAction}
               precheckAvailable={precheckAvailable}
@@ -387,10 +393,23 @@ function ExerciseRunnerBody({
                         variant="secondary"
                         size={44}
                         block
-                        label={t('exerciseRunner.handedIn.again')}
+                        label={
+                          rewriteUnread(state.display.templateCode, state.verdict)
+                            ? t('exerciseRunner.handedIn.rewriteUnread')
+                            : t('exerciseRunner.handedIn.again')
+                        }
                         onPress={retryAttempt}
                       />
                     ) : null
+                  ) : rewriteUnread(state.display.templateCode, state.verdict) ? (
+                    // Nobody will ask for a rewrite, so the learner may start one (plan 91, 1.8-67).
+                    <Button
+                      variant="secondary"
+                      size={44}
+                      block
+                      label={t('exerciseRunner.handedIn.rewriteUnread')}
+                      onPress={retryAttempt}
+                    />
                   ) : !isPassedVerdict(state.verdict) && !state.verdict.requiresReview ? (
                     <Button
                       variant="secondary"

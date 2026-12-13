@@ -1,4 +1,5 @@
 import { ApiError, apiClient } from './client';
+import { parseTrainerReference, type TrainerReference } from './pronunciationTrainer';
 import { isRecord } from './guards';
 import { parseFeedback, type Feedback } from './precheck';
 
@@ -46,13 +47,16 @@ export type SessionStep =
       fails: number;
     };
 
-export type SoundStatus = 'pending' | 'open' | 'passed' | 'failed';
+/** `skipped` — its words could not be measured and nothing on it passed (platform plan 91, 1.8-123). */
+export type SoundStatus = 'pending' | 'open' | 'passed' | 'failed' | 'skipped';
 
 export type DoneReason = 'finished' | 'take_limit' | 'stopped' | 'pool_empty' | 'not_available';
 
 export interface SoundSession {
   attemptId: string;
   resumed: boolean;
+  /** When the engine's probe expires (ISO); the phone's «open session» mark trusts it until then. */
+  expiresAt: string | null;
   language: string;
   basis: 'chosen' | 'record' | 'diagnostic';
   phase: 'diagnostic' | 'drill' | 'done';
@@ -102,21 +106,49 @@ export type StepEvent =
       atomId: string;
     }
   | { kind: 'diagnostic_measured'; atomId: string; weak: boolean }
+  /**
+   * The session left the word and went on: it measured nothing twice in a row (platform plan 91,
+   * 1.8-123), or it cannot be checked at all — `no_reference` (1.8-125).
+   */
+  | { kind: 'element_skipped'; atomId: string; reason: UnmeasuredReason | 'no_reference' | null }
   | { kind: 'diagnostic_done'; weak: string[] }
   | { kind: 'session_done'; reason: DoneReason };
 
-/** Pitch curves, one value per `stepMs`, `null` where there is no voiced sound. */
-export interface Melody {
-  stepMs: number;
-  learner: Array<number | null>;
-  reference: Array<number | null>;
+export type SyllableArrow = 'up' | 'down' | 'level';
+
+/**
+ * A toneme as two syllables (platform plan 91, П-25): the stressed one and the next, each with
+ * where the voice goes — in the reference and in the take. Computed by the server; drawn as it is.
+ */
+export interface ToneSyllables {
+  /** The two syllables as written (*jen*, *te*); null when the server could not split the word. */
+  labels: [string, string] | null;
+  reference: [SyllableArrow, SyllableArrow];
+  learner: [SyllableArrow, SyllableArrow];
 }
+
+/**
+ * Why a take measured nothing (platform plan 91, 1.8-123): too little voice, a file that could not
+ * be read, the word not heard, a melody between the tonemes, a melody not traced.
+ */
+export type UnmeasuredReason = 'quiet' | 'unreadable' | 'not_heard' | 'between_tones' | 'melody_unclear';
 
 export interface TakeVerdict {
   measured: boolean;
   passed: boolean | null;
   /** The kind of miss (`KJ:major`, `TONE:1`). */
   key: string | null;
+  /** Why nothing was measured; null when measured, or from an engine before 1.8-123. */
+  unmeasured: UnmeasuredReason | null;
+}
+
+/**
+ * The take's loudness, one value 0..1 per `stepMs` (20) from the start of the recording — the axis
+ * of the feedback's times (platform plan 91, 1.8-107). Finer than media's 100 peaks of the take.
+ */
+export interface TakeEnvelope {
+  stepMs: number;
+  levels: number[];
 }
 
 export interface TakeResult {
@@ -124,7 +156,10 @@ export interface TakeResult {
   reason: string | null;
   verdict: TakeVerdict | null;
   feedback: Feedback | null;
-  toneme: { tone: 1 | 2; verdict: string; melody: Melody } | null;
+  /** A sounds take's envelope; null for a toneme take or an engine before 1.8-107. */
+  envelope: TakeEnvelope | null;
+  /** `syllables` null — a syllable had too little voice (or an engine before П-25): the verdict line alone. */
+  toneme: { tone: 1 | 2; verdict: string; syllables: ToneSyllables | null } | null;
   events: StepEvent[];
   session: SoundSession;
 }
@@ -168,7 +203,19 @@ const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
 
 const DONE: readonly string[] = ['finished', 'take_limit', 'stopped', 'pool_empty', 'not_available'];
-const STATUS: readonly string[] = ['pending', 'open', 'passed', 'failed'];
+const STATUS: readonly string[] = ['pending', 'open', 'passed', 'failed', 'skipped'];
+
+const UNMEASURED: ReadonlySet<unknown> = new Set([
+  'quiet',
+  'unreadable',
+  'not_heard',
+  'between_tones',
+  'melody_unclear',
+]);
+
+function unmeasuredReason(raw: unknown): UnmeasuredReason | null {
+  return UNMEASURED.has(raw) ? (raw as UnmeasuredReason) : null;
+}
 
 function doneReason(v: unknown): DoneReason | null {
   return typeof v === 'string' && DONE.includes(v) ? (v as DoneReason) : null;
@@ -259,6 +306,7 @@ export function parseSession(raw: unknown): SoundSession | null {
   return {
     attemptId,
     resumed: raw.resumed === true,
+    expiresAt: str(raw.expiresAt),
     language,
     basis,
     phase: raw.phase,
@@ -339,6 +387,15 @@ function parseEvents(raw: unknown): StepEvent[] {
       case 'sound_passed':
         if (typeof e.atomId === 'string') events.push({ kind: e.kind, atomId: e.atomId });
         break;
+      case 'element_skipped':
+        if (typeof e.atomId === 'string') {
+          events.push({
+            kind: e.kind,
+            atomId: e.atomId,
+            reason: e.reason === 'no_reference' ? 'no_reference' : unmeasuredReason(e.reason),
+          });
+        }
+        break;
       case 'diagnostic_measured':
         if (typeof e.atomId === 'string') {
           events.push({ kind: e.kind, atomId: e.atomId, weak: e.weak === true });
@@ -357,15 +414,38 @@ function parseEvents(raw: unknown): StepEvent[] {
   return events;
 }
 
-function parseMelody(raw: unknown): Melody | null {
+const ARROWS: ReadonlySet<unknown> = new Set(['up', 'down', 'level']);
+
+function parseArrows(raw: unknown): [SyllableArrow, SyllableArrow] | null {
+  return Array.isArray(raw) && raw.length === 2 && raw.every((a) => ARROWS.has(a))
+    ? [raw[0] as SyllableArrow, raw[1] as SyllableArrow]
+    : null;
+}
+
+function parseSyllables(raw: unknown): ToneSyllables | null {
+  if (!isRecord(raw)) return null;
+  const reference = parseArrows(raw.reference);
+  const learner = parseArrows(raw.learner);
+  if (reference === null || learner === null) return null;
+  const labels =
+    Array.isArray(raw.labels) &&
+    raw.labels.length === 2 &&
+    raw.labels.every((l) => typeof l === 'string' && l !== '')
+      ? ([raw.labels[0], raw.labels[1]] as [string, string])
+      : null;
+  return { labels, reference, learner };
+}
+
+function parseEnvelope(raw: unknown): TakeEnvelope | null {
   if (!isRecord(raw)) return null;
   const stepMs = num(raw.stepMs);
-  const curve = (v: unknown) =>
-    Array.isArray(v) ? v.map((x) => (typeof x === 'number' && Number.isFinite(x) ? x : null)) : null;
-  const learner = curve(raw.learner);
-  const reference = curve(raw.reference);
-  if (stepMs === null || stepMs <= 0 || learner === null || reference === null) return null;
-  return { stepMs, learner, reference };
+  if (stepMs === null || stepMs <= 0 || !Array.isArray(raw.levels) || raw.levels.length === 0) return null;
+  const levels: number[] = [];
+  for (const l of raw.levels) {
+    if (typeof l !== 'number' || !Number.isFinite(l)) return null;
+    levels.push(l);
+  }
+  return { stepMs, levels };
 }
 
 export function parseTake(raw: unknown): TakeResult | null {
@@ -377,7 +457,6 @@ export function parseTake(raw: unknown): TakeResult | null {
   if (session === null) return null;
   const v = isRecord(raw.verdict) ? raw.verdict : null;
   const t = isRecord(raw.toneme) ? raw.toneme : null;
-  const melody = t === null ? null : parseMelody(t.melody);
   return {
     outcome: raw.outcome,
     reason: str(raw.reason),
@@ -388,14 +467,13 @@ export function parseTake(raw: unknown): TakeResult | null {
             measured: v.measured === true,
             passed: typeof v.passed === 'boolean' ? v.passed : null,
             key: str(v.key),
+            unmeasured: unmeasuredReason(v.unmeasured),
           },
     feedback: raw.feedback == null ? null : parseFeedback(raw.feedback),
+    envelope: parseEnvelope(raw.envelope),
     toneme:
-      t !== null &&
-      melody !== null &&
-      (t.tone === 1 || t.tone === 2) &&
-      typeof t.verdict === 'string'
-        ? { tone: t.tone, verdict: t.verdict, melody }
+      t !== null && (t.tone === 1 || t.tone === 2) && typeof t.verdict === 'string'
+        ? { tone: t.tone, verdict: t.verdict, syllables: parseSyllables(t.syllables) }
         : null,
     events: parseEvents(raw.events),
     session,
@@ -512,6 +590,22 @@ export async function submitSoundSession(
   return read(raw, parseResult);
 }
 
+/**
+ * A word of the session alone (platform plan 91, П-23): the reading trainer's reference — the
+ * language's voice, toneme checked, made once for everyone. `none` — no clip, no button. The first
+ * ask of a word may synthesize it: seconds.
+ */
+export async function getSessionWordReference(
+  attemptId: string,
+  word: string,
+): Promise<TrainerReference> {
+  const raw = await apiClient.get<unknown>(
+    `${SESSIONS_PATH}/${attemptId}/words/${encodeURIComponent(word)}/reference`,
+    { timeoutMs: TAKE_TIMEOUT_MS },
+  );
+  return read(raw, parseTrainerReference);
+}
+
 /** The learner's card of a sound, in the interface language (unknown locale → `en` on the server). */
 export async function getSoundCard(atomId: string, locale: string): Promise<SoundCard> {
   const raw = await apiClient.get<unknown>(`/api/v1/sound-atoms/${encodeURIComponent(atomId)}`, {
@@ -526,6 +620,8 @@ export interface SoundRefusal {
   code: string | null;
   retryAfterMs: number | null;
   takeIndex: number | null;
+  /** `POOL_EMPTY` only: when the allowance renews (ISO), absent when the engine did not say or it is unreadable (1.8-143). */
+  periodEnd?: string | null;
 }
 
 /** Null for anything that is not an `ApiError` (a fault in this app, not a refusal). */
@@ -537,5 +633,8 @@ export function soundRefusal(e: unknown): SoundRefusal | null {
     code: e.code ?? str(body.code),
     retryAfterMs: num(body.retryAfterMs),
     takeIndex: num(body.takeIndex),
+    ...(typeof body.periodEnd === 'string' && !Number.isNaN(Date.parse(body.periodEnd))
+      ? { periodEnd: body.periodEnd }
+      : {}),
   };
 }

@@ -1,4 +1,4 @@
-import type { AttemptRow } from '../../../api/exercises';
+import type { AttemptRow, SubmitAttemptResponse } from '../../../api/exercises';
 import { isPassedVerdict } from '../../../lib/mistakes';
 import {
   againAllowed,
@@ -8,6 +8,7 @@ import {
   handedInState,
   handedInVerdictOf,
   outcomeUnderVerdict,
+  rewriteUnread,
 } from './handedIn';
 
 const row = (over: Partial<AttemptRow> = {}): AttemptRow => ({
@@ -83,6 +84,14 @@ describe('handedInVerdictOf', () => {
     expect(handedInVerdictOf(row(), true)).toMatchObject({ requiresReview: true, onPhone: true });
   });
 
+  // 1.4.8: the phone's copy of work sent since said «kept on the phone, goes out later».
+  it('reads the phone’s copy of work already sent as sent, whatever its local status', () => {
+    expect(handedInState(row({ status: 'NO_REVIEWER' }), true, true)).toEqual({ kind: 'sent' });
+    expect(handedInVerdictOf(row(), true, true)).toMatchObject({ requiresReview: true, onPhone: true, sent: true });
+    // `sent` means nothing for the server's own row.
+    expect(handedInState(row({ status: 'NO_REVIEWER' }), false, true)).toEqual({ kind: 'unread' });
+  });
+
   it('carries the reader’s verdict once there is one', () => {
     const passed = handedInVerdictOf(row({ status: 'SCORED', reviewedBy: 'teacher', passed: true }));
     expect(passed).toMatchObject({ requiresReview: false, passed: true });
@@ -110,6 +119,13 @@ describe('againAllowed', () => {
     const failed = row({ status: 'RETURNED', reviewedBy: 'teacher', passed: false });
     expect(againAllowed('writing_task', writing(), failed)).toBe(true);
     expect(againAllowed('writing_task', writing('once'), failed)).toBe(false);
+  });
+
+  // Platform plan 91, 1.8-67 (the web's 1.8-56): nobody will ask for a rewrite of work nobody reads.
+  it('lets writing_task nobody reads be written anew, even under «once»', () => {
+    const unread = row({ status: 'NO_REVIEWER', schoolId: null });
+    expect(againAllowed('writing_task', writing(), unread)).toBe(true);
+    expect(againAllowed('writing_task', writing('once'), unread)).toBe(true);
   });
 
   it('always lets a short_answer set be walked again', () => {
@@ -194,5 +210,50 @@ describe('outcomeUnderVerdict (platform plan 91, 1a.5)', () => {
     expect(outcomeUnderVerdict('short_answer', v({ reviewer: 'teacher' }))).toBe(false);
     expect(outcomeUnderVerdict('short_answer', v({ requiresReview: false, correct: true }))).toBe(false);
     expect(outcomeUnderVerdict('multiple_choice', v({ requiresReview: false }))).toBe(false);
+  });
+});
+
+describe('rewriteUnread (platform plan 91, 1.8-67)', () => {
+  const v = (over: Partial<SubmitAttemptResponse>): SubmitAttemptResponse => ({
+    attemptId: 'a1',
+    correct: false,
+    score: null,
+    requiresReview: true,
+    feedback: { summary: '' },
+    ...over,
+  });
+
+  it('is offered for a writing_task handed in to nobody only', () => {
+    expect(rewriteUnread('writing_task', v({ reviewer: 'none' }))).toBe(true);
+    expect(rewriteUnread('writing_task', v({ reviewer: 'teacher' }))).toBe(false);
+    expect(rewriteUnread('writing_task', v({ reviewer: 'ai' }))).toBe(false);
+    expect(rewriteUnread('read_aloud', v({ reviewer: 'none' }))).toBe(false);
+    expect(rewriteUnread('writing_task', null)).toBe(false);
+  });
+});
+
+describe('a model’s advisory review (platform plan 91, 1.8-91)', () => {
+  const v = (over: Partial<SubmitAttemptResponse>): SubmitAttemptResponse => ({
+    attemptId: 'a1',
+    correct: false,
+    score: null,
+    requiresReview: true,
+    feedback: { summary: '' },
+    ...over,
+  });
+
+  it('reopened NO_REVIEWER work with an advisory record reads as handed in for advice', () => {
+    expect(handedInVerdictOf(row({ status: 'NO_REVIEWER', advisory: { status: 'ready' } }))).toMatchObject({
+      requiresReview: true,
+      reviewer: 'advisory',
+    });
+    expect(handedInVerdictOf(row({ status: 'NO_REVIEWER', advisory: null }))).toMatchObject({ reviewer: 'none' });
+  });
+
+  it('is the learner’s own to rate, like work nobody reads: the outcome under it, and a rewrite', () => {
+    for (const code of ['writing_task', 'translate_to_target', 'short_answer']) {
+      expect(outcomeUnderVerdict(code, v({ reviewer: 'advisory' }))).toBe(true);
+    }
+    expect(rewriteUnread('writing_task', v({ reviewer: 'advisory' }))).toBe(true);
   });
 });

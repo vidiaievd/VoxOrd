@@ -90,3 +90,29 @@ describe('useQuiz session setup', () => {
     expect(mockCreate).toHaveBeenCalledTimes(2);
   });
 });
+
+/**
+ * 1.8-82: the verdict was read from a flag a `setState` updater fills. With pending work in the
+ * component React defers the updater and the flag was still empty — the answer never reached
+ * the grading. Two updates in one batch reproduce it.
+ */
+describe('useQuiz reports the answer', () => {
+  it('reports it even when the component has pending work', async () => {
+    const onAnswer = jest.fn();
+    const hook: { current: ReturnType<typeof useQuiz> | null } = { current: null };
+    function Probe() {
+      hook.current = useQuiz(1, [1, 2, 3], undefined, { onAnswer });
+      return null;
+    }
+    await act(async () => {
+      ReactTestRenderer.create(<Probe />);
+    });
+
+    act(() => {
+      hook.current!.next();
+      hook.current!.selectOption('translation2');
+    });
+
+    expect(onAnswer).toHaveBeenCalledWith(2, { correct: true });
+  });
+});

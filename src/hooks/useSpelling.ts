@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useSyncState } from './useSyncState';
 import { sessionRepository } from '../repositories/SessionRepository';
 import { spellingRepository } from '../repositories/SpellingRepository';
 import { wordModeStrengthRepository } from '../repositories/WordModeStrengthRepository';
@@ -86,7 +87,7 @@ export function useSpelling(
   const trackingRef = useRef(tracking);
   trackingRef.current = tracking;
 
-  const [state, setState] = useState<SpellingState>({
+  const [state, setState] = useSyncState<SpellingState>({
     questions: [],
     currentIndex: 0,
     input: '',

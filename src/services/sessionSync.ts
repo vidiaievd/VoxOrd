@@ -46,6 +46,9 @@ export interface SessionSyncDeps {
 
 const DEFAULT_RETRY_DELAY_MS = 30_000;
 
+/** The queue of work done on the phone (`exerciseOutboxStore`), by the name the sync gives it. */
+export const EXERCISE_ATTEMPTS_QUEUE = 'exercise attempts';
+
 /**
  * Brings a session that worked offline back to the server (offline plan, B0.5.2).
  *
@@ -70,8 +73,19 @@ export class SessionSync {
   /** A drain asked for while one ran — new entries may have missed its snapshot. */
   private drainAgain = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private flushedListeners = new Set<(queue: string) => void>();
 
   constructor(private readonly deps: SessionSyncDeps) {}
+
+  /**
+   * Called with a queue's name each time an online drain has sent it (platform plan 91, 1.8-85):
+   * a screen open through the sync reads its data again once what was done offline is on the
+   * server, without waiting for the longer queues after it.
+   */
+  onQueueFlushed(listener: (queue: string) => void): () => void {
+    this.flushedListeners.add(listener);
+    return () => this.flushedListeners.delete(listener);
+  }
 
   start(): void {
     if (this.unsubscribes.length > 0) return;
@@ -194,7 +208,15 @@ export class SessionSync {
         } catch (e) {
           // One queue failing must not hold back the others.
           console.warn(`[SessionSync] Flushing ${queue.name} failed:`, e);
+          continue;
         }
+        this.flushedListeners.forEach(l => {
+          try {
+            l(queue.name);
+          } catch (e) {
+            console.warn('[SessionSync] A flushed listener failed:', e);
+          }
+        });
       }
     } while (this.drainAgain);
   }
@@ -236,7 +258,7 @@ export const sessionSync = new SessionSync({
   queues: [
     { name: 'reviews', flush: () => reviewQueueStore.flush() },
     // Exercises graded offline, then the progress of the sets they finished (B4).
-    { name: 'exercise attempts', flush: () => exerciseOutboxStore.flush() },
+    { name: EXERCISE_ATTEMPTS_QUEUE, flush: () => exerciseOutboxStore.flush() },
     { name: 'captured words', flush: () => wordCaptureQueueStore.flush() },
     { name: 'notification reads', flush: () => notificationsStore.flush() },
     // Before the copies below: the translation language decides what they fetch.

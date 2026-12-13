@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { Overline, PressableScale, Skeleton } from '../../components/ui';
 import type { DueCount } from '../../hooks/useDueCount';
+import { useDueSplit } from '../../hooks/useDueSplit';
 import { usePracticeHome } from '../../hooks/usePracticeHome';
 import { useRefreshOnForeground } from '../../hooks/useRefreshOnForeground';
 import { useTranslation } from '../../i18n';
@@ -15,6 +16,7 @@ import type { Typography } from '../../theme/typography';
 import type { GrammarDueRowData } from '../../lib/grammarDue';
 import { DeckRow } from './DeckRow';
 import { GrammarDueRow } from './GrammarDueRow';
+import { DueExerciseRow } from './DueExerciseRow';
 import { MistakeRow } from './MistakeRow';
 import type { MistakeRowData } from '../../lib/mistakes';
 import { MyWordsCard } from './MyWordsCard';
@@ -33,6 +35,8 @@ interface PracticeScreenProps {
   onOpenDeck: (deck: Deck) => void;
   onOpenGrammar: (row: GrammarDueRowData) => void;
   onOpenMistake: (row: MistakeRowData) => void;
+  /** An exercise of the due queue, opened in the runner (platform plan 91, 1.8-75). */
+  onOpenDueExercise: (row: { exerciseId: string; courseId: string; unitId: string }) => void;
 }
 
 /**
@@ -48,6 +52,7 @@ export function PracticeScreen({
   onOpenDeck,
   onOpenGrammar,
   onOpenMistake,
+  onOpenDueExercise,
 }: PracticeScreenProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
@@ -56,6 +61,7 @@ export function PracticeScreen({
   useTabScrollToTop('Practice', scrollRef);
 
   const home = usePracticeHome();
+  const split = useDueSplit(due);
   const [allDecks, setAllDecks] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -79,6 +85,8 @@ export function PracticeScreen({
   const shownDecks = allDecks ? decks : decks.slice(0, DECKS_COLLAPSED);
   const grammar = home.grammar?.rows ?? [];
   const mistakes = home.mistakes?.rows ?? [];
+  const dueExercises = home.dueExercises?.rows ?? [];
+  const waitingExercises = home.dueExercises?.waiting ?? 0;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -102,12 +110,13 @@ export function PracticeScreen({
           due={due}
           dailyLimit={overview?.dailyLimit ?? 0}
           reviewedToday={overview?.reviewedToday ?? due.reviewedToday ?? 0}
-          // Rules and mistakes sit in the breakdown but not in the big number or the badge
-          // (Practice §10.2).
+          // Words and exercise cards add up to the big number, as on Today; rules sit in the
+          // breakdown but not in the number (Practice §10.2). Exercises with mistakes have their
+          // own section below — counting them here read as the due exercise cards (1.8-77).
           sources={{
-            courseWords: overview?.totalDue ?? null,
+            courseWords: split?.words ?? overview?.totalDue ?? null,
             rules: home.grammar?.total ?? null,
-            exercises: home.mistakes?.total ?? null,
+            exercises: split?.exercises ?? null,
           }}
           forecast={null}
           onStart={onStartReview}
@@ -116,6 +125,24 @@ export function PracticeScreen({
             void refreshDue();
           }}
         />
+
+        {dueExercises.length > 0 || waitingExercises > 0 ? (
+          <View style={styles.section}>
+            <Overline>{t('practice.dueExercisesSection')}</Overline>
+            {dueExercises.map(row => (
+              <DueExerciseRow
+                key={row.exerciseId}
+                row={row}
+                onPress={() => onOpenDueExercise(row)}
+              />
+            ))}
+            {waitingExercises > 0 ? (
+              <Text style={styles.waiting}>
+                {t('practice.dueExercisesWaiting', { count: waitingExercises })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         {grammar.length > 0 ? (
           <View style={styles.section}>
@@ -193,4 +220,5 @@ const makeStyles = (colors: ColorScheme, typography: Typography) =>
       alignItems: 'center',
     },
     all: { ...typography.meta, color: colors.accent300 },
+    waiting: { ...typography.meta, color: colors.neutral500 },
   });

@@ -55,6 +55,7 @@ export function ExerciseStage({
     finishTable,
     openAttempt,
     openedContent,
+    saveDraft,
     check,
     advance,
     retry,
@@ -110,6 +111,8 @@ export function ExerciseStage({
               finishTable={finishTable}
               openAttempt={openAttempt}
               openedContent={openedContent}
+              saveDraft={saveDraft}
+              resumedDraft={state.resumedDraft}
             />
 
             {state.phase === 'feedback' && state.verdict ? (

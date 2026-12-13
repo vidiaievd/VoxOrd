@@ -539,6 +539,83 @@ describe('authService', () => {
       expect(Keychain.resetGenericPassword).not.toHaveBeenCalled();
     });
 
+    it('a read sent while the cold-start refresh runs waits for it and carries its token (1.8-88)', async () => {
+      Keychain.__setStored({ username: 'platform', password: 'stored-refresh' });
+      storeSessionUser();
+      let resolveRefresh: ((r: Response) => void) | null = null;
+      const seen: Array<string | undefined> = [];
+      globalThis.fetch = jest.fn(async (url: string, init: RequestInit) => {
+        if (url.includes('/auth/refresh')) {
+          return new Promise<Response>(resolve => {
+            resolveRefresh = resolve;
+          });
+        }
+        seen.push((init.headers as Record<string, string>).Authorization);
+        return jsonResponse(200, { ok: true });
+      }) as unknown as typeof fetch;
+
+      const restoring = authService.restore();
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
+      // The screens open from the stored session and read at once.
+      const reads = Promise.all([apiClient.get('/api/v1/enrollments'), apiClient.get('/api/v1/srs/stats/me')]);
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
+      expect(seen).toEqual([]);
+
+      const tokens = tokensResponse();
+      resolveRefresh!(jsonResponse(200, tokens));
+      await restoring;
+      await reads;
+
+      expect(seen).toEqual([`Bearer ${tokens.accessToken}`, `Bearer ${tokens.accessToken}`]);
+    });
+
+    it('renews a token about to expire before the request, not after a 401 (1.8-88)', async () => {
+      Keychain.__setStored({ username: 'platform', password: 'stored-refresh' });
+      const expiring = tokensResponse({
+        accessToken: makeJwt({ sub: 'user-1', role: 'student', exp: Math.floor(Date.now() / 1000) + 20 }),
+      });
+      const fresh = tokensResponse();
+      let refreshCalls = 0;
+      globalThis.fetch = jest.fn(async (url: string) => {
+        if (url.includes('/auth/refresh')) {
+          refreshCalls += 1;
+          return jsonResponse(200, refreshCalls === 1 ? expiring : fresh);
+        }
+        return jsonResponse(200, { ok: true });
+      }) as unknown as typeof fetch;
+      await authService.refreshTokens();
+      expect(authService.getAccessToken()).toBe(expiring.accessToken);
+
+      await apiClient.get('/api/v1/enrollments');
+
+      expect(refreshCalls).toBe(2);
+      const protectedCalls = (globalThis.fetch as jest.Mock).mock.calls.filter(
+        ([url]) => !String(url).includes('/auth/refresh'),
+      );
+      expect(protectedCalls).toHaveLength(1);
+      expect(protectedCalls[0][1].headers.Authorization).toBe(`Bearer ${fresh.accessToken}`);
+    });
+
+    it('leaves a token with time to live alone', async () => {
+      Keychain.__setStored({ username: 'platform', password: 'stored-refresh' });
+      const lasting = tokensResponse({
+        accessToken: makeJwt({ sub: 'user-1', role: 'student', exp: Math.floor(Date.now() / 1000) + 900 }),
+      });
+      let refreshCalls = 0;
+      globalThis.fetch = jest.fn(async (url: string) => {
+        if (url.includes('/auth/refresh')) {
+          refreshCalls += 1;
+          return jsonResponse(200, lasting);
+        }
+        return jsonResponse(200, { ok: true });
+      }) as unknown as typeof fetch;
+      await authService.refreshTokens();
+
+      await apiClient.get('/api/v1/enrollments');
+
+      expect(refreshCalls).toBe(1);
+    });
+
     it('allows a new refresh after a previous one settled', async () => {
       Keychain.__setStored({ username: 'platform', password: 'stored-refresh' });
       let refreshCalls = 0;

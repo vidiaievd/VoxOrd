@@ -48,7 +48,9 @@ export function IntakeEditScreen({ onBack }: { onBack: () => void }) {
           userId={user.id}
           initialDraft={draftFromIntake(state.intake, {
             displayName: state.intake.displayName,
-            uiLocale: state.intake.uiLocale || language,
+            // The app's language: `draftFromIntake` takes the saved one only after a completed
+            // questionnaire — a learner let in past the gate may still have registration's `en` (1.8-116).
+            uiLocale: language,
           })}
           catalog={state.catalog}
           onSaved={onBack}

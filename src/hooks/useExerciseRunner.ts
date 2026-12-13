@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import {
   answerQuestion as answerQuestionRequest,
   checkRow as checkRowRequest,
+  findOpenAttempt,
   isLocalAttempt,
   recentAttempts,
+  saveDraft as saveDraftRequest,
   startOrJoinAttempt,
   submitAttempt,
   type AnswerQuestionAnswer,
@@ -17,6 +19,8 @@ import {
   HANDED_IN_TEMPLATES,
   handedInAttempt,
 } from '../screens/ExerciseRunner/templates/handedIn';
+import { DRAFT_TEMPLATES, resumesWork } from '../screens/ExerciseRunner/templates/draft';
+import { exerciseOutboxStore } from '../store/exerciseOutboxStore';
 import type { ExerciseDisplay } from '../api/types';
 import {
   readCachedAny,
@@ -110,6 +114,13 @@ export interface ExerciseRunnerController {
    * opened through `openAttempt`.
    */
   openedContent: () => Record<string, unknown> | null;
+  /**
+   * Keep the body's unfinished work on the attempt (`PUT …/draft`; platform plan 91, 1.8-84),
+   * opening it — or joining the one in progress — first. Called by a body only once there is
+   * something typed, so an exercise opened and left still creates nothing. On the phone's own
+   * attempt (offline) it goes to the local engine and its outbox.
+   */
+  saveDraft: (draftAnswer: unknown) => Promise<void>;
   /** Footer "Check": start + submit an attempt and grade server-side. */
   check: () => void;
   /** Footer "Continue": advance to the next item (or complete the set). */
@@ -120,23 +131,50 @@ export interface ExerciseRunnerController {
   retryAttempt: () => void;
 }
 
+/** How an item opens: on its work in progress, on a hand-in to a reader, or fresh (`null`). */
+type Reopened =
+  | { handedIn: AttemptRow; handedInOnPhone: boolean; handedInSent: boolean }
+  | { resumedAttemptId: string; resumedDraft: unknown }
+  | null;
+
 /**
- * The hand-in this item reopens on, if it was handed in to a reader before (OQ-S3 s19) — see
+ * Where this item picks up.
+ *
+ * First the attempt in progress, when it holds work the template resumes (`resumesWork`, platform
+ * plan 91, 1.8-84): a text being rewritten after a hand-in is newer than that hand-in, and opening
+ * on the old work hid it — the learner saw the past text and none of the new one. Then the hand-in
+ * this item reopens on, if it was handed in to a reader before (OQ-S3 s19) — see
  * `handedInAttempt`. Fails soft: a history that cannot be read opens a fresh attempt, which is
  * what the runner did before there was anything to reopen.
  */
-async function reopenOn(
-  exerciseId: string,
-  templateCode: string,
-): Promise<{ handedIn: AttemptRow; handedInOnPhone: boolean } | null> {
+async function reopenOn(exerciseId: string, templateCode: string): Promise<Reopened> {
+  if (DRAFT_TEMPLATES.has(templateCode)) {
+    const open = await findOpenAttempt(exerciseId).catch(() => null);
+    if (open !== null && resumesWork(templateCode, open)) {
+      return { resumedAttemptId: open.attemptId, resumedDraft: open.draftAnswer ?? null };
+    }
+  }
   if (!HANDED_IN_TEMPLATES.has(templateCode)) return null;
   try {
     const rows = await recentAttempts(exerciseId, HANDED_IN_LOOKBACK);
     const handedIn = handedInAttempt(templateCode, rows);
-    return handedIn === null ? null : { handedIn, handedInOnPhone: isLocalAttempt(handedIn.id) };
+    if (handedIn === null) return null;
+    // The phone's own copy (read offline): still queued, or already sent (1.4.8).
+    const local = isLocalAttempt(handedIn.id);
+    const waiting = local && exerciseOutboxStore.isWaiting(handedIn.id);
+    return { handedIn, handedInOnPhone: local, handedInSent: local && !waiting };
   } catch {
     return null;
   }
+}
+
+/** The load's action for what `reopenOn` found; a resumed attempt becomes the item's attempt. */
+function loaded(display: ExerciseDisplay, reopened: Reopened, attemptId: { current: string | null }) {
+  if (reopened !== null && 'resumedAttemptId' in reopened) {
+    attemptId.current = reopened.resumedAttemptId;
+    return { type: 'LOAD_SUCCESS' as const, display, resumedDraft: reopened.resumedDraft };
+  }
+  return { type: 'LOAD_SUCCESS' as const, display, ...(reopened ?? {}) };
 }
 
 /**
@@ -215,7 +253,7 @@ export function useExerciseRunner(
         const reopened = await reopenOn(exerciseId, display.templateCode);
         if (cancelled || !mounted.current) return;
         answeringStartedAtRef.current = Date.now();
-        dispatch({ type: 'LOAD_SUCCESS', display, ...reopened });
+        dispatch(loaded(display, reopened, attemptIdRef));
       } catch (e) {
         if (cancelled || !mounted.current) return;
         // Under this language first, then a copy downloaded under another one (the learner
@@ -226,7 +264,7 @@ export function useExerciseRunner(
           const reopened = await reopenOn(exerciseId, cached.templateCode);
           if (cancelled || !mounted.current) return;
           answeringStartedAtRef.current = Date.now();
-          dispatch({ type: 'LOAD_SUCCESS', display: cached, ...reopened });
+          dispatch(loaded(cached, reopened, attemptIdRef));
           return;
         }
         dispatch({ type: 'LOAD_FAILURE', message: errorMessage(e) });
@@ -348,6 +386,15 @@ export function useExerciseRunner(
     return openAttempt(openExerciseId, openDisplay);
   }, [openExerciseId, openDisplay, openAttempt]);
 
+  const saveDraft = useCallback(
+    async (draftAnswer: unknown): Promise<void> => {
+      if (!openExerciseId || !openDisplay) throw new Error('No exercise is open');
+      const attemptId = await openAttempt(openExerciseId, openDisplay);
+      await saveDraftRequest(openExerciseId, attemptId, draftAnswer);
+    },
+    [openExerciseId, openDisplay, openAttempt],
+  );
+
   const finishTable = useCallback((verdict: SubmitAttemptResponse) => {
     dispatch({
       type: 'BODY_SUBMITTED',
@@ -435,6 +482,7 @@ export function useExerciseRunner(
     finishTable,
     openAttempt: openForBody,
     openedContent,
+    saveDraft,
     check,
     advance,
     retry,

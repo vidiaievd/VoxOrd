@@ -1,4 +1,4 @@
-import type { AttemptRow, SubmitAttemptResponse } from '../../../api/exercises';
+import { ratesOwnWork, type AttemptRow, type SubmitAttemptResponse } from '../../../api/exercises';
 import { readEcTask, type StudentEdits } from './errorCorrection';
 import { readShortAnswerSet } from './shortAnswer';
 import { readTranslateTask } from './translate';
@@ -35,7 +35,7 @@ export const HANDED_IN_TEMPLATES: ReadonlySet<string> = new Set([
 export function outcomeUnderVerdict(templateCode: string, verdict: SubmitAttemptResponse): boolean {
   if (verdict.onPhone) return false;
   if (verdict.requiresReview && verdict.reviewer === 'ai') return false;
-  if (templateCode === 'short_answer') return verdict.requiresReview && verdict.reviewer === 'none';
+  if (templateCode === 'short_answer') return ratesOwnWork(verdict);
   return FOOTER_HAND_IN.has(templateCode);
 }
 
@@ -82,12 +82,16 @@ export type HandedInState =
   | { kind: 'waitingAi' }
   /** Kept on the phone, not handed in yet — who will read it is not known. */
   | { kind: 'onPhone' }
+  /** Sent from the phone since, read offline from the phone's copy: its review is not known here. */
+  | { kind: 'sent' }
   | { kind: 'unread' }
   | { kind: 'reviewed'; by: 'teacher' | 'ai'; passed: boolean }
   /** Matched the key and passed without a reader (`error_correction`, `translate_*`). */
   | { kind: 'autoPassed' };
 
-export function handedInState(row: AttemptRow, onPhone = false): HandedInState {
+export function handedInState(row: AttemptRow, onPhone = false, sent = false): HandedInState {
+  // The phone's copy of work already sent: its local status says nothing of the server's review.
+  if (onPhone && sent) return { kind: 'sent' };
   if (row.status === 'ROUTED_FOR_REVIEW') {
     if (onPhone) return { kind: 'onPhone' };
     return row.schoolId === null ? { kind: 'waitingAi' } : { kind: 'waitingTeacher', aiFirst: row.aiFirst === true };
@@ -105,8 +109,8 @@ export function handedInState(row: AttemptRow, onPhone = false): HandedInState {
  * would have answered, or the reader's verdict once there is one. Work still waiting is
  * `requiresReview`, never passed (the results must not call it «counted», OQ-110).
  */
-export function handedInVerdictOf(row: AttemptRow, onPhone = false): SubmitAttemptResponse {
-  const state = handedInState(row, onPhone);
+export function handedInVerdictOf(row: AttemptRow, onPhone = false, sent = false): SubmitAttemptResponse {
+  const state = handedInState(row, onPhone, sent);
   const base = { attemptId: row.id, score: null, feedback: { summary: '' } };
   switch (state.kind) {
     case 'waitingTeacher':
@@ -115,8 +119,11 @@ export function handedInVerdictOf(row: AttemptRow, onPhone = false): SubmitAttem
       return { ...base, correct: false, requiresReview: true, reviewer: 'ai' };
     case 'onPhone':
       return { ...base, correct: false, requiresReview: true, onPhone: true };
+    case 'sent':
+      return { ...base, correct: false, requiresReview: true, onPhone: true, sent: true };
     case 'unread':
-      return { ...base, correct: false, requiresReview: true, reviewer: 'none' };
+      // A model asked to suggest the rating (platform plan 91, 1.8-91) reads as at hand-in.
+      return { ...base, correct: false, requiresReview: true, reviewer: row.advisory != null ? 'advisory' : 'none' };
     case 'reviewed':
       return { ...base, correct: state.passed, passed: state.passed, requiresReview: false };
     case 'autoPassed':
@@ -130,8 +137,9 @@ const asRecord = (value: unknown): Record<string, unknown> =>
 /**
  * Whether «Again» is offered under a reopened hand-in — the web's rule per template:
  * `error_correction` / `translate_*` unless the author allows one attempt (`flow.attempts:
- * 'once'`); `writing_task` only to rewrite work a reader failed, and never under `revision:
- * 'once'`; `short_answer` always.
+ * 'once'`); `writing_task` to rewrite work a reader failed, never under `revision: 'once'`, and
+ * always when nobody reads it (`NO_REVIEWER`: nobody will ask for a rewrite, so the learner may
+ * start one — platform plan 91, 1.8-56 on the web, 1.8-67 here); `short_answer` always.
  */
 export function againAllowed(templateCode: string, content: unknown, row: AttemptRow): boolean {
   switch (templateCode) {
@@ -141,6 +149,7 @@ export function againAllowed(templateCode: string, content: unknown, row: Attemp
       return asRecord(asRecord(content).flow).attempts !== 'once';
     case 'writing_task': {
       const state = handedInState(row);
+      if (state.kind === 'unread') return true;
       if (state.kind !== 'reviewed' || state.passed) return false;
       const revision = readWritingTaskContent(content)?.settings.revision ?? 'return';
       return revision !== 'once';
@@ -150,6 +159,16 @@ export function againAllowed(templateCode: string, content: unknown, row: Attemp
     default:
       return false;
   }
+}
+
+/**
+ * A `writing_task` just handed in that nobody will read (`reviewer: 'none'`): the learner may
+ * write it anew and hand it in again — a new attempt with an empty text, as the web's
+ * «Rewrite and hand in» (platform plan 91, 1.8-56 / 1.8-67). Other self-reviewed work has its
+ * own way back (`read_aloud` records again in its body, a set is walked again).
+ */
+export function rewriteUnread(templateCode: string, verdict: SubmitAttemptResponse | null): boolean {
+  return templateCode === 'writing_task' && ratesOwnWork(verdict);
 }
 
 /** One piece of the work as it was sent: what it answered (when there is a prompt) and the answer. */

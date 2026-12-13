@@ -46,6 +46,15 @@ export function useTranslation() {
  * A string in the current UI language, outside React — for text handed to the system, such
  * as the fingerprint prompt, which is shown before any screen has rendered.
  */
+/**
+ * The name of an exercise template in the interface language, for an exercise its author left
+ * untitled (plan 91, 1.8-72); `null` for a template this build does not know.
+ */
+export function templateName(code: string, uiLanguage: string = currentUiLanguage()): string | null {
+  const names = (TRANSLATIONS[uiLanguage] ?? ru).templateName;
+  return Object.prototype.hasOwnProperty.call(names, code) ? (names[code] ?? null) : null;
+}
+
 export function translate(path: string, vars?: Record<string, string | number>): string {
   return translateIn(currentUiLanguage(), path, vars);
 }

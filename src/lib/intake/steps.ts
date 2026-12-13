@@ -1,4 +1,11 @@
-import { aboutProblem, goalProblem, interestsProblem, type IntakeProblem, type StudentIntakeDraft } from './rules';
+import {
+  aboutProblem,
+  goalProblem,
+  interestsOfDraft,
+  interestsProblem,
+  type IntakeProblem,
+  type StudentIntakeDraft,
+} from './rules';
 
 /*
  * The questionnaire's screens in order and what keeps each from «Next» (plan 97, §4) — the
@@ -48,7 +55,7 @@ export function stepProblem(step: IntakeStep, draft: StudentIntakeDraft): Intake
       return language ? goalProblem(language, step.index) : null;
     }
     case 'interests':
-      return interestsProblem(draft);
+      return interestsProblem(interestsOfDraft(draft));
     case 'rhythm':
       return draft.dailyGoalMin === null ? { code: 'DAILY_GOAL_REQUIRED', field: 'dailyGoalMin' } : null;
     default:

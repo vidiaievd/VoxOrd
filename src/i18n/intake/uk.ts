@@ -36,11 +36,11 @@ export const intakeUk: IntakeTranslations = {
     "otherTitle": "Інша мова?",
     "otherHint": "Курсу з неї поки немає. Скажіть нам — повідомимо, коли з’явиться.",
     "addOther": "Додати мову",
-    "removeOther": "Прибрати {language}",
+    "removeOther": "Прибрати: {language}",
     "pickTitle": "Оберіть мову"
   },
   "level": {
-    "title": "Як добре ви знаєте {language}?",
+    "title": "Ваша {language} — на якому рівні?",
     "subtitle": "Досить вашої оцінки — пізніше її уточнить тест рівня.",
     "label": "Рівень",
     "options": {
@@ -75,9 +75,10 @@ export const intakeUk: IntakeTranslations = {
     }
   },
   "goal": {
-    "title": "Навіщо ви вивчаєте {language}?",
-    "subtitle": "Головна причина — під неї доберемо курс і теми.",
+    "title": "Навіщо вам {language}?",
+    "subtitle": "Можна обрати кілька. Перша — головна: під неї доберемо курс.",
     "label": "Мета",
+    "main": "головна",
     "options": {
       "exam": "Іспит",
       "work": "Робота",
@@ -121,9 +122,10 @@ export const intakeUk: IntakeTranslations = {
   },
   "interests": {
     "title": "Про що вам цікаво говорити?",
-    "subtitle": "До п’яти тем — на них спиратимуться тексти й розмови.",
+    "subtitle": "Перші три — головні: на них спиратимуться тексти й розмови. Решту позначте, якщо теж цікаво.",
     "label": "Інтереси",
-    "counter": "Обрано {used} з {max}",
+    "counter": "Головних: {used} з {max}",
+    "extraCounter": "додатково: {count}",
     "options": {
       "work": "Робота",
       "family": "Родина й побут",
@@ -137,7 +139,9 @@ export const intakeUk: IntakeTranslations = {
       "books": "Книжки"
     },
     "own": "Своя тема",
-    "ownPlaceholder": "Наприклад, шахи"
+    "ownPlaceholder": "Наприклад, шахи",
+    "ownMain": "Серед головних тем",
+    "ownExtra": "Серед додаткових тем"
   },
   "rhythm": {
     "title": "Скільки часу на день?",
@@ -151,8 +155,11 @@ export const intakeUk: IntakeTranslations = {
     "reminderAt": "О",
     "permissionDenied": "Сповіщення VoxOrd вимкнено. Увімкніть їх у налаштуваннях телефона — час збережено.",
     "notScheduled": "Час збережено. Нагадування запрацюють з оновленням застосунку.",
+    "inexact": "Android може надіслати нагадування із запізненням до години.",
+    "allowExact": "Увімкнути точний час",
     "notificationTitle": "Час позайматися",
-    "notificationBody": "{minutes} хвилин сьогодні — потроху щодня найкраще."
+    "notificationBody": "{minutes} хвилин сьогодні — потроху щодня найкраще.",
+    "channelName": "Нагадування про заняття"
   },
   "done": {
     "title": "Усе готово, {name}!",
@@ -168,7 +175,8 @@ export const intakeUk: IntakeTranslations = {
     "LANGUAGE_REPEATED": "Кожна мова — один раз",
     "LEVEL_REQUIRED": "Оберіть рівень — або «Не знаю»",
     "LEVEL_UNKNOWN": "Оберіть рівень зі списку",
-    "GOAL_REQUIRED": "Оберіть мету",
+    "GOALS_REQUIRED": "Оберіть хоча б одну мету",
+    "GOAL_REPEATED": "Кожна мета — один раз",
     "GOAL_UNKNOWN": "Оберіть мету зі списку",
     "GOAL_DETAIL_REQUIRED": "Оберіть один із варіантів",
     "GOAL_DETAIL_NOT_ALLOWED": "Для цієї мети уточнювати не треба",
@@ -178,7 +186,8 @@ export const intakeUk: IntakeTranslations = {
     "GOAL_NOTE_TOO_LONG": "Не довше за 60 символів",
     "DEADLINE_INVALID": "Оберіть дату в календарі",
     "INTERESTS_UNKNOWN": "Оберіть теми зі списку",
-    "INTERESTS_TOO_MANY": "Не більше п’яти тем, разом зі своєю",
+    "INTEREST_REPEATED": "Кожна тема — один раз",
+    "INTERESTS_TOO_MANY": "Головних тем — не більше трьох",
     "INTEREST_NOTE_TOO_LONG": "Не довше за 40 символів",
     "DAILY_GOAL_REQUIRED": "Оберіть, скільки часу на день"
   },

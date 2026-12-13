@@ -87,7 +87,7 @@ export function SetResultsScreen({
 
   const tone = summary.tone;
   const lead =
-    summary.waitingTeacher > 0 || summary.waitingAi > 0
+    summary.waitingTeacher > 0 || summary.waitingAi > 0 || summary.onPhone > 0 || summary.sent > 0
       ? [
           summary.waitingTeacher > 0
             ? t('exerciseRunner.resultsWaiting', { count: summary.waitingTeacher })
@@ -95,15 +95,29 @@ export function SetResultsScreen({
           summary.waitingAi > 0
             ? t('exerciseRunner.resultsWaitingAi', { count: summary.waitingAi })
             : null,
+          // Handed in offline: who reads it is not known yet (platform plan 91, 1.4.8).
+          summary.onPhone > 0
+            ? t('exerciseRunner.resultsOnPhone', { count: summary.onPhone })
+            : null,
+          // Sent since, seen offline: its review is on the server, not here.
+          summary.sent > 0 ? t('exerciseRunner.resultsSent', { count: summary.sent }) : null,
         ]
           .filter(Boolean)
           .join(' ')
+      : tone === 'HandedIn' && summary.selfChecked > 0
+      ? // Work nobody reads was not «sent» anywhere (1.8-81): it is done and back in review.
+        t('exerciseRunner.resultsSelfCheckedMessage')
       : t(`exerciseRunner.results${tone}Message`);
 
-  const reviewTitles = summary.reviewIds
-    .map(titleOf)
-    .filter((title): title is string => title !== null)
-    .join(', ');
+  const titlesOf = (ids: string[]) =>
+    ids
+      .map(titleOf)
+      .filter((title): title is string => title !== null)
+      .join(', ');
+  const reviewTitles = titlesOf(summary.reviewIds);
+  const selfCheckedTitles = titlesOf(summary.selfCheckedIds);
+  const onPhoneTitles = titlesOf(summary.onPhoneIds);
+  const sentTitles = titlesOf(summary.sentIds);
 
   const stats = [
     {
@@ -113,7 +127,7 @@ export function SetResultsScreen({
     },
     {
       value: t('exerciseRunner.statCountedValue', {
-        counted: summary.correct,
+        counted: summary.counted,
         total: summary.total,
       }),
       label: t('exerciseRunner.statCounted'),
@@ -165,6 +179,35 @@ export function SetResultsScreen({
               label={t('exerciseRunner.resultsNeedsReview')}
               sub={reviewTitles || null}
               value={String(summary.needsReview)}
+            />
+          ) : null}
+          {/* Nobody reads it: the learner compared it with the author's answer (platform plan
+              91, 1.8-69) — no hourglass, nothing is coming. */}
+          {summary.selfChecked > 0 ? (
+            <OutcomeRow
+              styles={styles}
+              icon="ListChecks"
+              label={t('exerciseRunner.resultsSelfChecked')}
+              sub={selfCheckedTitles || null}
+              value={String(summary.selfChecked)}
+            />
+          ) : null}
+          {summary.onPhone > 0 ? (
+            <OutcomeRow
+              styles={styles}
+              icon="DeviceMobile"
+              label={t('exerciseRunner.resultsOnPhoneRow')}
+              sub={onPhoneTitles || null}
+              value={String(summary.onPhone)}
+            />
+          ) : null}
+          {summary.sent > 0 ? (
+            <OutcomeRow
+              styles={styles}
+              icon="PaperPlaneRight"
+              label={t('exerciseRunner.resultsSentRow')}
+              sub={sentTitles || null}
+              value={String(summary.sent)}
             />
           ) : null}
           {summary.wrongIds.map(id => {

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ApiError } from '../../api/client';
 import { addReachedAtom } from '../../api/srs';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { ColorScheme } from '../../theme/colors';
 import type { Feedback, FeedbackAtom, FeedbackItem, PrecheckResult } from '../../api/precheck';
+import { SoundCardScreen } from '../SoundSessionScreen/SoundCardScreen';
 import {
   accuracyBand,
   checksLeft,
@@ -45,6 +46,8 @@ export function PrecheckPanel({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  // The sound card of a remark opens over the work, as on the hand-in review (`AiReviewPanel`).
+  const [cardAtomId, setCardAtomId] = useState<string | null>(null);
   const styles = makeStyles(colors);
   const notice = noticeOf(result, ownPlan);
   if (notice.kind === 'none') return null;
@@ -72,7 +75,14 @@ export function PrecheckPanel({
             </View>
           ) : null}
           {result.feedback !== null ? (
-            <FeedbackBody feedback={result.feedback} courseId={result.courseId} passageLabel={passageLabel} styles={styles} colors={colors} />
+            <FeedbackBody
+              feedback={result.feedback}
+              courseId={result.courseId}
+              passageLabel={passageLabel}
+              styles={styles}
+              colors={colors}
+              onOpenSound={setCardAtomId}
+            />
           ) : null}
         </>
       )}
@@ -80,6 +90,20 @@ export function PrecheckPanel({
       {left !== null ? (
         <Text style={styles.left}>{t('exerciseRunner.precheck.left', { count: left })}</Text>
       ) : null}
+      <Modal
+        visible={cardAtomId !== null}
+        animationType="slide"
+        onRequestClose={() => setCardAtomId(null)}
+        statusBarTranslucent
+      >
+        {cardAtomId !== null ? (
+          <SoundCardScreen
+            atomId={cardAtomId}
+            backLabel={t('exerciseRunner.precheck.title')}
+            onBack={() => setCardAtomId(null)}
+          />
+        ) : null}
+      </Modal>
     </View>
   );
 }
@@ -90,12 +114,14 @@ function FeedbackBody({
   passageLabel,
   styles,
   colors,
+  onOpenSound,
 }: {
   feedback: Feedback;
   courseId: string | null;
   passageLabel?: (passageIndex: number) => string;
   styles: ReturnType<typeof makeStyles>;
   colors: ColorScheme;
+  onOpenSound: (atomId: string) => void;
 }) {
   const { t } = useTranslation();
   const groups = wordsByPassage(feedback);
@@ -141,7 +167,7 @@ function FeedbackBody({
         <Text style={styles.line}>{t('exerciseRunner.precheck.noRemarks')}</Text>
       ) : null}
       {feedback.items.map((item, i) => (
-        <Remark key={i} item={item} styles={styles} />
+        <Remark key={i} item={item} styles={styles} onOpenSound={onOpenSound} />
       ))}
       <Revisit rules={rulesToRevisit(feedback)} courseId={courseId} styles={styles} />
     </>
@@ -228,8 +254,17 @@ function RevisitRule({
   );
 }
 
-function Remark({ item, styles }: { item: FeedbackItem; styles: ReturnType<typeof makeStyles> }) {
+function Remark({
+  item,
+  styles,
+  onOpenSound,
+}: {
+  item: FeedbackItem;
+  styles: ReturnType<typeof makeStyles>;
+  onOpenSound: (atomId: string) => void;
+}) {
   const { t } = useTranslation();
+  const atomId = item.soundAtomId;
   return (
     <View style={[styles.remark, item.severity === 'major' && styles.remarkMajor]}>
       <Text style={styles.kind}>{t(`exerciseRunner.precheck.kind.${item.kind}`)}</Text>
@@ -239,6 +274,11 @@ function Remark({ item, styles }: { item: FeedbackItem; styles: ReturnType<typeo
         </Text>
       ) : null}
       <Text style={styles.explanation}>{item.explanation}</Text>
+      {atomId !== null ? (
+        <Text accessibilityRole="link" style={styles.link} onPress={() => onOpenSound(atomId)}>
+          {t('exerciseRunner.precheck.soundHowTo')}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -252,12 +292,15 @@ export function PrecheckButton({
   busy,
   disabled,
   error,
+  busyNote,
   onPress,
 }: {
   label: string;
   busy: boolean;
   disabled: boolean;
   error: string | null;
+  /** Said under the button while the model reads. */
+  busyNote?: string;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -278,6 +321,13 @@ export function PrecheckButton({
           <Text style={styles.buttonText}>{label}</Text>
         )}
       </TouchableOpacity>
+      {/* A model reads the work for 20–30 s; a spinning icon alone looked like nothing was
+          happening (platform plan 91, 1.8-15 on the web, 1.8-67 here). */}
+      {busy && busyNote ? (
+        <Text style={styles.busyNote} accessibilityLiveRegion="polite">
+          {busyNote}
+        </Text>
+      ) : null}
       {error !== null ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -334,6 +384,7 @@ const makeStyles = (colors: ColorScheme) =>
     kind: { fontSize: 11.5, fontWeight: '500', color: colors.neutral400 },
     fragment: { fontSize: 14, color: colors.text },
     explanation: { fontSize: 13.5, color: colors.neutral300, lineHeight: 19 },
+    link: { fontSize: 13, color: colors.accent300, textDecorationLine: 'underline', paddingVertical: 4 },
     revisit: { gap: 8, marginTop: 4 },
     revisitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     revisitName: { flex: 1, gap: 2 },
@@ -360,4 +411,5 @@ const makeStyles = (colors: ColorScheme) =>
     buttonOff: { borderColor: colors.neutral800, opacity: 0.6 },
     buttonText: { fontSize: 15, fontWeight: '500', color: colors.accentBase },
     error: { fontSize: 13, color: colors.neutral400 },
+    busyNote: { fontSize: 13, color: colors.neutral400 },
   });

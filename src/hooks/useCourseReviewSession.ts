@@ -45,6 +45,13 @@ import type { ExerciseTracking } from './exerciseTracking';
  * a session that goes offline mid-way still lands once the network returns.
  */
 
+/** One rating the session posted, with when the card comes back (ms; null = unknown). */
+export interface SubmittedReview {
+  wordId: number;
+  rating: ReviewRating;
+  dueAt: number | null;
+}
+
 export type CourseSessionStage = 'loading' | 'running' | 'submitting' | 'complete';
 
 export interface CourseReviewSessionState {
@@ -59,7 +66,8 @@ export interface CourseReviewSessionState {
   /** Words for the non-scoring flashcard preview; empty unless NEW cards exist. */
   previewWords: DeepSessionWord[];
   /** Ratings actually posted, available once the session completes. */
-  submitted: Array<{ wordId: number; rating: ReviewRating }>;
+  /** `dueAt`: when the card comes back (ms) — the server's answer, else the phone's copy. */
+  submitted: SubmittedReview[];
   /** Due words that produced no answer at all — left due on purpose. */
   ungradedCount: number;
   /** Per drilled phase, first-try correctness; set once the session completes. */
@@ -96,9 +104,7 @@ export function useCourseReviewSession(
   const [phases, setPhases] = useState<CourseReviewPhase[] | null>(null);
   const [phaseIndex, setPhaseIndex] = useState(0);
   const [stage, setStage] = useState<CourseSessionStage>('loading');
-  const [submitted, setSubmitted] = useState<
-    Array<{ wordId: number; rating: ReviewRating }>
-  >([]);
+  const [submitted, setSubmitted] = useState<SubmittedReview[]>([]);
   const [hasAnswers, setHasAnswers] = useState(false);
   const [byPhase, setByPhase] = useState<PhaseScore[]>([]);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -145,7 +151,7 @@ export function useCourseReviewSession(
     setStage('submitting');
 
     const graded = gradeSession(evidenceRef.current);
-    const posted: Array<{ wordId: number; rating: ReviewRating }> = [];
+    const posted: SubmittedReview[] = [];
 
     for (const { wordId, rating } of graded) {
       const cardId = cardIdForWord(set, wordId);
@@ -155,14 +161,19 @@ export function useCourseReviewSession(
       const reviewedAt = new Date();
       // The phone's copy takes the rating first, so a word reviewed offline is
       // not due again on the next session (offline plan, B1).
-      await vocabularyReplica.recordReview(cardId, rating, reviewedAt);
+      const localDueAt = await vocabularyReplica.recordReview(cardId, rating, reviewedAt);
       // The queue persists the review before sending and replays it later if
       // the network is down, so a failure here is not lost work.
       const card = await reviewQueueStore.submit(cardId, rating, reviewedAt, {
         carryOnPastLimit: carryOnRef.current,
       });
       if (card) await vocabularyReplica.recordServerCard(card);
-      posted.push({ wordId, rating });
+      const serverDueAt = card ? Date.parse(card.dueAt) : NaN;
+      posted.push({
+        wordId,
+        rating,
+        dueAt: Number.isFinite(serverDueAt) ? serverDueAt : (localDueAt ?? null),
+      });
     }
 
     // Read-only views of the same ledger, for the summary — they decide nothing.
