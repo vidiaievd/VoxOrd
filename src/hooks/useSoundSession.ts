@@ -180,6 +180,7 @@ const defaultApi: SoundSessionApi = {
 function extensionOf(mimeType: string): string {
   if (mimeType.includes('webm')) return 'webm';
   if (mimeType.includes('ogg')) return 'ogg';
+  if (mimeType.includes('wav')) return 'wav'; // a fake-microphone take (dev build)
   return 'm4a';
 }
 
