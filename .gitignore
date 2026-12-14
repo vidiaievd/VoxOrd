@@ -78,3 +78,6 @@ yarn-error.log
 # Local adb debugging (not for the repo)
 android/app/src/main/res/xml/network_security_config.xml
 src/screens/ExerciseRunner/README-pronunciation-trainer.md
+
+# The pronunciation theory pages are copied in by `npm run theory:sync` (plan 91-pronunciation, phase 9)
+android/app/src/main/assets/pronunciation-theory/

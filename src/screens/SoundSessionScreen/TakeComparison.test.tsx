@@ -114,7 +114,8 @@ describe('TakeComparison (plan 91, П-24)', () => {
     await act(async () => {
       opener.props.onPress();
     });
-    expect(tree.root.findAllByProps({ atomId: 'nb:kj' }).length).toBeGreaterThan(0);
+    // A sound the theory names opens the theory on its tab, with the card one tap away.
+    expect(tree.root.findAllByProps({ testID: 'theory-close' }).length).toBeGreaterThan(0);
     act(() => tree.unmount());
   });
 

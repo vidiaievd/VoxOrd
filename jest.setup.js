@@ -1,5 +1,12 @@
 // Native-backed SVG and the Phosphor icon set cannot render under Jest. Every
 // icon becomes a plain View that records its props, so tests can assert on them.
+jest.mock('react-native-webview', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  // The pronunciation theory pop-up: a view that shows its props, like the SVG stand-in below.
+  return { WebView: props => React.createElement(View, props) };
+});
+
 jest.mock('react-native-svg', () => {
   const React = require('react');
   const { View } = require('react-native');

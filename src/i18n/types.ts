@@ -2,6 +2,14 @@ import type { PluralForms } from './pluralize';
 import type { IntakeTranslations } from './intake/en';
 
 export interface Translations {
+  /** The pronunciation theory pop-up (platform plan 91-pronunciation, phase 9, T3). */
+  pronunciationTheory: {
+    open: string;
+    openTab: string; // '{tab}'
+    card: string;
+    close: string;
+    missing: string;
+  };
   /** The learner's onboarding questionnaire and its editing (plan 97, steps 16–17). */
   intake: IntakeTranslations;
   /** The screen before the app: signing in, or waiting for the connection. */

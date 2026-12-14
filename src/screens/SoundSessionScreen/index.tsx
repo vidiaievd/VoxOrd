@@ -8,6 +8,7 @@ import { useSoundSession, type TakeNotice } from '../../hooks/useSoundSession';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { radii } from '../../theme/spacing';
+import { TheoryButton } from '../../components/pronunciation/TheoryButton';
 import { ClipButtons } from './ClipButtons';
 import { useWordClips, useWordReference } from './useWordClips';
 import { TakeComparison } from './TakeComparison';
@@ -246,6 +247,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
               ) : null}
             </View>
           ) : null}
+          <TheoryButton atomId={s.instruction?.atomId ?? session.step.atomId} />
           {noticeText(s.notice) !== null ? (
             <Text accessibilityRole="alert" style={strong}>
               {noticeText(s.notice)}

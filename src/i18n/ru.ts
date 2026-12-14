@@ -3,6 +3,13 @@ import { intakeRu } from './intake/ru';
 
 export const ru: Translations = {
   intake: intakeRu,
+  pronunciationTheory: {
+    open: 'Теория',
+    openTab: 'Теория: {tab}',
+    card: 'Карточка звука',
+    close: 'Закрыть',
+    missing: 'Теории нет в этой сборке приложения.',
+  },
   auth: {
     biometric: {
       promptTitle: 'Вход в VoxOrd',

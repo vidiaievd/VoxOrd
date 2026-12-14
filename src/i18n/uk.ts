@@ -3,6 +3,13 @@ import { intakeUk } from './intake/uk';
 
 export const uk: Translations = {
   intake: intakeUk,
+  pronunciationTheory: {
+    open: 'Теорія',
+    openTab: 'Теорія: {tab}',
+    card: 'Картка звуку',
+    close: 'Закрити',
+    missing: 'Теорії немає в цій збірці застосунку.',
+  },
   auth: {
     biometric: {
       promptTitle: 'Вхід у VoxOrd',

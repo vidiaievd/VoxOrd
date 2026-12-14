@@ -3,6 +3,13 @@ import { intakeEn } from './intake/en';
 
 export const en: Translations = {
   intake: intakeEn,
+  pronunciationTheory: {
+    open: 'Theory',
+    openTab: 'Theory: {tab}',
+    card: 'Sound card',
+    close: 'Close',
+    missing: 'The theory is not in this build of the app.',
+  },
   auth: {
     biometric: {
       promptTitle: 'Sign in to VoxOrd',

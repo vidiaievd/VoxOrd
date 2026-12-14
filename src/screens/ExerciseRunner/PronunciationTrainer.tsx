@@ -22,6 +22,9 @@ import {
 import { checkSentence } from '../../api/sentenceCheck';
 import type { WaveTrack } from '../../components/pronunciation/DualWave';
 import { WordView } from '../../components/pronunciation/WordView';
+import { TheoryButton } from '../../components/pronunciation/TheoryButton';
+import { useTheory } from '../../components/pronunciation/TheoryModal';
+import { teachesTheory } from '../../lib/pronunciationTheory/theory';
 import { SoundCardModal } from '../SoundSessionScreen/SoundCardModal';
 import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
@@ -156,6 +159,8 @@ export function PronunciationTrainer({
   const [closed, setClosed] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
   const [cardAtomId, setCardAtomId] = useState<string | null>(null);
+  const theory = useTheory(setCardAtomId);
+  const openSound = (atomId: string) => (theory.names(atomId) ? theory.open({ atomId, withCard: true }) : setCardAtomId(atomId));
   const player = useWavePlayer(sound);
   const port = useRef<RecorderPort | null>(null);
   // The room between tries: the next try is judged against it (plan 91, phase 9, M2).
@@ -477,7 +482,7 @@ export function PronunciationTrainer({
               position={player.position}
               onPlay={playWave}
               disabled={recording || working}
-              onOpenSound={setCardAtomId}
+              onOpenSound={openSound}
             />
             <Text style={styles.hint}>{t('exerciseRunner.readAloud.trainer.tapHint')}</Text>
           </>
@@ -540,6 +545,7 @@ export function PronunciationTrainer({
             <Text style={styles.stepText}>✕</Text>
           </Pressable>
           <Text style={styles.title}>{t('exerciseRunner.readAloud.trainer.title')}</Text>
+          {load.state === 'ready' && teachesTheory(load.data.language) ? <TheoryButton /> : null}
         </View>
         <View style={styles.flex}>{body}</View>
         {words.length > 1 ? (
@@ -564,6 +570,7 @@ export function PronunciationTrainer({
             </Pressable>
           </View>
         ) : null}
+        {theory.element}
         <SoundCardModal
           atomId={cardAtomId}
           backLabel={t('exerciseRunner.readAloud.trainer.title')}
