@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRoomEar } from '../../hooks/useRoomEar';
 import {
   AUTO_STOP_POLL_MS,
   createAutoStop,
@@ -46,6 +47,10 @@ export interface UseTakeRecorderOptions {
   onCapture: (capture: Capture) => void | Promise<void>;
   /** For tests: a microphone that is not the phone's. */
   createPort?: () => RecorderPort;
+  /** For tests: the port the room's «ear» listens through (its own — a take's port has its own life). */
+  createEarPort?: () => RecorderPort;
+  /** For tests: whether the room's «ear» may listen unasked. */
+  canListen?: () => Promise<boolean>;
   /** For tests: the clock of the automatic stop. */
   now?: () => number;
 }
@@ -60,6 +65,8 @@ function release(port: { current: RecorderPort | null }): void {
 export function useTakeRecorder({
   onCapture,
   createPort = createNativeRecorder,
+  createEarPort = createNativeRecorder,
+  canListen,
   now = Date.now,
 }: UseTakeRecorderOptions): TakeRecorder {
   const [recording, setRecording] = useState(false);
@@ -74,6 +81,8 @@ export function useTakeRecorder({
   hand.current = onCapture;
   const clock = useRef(now);
   clock.current = now;
+  // The room between takes: the next take is judged against it (plan 91, phase 9, M2).
+  const ear = useRoomEar({ listening: !recording, createPort: createEarPort, canListen, now });
 
   useEffect(() => {
     live.current = true;
@@ -141,13 +150,13 @@ export function useTakeRecorder({
 
   useEffect(() => {
     if (!recording) return;
-    const judge: AutoStop = createAutoStop(FRAME_TIMING);
     const began = clock.current();
+    const judge: AutoStop = createAutoStop(FRAME_TIMING, ear.heard(began));
     const timer = setInterval(() => {
       const active = port.current;
       if (active === null) return;
       setLevels(active.levels());
-      const verdict = judge.feed(active.level(), clock.current() - began);
+      const verdict = judge.feed(active.loudness(), clock.current() - began);
       setHeard(judge.heard());
       if (verdict === 'go') return;
       clearInterval(timer);
@@ -155,7 +164,7 @@ export function useTakeRecorder({
       else auto.current.giveUp();
     }, AUTO_STOP_POLL_MS);
     return () => clearInterval(timer);
-  }, [recording]);
+  }, [recording, ear]);
 
   return { recording, heard, levels, mic, silent, begin, end };
 }

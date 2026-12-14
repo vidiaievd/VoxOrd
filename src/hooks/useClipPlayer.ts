@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Sound from 'react-native-sound';
+import { setPlaying } from '../services/recorder/playbackGate';
 
 Sound.setCategory('Playback');
 
@@ -81,6 +82,8 @@ export function createClipPlayer(makeSound: SoundFactory = nativeSound): ClipPla
   const set = (id: string | null) => {
     if (now === id) return;
     now = id;
+    // The microphone's «ear» is deaf while the phone plays (plan 91-pronunciation, phase 9, M2).
+    setPlaying('clip', id !== null);
     listeners.forEach(l => l());
   };
   const halt = () => {

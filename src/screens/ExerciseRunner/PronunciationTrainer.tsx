@@ -26,7 +26,8 @@ import { SoundCardModal } from '../SoundSessionScreen/SoundCardModal';
 import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
 import { tokenize } from '../../kernel/text';
-import { AUTO_STOP_POLL_MS, createAutoStop } from '../../lib/pronunciationTrainer/autoStop';
+import { AUTO_STOP_POLL_MS, createAutoStop, WORD_TIMING } from '../../lib/pronunciationTrainer/autoStop';
+import { useRoomEar } from '../../hooks/useRoomEar';
 import {
   heardWord,
   referenceMarks,
@@ -115,6 +116,9 @@ export interface PronunciationTrainerProps {
   prompts: { id: string; text: string }[];
   /** A fresh microphone; the session's own recorder is not shared. */
   createPort: () => RecorderPort;
+  /** For tests: the port the room's «ear» listens through. */
+  createEarPort?: () => RecorderPort;
+  canListen?: () => Promise<boolean>;
   onClose: () => void;
   /** For tests. */
   cache?: TrainerCache;
@@ -128,6 +132,8 @@ export function PronunciationTrainer({
   attemptId,
   prompts,
   createPort,
+  createEarPort,
+  canListen,
   onClose,
   cache = defaultCache,
   sound,
@@ -152,6 +158,8 @@ export function PronunciationTrainer({
   const [cardAtomId, setCardAtomId] = useState<string | null>(null);
   const player = useWavePlayer(sound);
   const port = useRef<RecorderPort | null>(null);
+  // The room between tries: the next try is judged against it (plan 91, phase 9, M2).
+  const ear = useRoomEar({ listening: phase === 'idle', createPort: createEarPort, canListen });
   const live = useRef(true);
   /** A try is being finished — the automatic stop and the button must not both send it. */
   const stopping = useRef(false);
@@ -351,19 +359,19 @@ export function PronunciationTrainer({
   // The automatic stop listens while a try records.
   useEffect(() => {
     if (phase !== 'rec') return;
-    const auto = createAutoStop();
     const began = Date.now();
+    const auto = createAutoStop(WORD_TIMING, ear.heard(began));
     const timer = setInterval(() => {
       const active = port.current;
       if (active === null) return;
-      const verdict = auto.feed(active.level(), Date.now() - began);
+      const verdict = auto.feed(active.loudness(), Date.now() - began);
       if (verdict === 'go') return;
       clearInterval(timer);
       if (verdict === 'stop') onAuto.current.stop();
       else onAuto.current.silent();
     }, AUTO_STOP_POLL_MS);
     return () => clearInterval(timer);
-  }, [phase]);
+  }, [phase, ear]);
 
   /* ── The waves ─────────────────────────────────────────────────────── */
 

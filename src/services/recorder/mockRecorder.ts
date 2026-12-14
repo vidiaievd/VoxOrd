@@ -11,6 +11,8 @@ import {
 export interface MockRecorder extends RecorderPort {
   /** What the next `open` answers. */
   openResult: OpenResult;
+  /** Set the dBFS the peak meter reads; null — no reading. Without it, derived from `setLevel`. */
+  setLoudness(db: number | null | undefined): void;
   /** What the next `start` answers. */
   startResult: OpenResult;
   /** Seconds the next take reports; the take's path counts up from `/cache/take-1.m4a`. */
@@ -26,6 +28,7 @@ export interface MockRecorder extends RecorderPort {
 export function createMockRecorder(): MockRecorder {
   let opened = false;
   let level = 0;
+  let loudness: number | null | undefined;
   let taken = 0;
   const listeners = new Set<(reason: InterruptReason) => void>();
 
@@ -45,6 +48,11 @@ export function createMockRecorder(): MockRecorder {
       mock.calls.push(on ? 'meter:on' : 'meter:off');
     },
     level: () => level,
+    // The meter's own scale is −50…−10 dBFS over 0..1 — read back, so a level test drives the same rule.
+    loudness: () => (loudness !== undefined ? loudness : level <= 0 ? null : -50 + level * 40),
+    setLoudness(db) {
+      loudness = db;
+    },
     levels: () =>
       level === 0 ? flatLevels() : new Array<number>(METER_BANDS).fill(level),
     async start() {

@@ -1,55 +1,84 @@
 /* ─────────────────────────────────────────────────────────────────────────
- * «Say it» stops by itself (platform plan 95, step 13a). Pure.
+ * «Say it» stops by itself (platform plan 95, step 13a; voice against a background — plan 91,
+ * pronunciation phase 8, 1.8-124). Pure.
  *
- * The learner pressed «stop» late and long tries lost the word (29.11: 4.1 s, voice on 2.4 s).
- * The recorder's level (0..1 over −50…−10 dBFS, every ~90 ms) is fed in with the time since the
- * take began: the first `CALIBRATE_MS` give the room's noise, a level `SPEECH_ABOVE_NOISE` over
- * it is voice — never an absolute bound, a quiet room and a noisy bus differ by more than speech.
+ * The learner pressed «stop» late and long tries lost the word (29.11: 4.1 s, voice on 2.4 s), so
+ * the recorder's loudness — dBFS, the RMS of the last ~43 ms (`RecorderPort.loudness`) — is fed in
+ * with the time since the take began:
  *
- *   - voice for `MIN_SPEECH_MS`, then quiet for `SILENCE_AFTER_SPEECH_MS` → `stop` (the take is sent);
- *   - no voice within `NO_SPEECH_MS` → `silent` (the take is thrown away, nothing is sent);
- *   - `MAX_TAKE_MS` whatever is heard → `stop` (a room that never goes quiet).
+ *   - voice for `MIN_SPEECH_MS`, then no voice for `silenceAfterSpeechMs` → `stop` (sent);
+ *   - no voice within `noSpeechMs` → `silent` (thrown away, nothing sent, no attempt spent);
+ *   - `maxTakeMs` whatever is heard → `stop`.
  *
- * The meter's first readings are 0 — the screen's rest value until the native meter speaks, and
- * Android's first `getMaxAmplitude` — so calibration counts only readings above 0 and waits for
- * `CALIBRATE_READINGS` of them (at most `CALIBRATE_MAX_MS`). Taken as noise, those zeros made the
- * bound an absolute −42 dBFS: a room above it was «voice» to the end (platform plan 91, 1.8-124:
- * two quiet takes ran the 15 s ceiling, the voice in the first 2 s). After voice, a level that
- * stays within `STEADY_SPREAD` for the whole wait and `SPEECH_ABOVE_NOISE` under the loudest voice
- * is quiet too — the room after the phone's gain rose, not speech.
+ * Voice is a reading `SPEECH_ABOVE_BACKGROUND_DB` over the take's background. The background is
+ * there before the learner speaks and stays after, and music or a TV is never one level: it is
+ * described by its loud moments, not its quietest (the quietest made every beat of a song and
+ * every sentence of a TV «voice» — a take of music alone was sent, a take with the TV on ran to
+ * its ceiling). So the background starts as the loudest reading of the warm-up (`WARM_MS`), or
+ * higher — the `BACKGROUND_QUANTILE` of what the microphone heard between takes (`background`,
+ * see `createBackgroundEar`) + `BACKGROUND_LIFT_DB`: a TV that paused during the warm-up still
+ * talked before «record».
+ * Every later reading that is not voice raises it; it is held `BACKGROUND_HOLD_MS` and then let
+ * down by `BACKGROUND_FALL_DB_PER_S`. Readings within `VOICE_TAIL_MS` of voice are the voice's own
+ * tail and teach it nothing. Once voice has been heard, a reading `VOICE_BELOW_PEAK_DB` under the
+ * loudest voice is not voice either (the room after the gain rose).
  *
- * The recording also fades in over its first second, so the readings calibration gets can sit
- * 8–14 dB under the room: a room louder than 4 dB of movement then stayed «voice» after the voice
- * (1.8-124, phone check 07.12: a 10.3 s take, the word in its first 3 s). So once voice has been
- * heard, a level `VOICE_BELOW_PEAK` under the loudest voice is not voice either, whatever the
- * calibration said — the room after the word is far under the word.
+ * The learner who speaks at once: a warm-up reading `SPEAKING_AT_ONCE_DB` over the warm-up's
+ * quietest is the learner, not the background. Whether a sound is voiced (periodic) does not
+ * help — music and a TV are voiced too; only loudness against the take's own background does
+ * (research: `docs/plan/91-pronunciation-drafts/research/f8/`, 960 takes of synthesised voice
+ * over music, songs, TV in four languages, a café, noise and dishes).
  *
- * The pause inside a word (the closure of *kk*, ~150 ms) is far below 0.8 s. A take of the
- * pronunciation session is a carrier frame («Nå sier jeg … igjen.»), with pauses between its words:
- * it waits longer (`FRAME_TIMING`, platform plan 91, П-24). Thresholds live here only; the web keeps
- * its own copy (`ssz-platform-web/.../pronunciation-trainer/auto-stop.ts`).
+ * A meter that gives nothing reports null: a take that never read above `SILENT_DB` is not called
+ * silent (the server judges it instead).
+ *
+ * This is the web's rule (`ssz-platform-web/.../pronunciation-trainer/auto-stop.ts`, plan 91, phase 8)
+ * on the phone (phase 9, M2): the same code over Android's peak meter — `getMaxAmplitude` as dBFS,
+ * `20·log10(amp/32767)`, the first 0 being «no reading» (`RecorderPort.loudness`). No PCM and no native
+ * code: the research (`docs/plan/91-pronunciation-drafts/research/f8/`, «M2») ran the rule on the corpus
+ * with the Android meter emulated. Two numbers differ from the web, both from that run: voice must last
+ * `MIN_SPEECH_MS` 250 (a peak meter catches a clink of dishes in 150) and the between-takes background
+ * is lifted by 0 dB (+2 lost voice). The ear is not optional: without it 78 background takes in 720
+ * were sent. Keep the two files in step.
  * ────────────────────────────────────────────────────────────────────── */
 
-/** How often the screen reads the level — the native meter's own pace. */
+/** How often the screen reads the loudness. */
 export const AUTO_STOP_POLL_MS = 90;
-export const CALIBRATE_MS = 300;
-/** Readings above 0 the noise is taken from… */
-export const CALIBRATE_READINGS = 2;
-/** …unless the meter stays at 0 this long: then the room is quieter than the meter's floor. */
-export const CALIBRATE_MAX_MS = 1000;
-/** 0.2 of the level scale = 8 dB over the noise. */
-export const SPEECH_ABOVE_NOISE = 0.2;
+/** The background's first estimate is taken from this much of the take… */
+export const WARM_MS = 300;
+/** …and from at least this many readings the meter gave… */
+export const WARM_READINGS = 2;
+/** …unless it gives none this long: then the room is under the meter's floor. */
+export const WARM_MAX_MS = 1000;
+/** Readings at or under this are the meter's floor, not a room. */
+export const SILENT_DB = -100;
+/** A warm-up reading this far over the warm-up's quietest is the learner speaking at once. */
+export const SPEAKING_AT_ONCE_DB = 20;
+/** Voice is this far over the background. */
+export const SPEECH_ABOVE_BACKGROUND_DB = 4;
 /** Voice heard this long in a row is speech, not a knock. */
-export const MIN_SPEECH_MS = 150;
+export const MIN_SPEECH_MS = 250;
+/** The background stays at its loudest this long before it is let down… */
+export const BACKGROUND_HOLD_MS = 1500;
+/** …this fast. */
+export const BACKGROUND_FALL_DB_PER_S = 1;
+/** After voice, readings this close in time are its tail, not the background. */
+export const VOICE_TAIL_MS = 300;
+/** After voice, a reading this far under the loudest voice is the room. */
+export const VOICE_BELOW_PEAK_DB = 12;
+/** The share of the readings between takes the background starts from: robust to a learner who
+ * said the word to themselves, or a clip played, for less than 40 % of the time… */
+export const BACKGROUND_QUANTILE = 0.6;
+/** …lifted by this much (the web lifts it by 3: a peak meter already reads the loud syllables). */
+export const BACKGROUND_LIFT_DB = 0;
+/** Between takes, the ear keeps this much… */
+export const BACKGROUND_EAR_MS = 6000;
+/** …and is not asked when it heard less than this. */
+export const BACKGROUND_EAR_MIN_MS = 1500;
+
 export const SILENCE_AFTER_SPEECH_MS = 800;
 export const NO_SPEECH_MS = 7000;
 export const MAX_TAKE_MS = 10000;
-/** Noise is never taken as louder than this: a learner who speaks at once is still heard. */
-const NOISE_CAP = 0.5;
-/** 0.1 of the level scale = 4 dB: a level that moves less for the whole wait is not speech. */
-export const STEADY_SPREAD = 0.1;
-/** 0.3 of the level scale = 12 dB: after voice, a level this far under the loudest voice is the room. */
-export const VOICE_BELOW_PEAK = 0.3;
 
 export type AutoStopVerdict = 'go' | 'stop' | 'silent';
 
@@ -67,8 +96,9 @@ export const WORD_TIMING: AutoStopTiming = {
 };
 
 /**
- * A sentence of the pronunciation session: the learner may pause before the word practised, and
- * the frame takes 2–3 s — so a longer pause and a longer ceiling.
+ * A take of the pronunciation session is a carrier frame («Nå sier jeg … igjen.», plan 91, П-24):
+ * the learner may pause before the word practised and the frame takes 2–3 s — a longer pause and
+ * a longer ceiling.
  */
 export const FRAME_TIMING: AutoStopTiming = {
   silenceAfterSpeechMs: 1600,
@@ -77,66 +107,110 @@ export const FRAME_TIMING: AutoStopTiming = {
 };
 
 export interface AutoStop {
-  /** One reading of the level, `atMs` since the take began. */
-  feed(level: number, atMs: number): AutoStopVerdict;
+  /** One reading, dBFS (null: no reading yet), `atMs` since the take began. */
+  feed(db: number | null, atMs: number): AutoStopVerdict;
   /** Voice has been heard in this take — «listening» instead of «speak». */
   heard(): boolean;
 }
 
-export function createAutoStop(timing: AutoStopTiming = WORD_TIMING): AutoStop {
+/** The `q` quantile of the readings above the meter's floor; -Infinity when there are none. */
+export function quantileDb(readings: readonly number[], q: number): number {
+  const sorted = readings.filter(r => r > SILENT_DB).sort((a, b) => a - b);
+  if (sorted.length === 0) return -Infinity;
+  return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]!;
+}
+
+/**
+ * @param background what the microphone heard between takes (`BackgroundEar.heard`), dBFS; empty —
+ * the take learns its background alone.
+ */
+export function createAutoStop(
+  timing: AutoStopTiming = WORD_TIMING,
+  background: readonly number[] = [],
+): AutoStop {
   const { silenceAfterSpeechMs, noSpeechMs, maxTakeMs } = timing;
-  let noise: number | null = null;
-  const calibration: number[] = [];
-  /** When the current run of voice began; null — not in voice now. */
+  const before = quantileDb(background, BACKGROUND_QUANTILE) + BACKGROUND_LIFT_DB;
+  const warm: number[] = [];
+  /** The background, dBFS; null until the warm-up is over. */
+  let floor: number | null = null;
+  let raisedAt = 0;
   let runFrom: number | null = null;
   let spoke = false;
-  let lastVoiceAt = 0;
+  let lastVoiceAt = -Infinity;
+  /** Whether the meter ever read above its floor — a browser without an analyser never does. */
+  let metered = false;
   /** The loudest voice of the take. */
-  let peak = 0;
-  /** Readings of the last `silenceAfterSpeechMs`, once voice has been heard. */
-  const recent: Array<{ atMs: number; level: number }> = [];
-
-  /** The whole wait after voice was one steady level well under the voice: the room, louder now. */
-  const steadyRoom = (atMs: number): boolean => {
-    while ((recent[0]?.atMs ?? atMs) < atMs - silenceAfterSpeechMs) recent.shift();
-    const first = recent[0];
-    if (first === undefined || atMs - first.atMs < silenceAfterSpeechMs - AUTO_STOP_POLL_MS) return false;
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const r of recent) {
-      lo = Math.min(lo, r.level);
-      hi = Math.max(hi, r.level);
-    }
-    return hi - lo <= STEADY_SPREAD && hi <= peak - SPEECH_ABOVE_NOISE;
-  };
+  let peak = -Infinity;
 
   return {
     heard: () => spoke,
-    feed(level, atMs) {
-      if (atMs >= maxTakeMs) return spoke ? 'stop' : 'silent';
-      if (noise === null) {
-        if (level > 0) calibration.push(level);
-        const enough = atMs >= CALIBRATE_MS && calibration.length >= CALIBRATE_READINGS;
-        if (!enough && atMs < CALIBRATE_MAX_MS) return 'go';
-        // The quietest reading of the first moments: the learner may already be speaking.
-        noise = Math.min(NOISE_CAP, calibration.length > 0 ? Math.min(...calibration) : 0);
+    feed(reading, atMs) {
+      const db = reading !== null && reading > SILENT_DB ? reading : SILENT_DB;
+      if (db > SILENT_DB) metered = true;
+      if (atMs >= maxTakeMs) return spoke || !metered ? 'stop' : 'silent';
+      if (floor === null) {
+        if (db > SILENT_DB) warm.push(db);
+        const enough = atMs >= WARM_MS && warm.length >= WARM_READINGS;
+        if (!enough && atMs < WARM_MAX_MS) return 'go';
+        // The warm-up's loudest — leaving out the learner who already speaks.
+        const quietest = Math.min(...warm);
+        const room = warm.filter(w => w <= quietest + SPEAKING_AT_ONCE_DB);
+        floor = Math.max(room.length > 0 ? Math.max(...room) : SILENT_DB, before);
+        raisedAt = atMs;
       }
       const voice =
-        level >= noise + SPEECH_ABOVE_NOISE && (!spoke || level >= peak - VOICE_BELOW_PEAK);
+        db > SILENT_DB &&
+        db >= floor + SPEECH_ABOVE_BACKGROUND_DB &&
+        (!spoke || db >= peak - VOICE_BELOW_PEAK_DB);
       if (voice) {
         runFrom ??= atMs;
         lastVoiceAt = atMs;
         if (atMs - runFrom >= MIN_SPEECH_MS) spoke = true;
+        if (spoke) peak = Math.max(peak, db);
       } else {
         runFrom = null;
+        if (atMs - lastVoiceAt > VOICE_TAIL_MS) {
+          if (db > floor) {
+            floor = db;
+            raisedAt = atMs;
+          } else if (atMs - raisedAt > BACKGROUND_HOLD_MS) {
+            floor = Math.max(db, floor - (BACKGROUND_FALL_DB_PER_S * AUTO_STOP_POLL_MS) / 1000);
+          }
+        }
       }
-      if (spoke) {
-        if (voice) peak = Math.max(peak, level);
-        recent.push({ atMs, level });
-        if (atMs - lastVoiceAt >= silenceAfterSpeechMs || steadyRoom(atMs)) return 'stop';
-      }
-      if (!spoke && atMs >= noSpeechMs) return 'silent';
+      if (spoke && atMs - lastVoiceAt >= silenceAfterSpeechMs) return 'stop';
+      if (!spoke && metered && atMs >= noSpeechMs) return 'silent';
       return 'go';
+    },
+  };
+}
+
+/**
+ * The microphone between takes: the screen keeps the stream open for its takes, so it hears the
+ * room while the learner reads a verdict or listens — the TV's whole sentence, not the warm-up's
+ * pause. Fed at the auto-stop's pace while no take records; `heard` gives the last
+ * `BACKGROUND_EAR_MS` of it, or nothing when it heard less than `BACKGROUND_EAR_MIN_MS`.
+ */
+export interface BackgroundEar {
+  hear(db: number | null, atMs: number): void;
+  heard(atMs: number): number[];
+}
+
+export function createBackgroundEar(): BackgroundEar {
+  const readings: Array<{ atMs: number; db: number }> = [];
+  const prune = (atMs: number) => {
+    while (readings.length > 0 && readings[0]!.atMs < atMs - BACKGROUND_EAR_MS) readings.shift();
+  };
+  return {
+    hear(db, atMs) {
+      prune(atMs);
+      if (db !== null && db > SILENT_DB) readings.push({ atMs, db });
+    },
+    heard(atMs) {
+      prune(atMs);
+      const first = readings[0];
+      if (first === undefined || atMs - first.atMs < BACKGROUND_EAR_MIN_MS) return [];
+      return readings.map(r => r.db);
     },
   };
 }

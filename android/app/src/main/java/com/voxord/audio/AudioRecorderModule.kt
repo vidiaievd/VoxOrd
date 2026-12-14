@@ -99,7 +99,15 @@ class AudioRecorderModule(reactContext: ReactApplicationContext) :
         else -> try { r!!.maxAmplitude } catch (_: Exception) { 0 }
       }
       val level = toLevel(amplitude)
-      emit("level", Arguments.createMap().apply { putDouble("value", level) })
+      // `amplitude` is the raw peak since the last poll: the pronunciation auto-stop reads dBFS from
+      // it (plan 91-pronunciation, phase 9, M2); the 0..1 `value` stays for the meter's bars.
+      emit(
+        "level",
+        Arguments.createMap().apply {
+          putDouble("value", level)
+          putInt("amplitude", amplitude)
+        },
+      )
       if (!metering) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastEnvelopeAt >= ENVELOPE_MS) {
