@@ -940,6 +940,8 @@ export interface Translations {
       yours: string;
       hint: string;
     };
+    /** The word's two views — W1, platform plan 91. */
+    view: { label: string; sounds: string; wave: string };
     notice: {
       uploadFailed: string;
       notReady: string;

@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import type { FeedbackWord } from '../../api/precheck';
 import type { TakeEnvelope } from '../../api/soundSession';
 import type { TakeRecording } from '../../hooks/useSoundSession';
-import { DualWave, type WaveTrack } from '../../components/pronunciation/DualWave';
+import type { WaveTrack } from '../../components/pronunciation/DualWave';
+import { WordView } from '../../components/pronunciation/WordView';
+import { SoundCardModal } from './SoundCardModal';
 import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -45,6 +47,7 @@ export function TakeComparison({ recording, reference, words, envelope = null, s
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const player = useWavePlayer(sound);
+  const [cardAtomId, setCardAtomId] = useState<string | null>(null);
 
   const mine = recording !== null && recording.totalMs > 0 ? recording : null;
   if (reference === null && mine === null) return null;
@@ -93,17 +96,23 @@ export function TakeComparison({ recording, reference, words, envelope = null, s
 
   return (
     <View style={{ gap: 6 }} testID="take-comparison">
-      <DualWave
+      <WordView
         reference={refTrack}
         attempt={tryTrack}
         scaleMs={scaleMs}
         playing={player.key}
         position={player.position}
         onPlay={playWave}
+        onOpenSound={setCardAtomId}
       />
       <Text style={[typography.meta, { color: colors.neutral500 }]}>
         {t('soundSession.compare.hint')}
       </Text>
+      <SoundCardModal
+        atomId={cardAtomId}
+        backLabel={t('soundSession.compare.reference')}
+        onClose={() => setCardAtomId(null)}
+      />
     </View>
   );
 }

@@ -3,6 +3,7 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import type { FeedbackWord } from '../../api/precheck';
 import type { WaveSound, WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { DualWave } from '../../components/pronunciation/DualWave';
+import { rememberWordView, resetWordView } from '../../lib/pronunciationTrainer/wordView';
 import { TakeComparison } from './TakeComparison';
 import type { WordReference } from './useWordClips';
 
@@ -74,7 +75,70 @@ function fakeSounds() {
 }
 
 describe('TakeComparison (plan 91, П-24)', () => {
+  beforeEach(() => {
+    resetWordView();
+  });
+
+  it('draws the sounds as tiles by default, grouped by syllable, and a tile opens its sound (M1)', async () => {
+    const named = {
+      ...reference,
+      sounds: [
+        { symbol: 'ç', startMs: 100, durationMs: 120, syllable: 0, atomRef: 'nb:kj' },
+        { symbol: 'y', startMs: 220, durationMs: 150, syllable: 0 },
+        { symbol: 's', startMs: 370, durationMs: 100, syllable: 1 },
+      ],
+    };
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = ReactTestRenderer.create(
+        <TakeComparison
+          recording={{ path: '/cache/take-1.m4a', totalMs: 2400, peaks: new Array(24).fill(0.5), word: 'kyss' }}
+          reference={named}
+          words={words}
+          sound={fakeSounds().factory}
+        />,
+      );
+    });
+    expect(tree.root.findAllByProps({ testID: 'dual-wave' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'sound-tiles' }).length).toBeGreaterThan(0);
+    // Both views have data: the switch is there, «Sounds» chosen.
+    expect(tree.root.findAllByProps({ testID: 'word-view-switch' }).length).toBeGreaterThan(0);
+    const tiles = tree.root.findAll(n => n.props.testID === 'sound-tile' && typeof n.type === 'string');
+    // 3 sounds of the reference + 2 of the take (the untimed one is left out).
+    expect(tiles).toHaveLength(5);
+    // The reference has syllables on every sound: the third starts a new one; the take has none.
+    const flat = (n: ReactTestRenderer.ReactTestInstance) => JSON.stringify(n.props.style);
+    expect(tiles.filter(n => flat(n).includes('"marginLeft":8'))).toHaveLength(1);
+    // The tile that names its sound is a button.
+    const opener = tree.root.findAll(n => n.props.accessibilityLabel === 'ç' && typeof n.props.onPress === 'function')[0]!;
+    await act(async () => {
+      opener.props.onPress();
+    });
+    expect(tree.root.findAllByProps({ atomId: 'nb:kj' }).length).toBeGreaterThan(0);
+    act(() => tree.unmount());
+  });
+
+  it('switches to the wave and keeps the choice', async () => {
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = ReactTestRenderer.create(
+        <TakeComparison
+          recording={{ path: '/cache/take-1.m4a', totalMs: 2400, peaks: new Array(24).fill(0.5), word: 'kyss' }}
+          reference={reference}
+          words={words}
+          sound={fakeSounds().factory}
+        />,
+      );
+    });
+    await act(async () => {
+      tree.root.findByProps({ testID: 'word-view-wave' }).props.onPress();
+    });
+    expect(tree.root.findAllByProps({ testID: 'dual-wave' }).length).toBeGreaterThan(0);
+    act(() => tree.unmount());
+  });
+
   it('draws the word alone over the take cut to the word, and plays the word, never one sound (1.8-130)', async () => {
+    rememberWordView('wave');
     const s = fakeSounds();
     let tree!: ReactTestRenderer.ReactTestRenderer;
     await act(async () => {
@@ -110,6 +174,7 @@ describe('TakeComparison (plan 91, П-24)', () => {
   });
 
   it('draws the take from the verdict envelope when there is one, finer than its own peaks (1.8-107)', async () => {
+    rememberWordView('wave');
     const barsOf = async (envelope: { stepMs: number; levels: number[] } | null) => {
       let tree!: ReactTestRenderer.ReactTestRenderer;
       await act(async () => {

@@ -20,7 +20,9 @@ import {
   type TrainerWords,
 } from '../../api/pronunciationTrainer';
 import { checkSentence } from '../../api/sentenceCheck';
-import { DualWave, type WaveTrack } from '../../components/pronunciation/DualWave';
+import type { WaveTrack } from '../../components/pronunciation/DualWave';
+import { WordView } from '../../components/pronunciation/WordView';
+import { SoundCardModal } from '../SoundSessionScreen/SoundCardModal';
 import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
 import { tokenize } from '../../kernel/text';
@@ -147,6 +149,7 @@ export function PronunciationTrainer({
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
+  const [cardAtomId, setCardAtomId] = useState<string | null>(null);
   const player = useWavePlayer(sound);
   const port = useRef<RecorderPort | null>(null);
   const live = useRef(true);
@@ -458,7 +461,7 @@ export function PronunciationTrainer({
 
         {refTrack || tryTrack ? (
           <>
-            <DualWave
+            <WordView
               reference={refTrack}
               attempt={tryTrack}
               scaleMs={scaleMs}
@@ -466,6 +469,7 @@ export function PronunciationTrainer({
               position={player.position}
               onPlay={playWave}
               disabled={recording || working}
+              onOpenSound={setCardAtomId}
             />
             <Text style={styles.hint}>{t('exerciseRunner.readAloud.trainer.tapHint')}</Text>
           </>
@@ -552,6 +556,11 @@ export function PronunciationTrainer({
             </Pressable>
           </View>
         ) : null}
+        <SoundCardModal
+          atomId={cardAtomId}
+          backLabel={t('exerciseRunner.readAloud.trainer.title')}
+          onClose={() => setCardAtomId(null)}
+        />
       </View>
     </Modal>
   );

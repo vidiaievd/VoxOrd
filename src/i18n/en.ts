@@ -947,8 +947,9 @@ export const en: Translations = {
     compare: {
       reference: 'Reference',
       yours: 'You',
-      hint: 'Tap a wave to hear it.',
+      hint: 'Tap the reference or yourself to hear it.',
     },
+    view: { label: 'View of the word', sounds: 'Sounds', wave: 'Wave' },
     notice: {
       uploadFailed: 'The recording did not upload. Try again.',
       notReady: 'The recording is not ready yet. Try once more.',
@@ -1962,7 +1963,7 @@ export const en: Translations = {
         checking: 'Listening…',
         reference: 'Reference · synthetic voice',
         yours: 'Your try',
-        tapHint: 'Tap a wave to hear it.',
+        tapHint: 'Tap the reference or your try to hear it.',
         refLoading: 'Getting the reference…',
         refFailed: "Couldn't get the reference just now.",
         retry: 'Try again',

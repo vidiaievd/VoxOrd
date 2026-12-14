@@ -39,6 +39,10 @@ export interface TimedSound {
   symbol: string;
   startMs: number;
   durationMs: number;
+  /** The syllable of the word the sound is in, 0-based; absent from a clip kept before plan 91, Ф4. */
+  syllable?: number;
+  /** The sound's card (`nb:kj`). */
+  atomRef?: string;
 }
 
 export type TrainerReference =
@@ -82,7 +86,13 @@ export function parseTimedSounds(raw: unknown): TimedSound[] | null {
     if (!isRecord(entry) || !isString(entry.symbol) || !isNumber(entry.startMs) || !isNumber(entry.durationMs)) {
       return null;
     }
-    sounds.push({ symbol: entry.symbol, startMs: entry.startMs, durationMs: entry.durationMs });
+    sounds.push({
+      symbol: entry.symbol,
+      startMs: entry.startMs,
+      durationMs: entry.durationMs,
+      ...(isNumber(entry.syllable) ? { syllable: entry.syllable } : {}),
+      ...(isString(entry.atomRef) && entry.atomRef !== '' ? { atomRef: entry.atomRef } : {}),
+    });
   }
   return sounds;
 }
