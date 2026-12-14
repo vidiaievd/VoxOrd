@@ -32,6 +32,7 @@ const drillStep = {
   element: { kind: 'word', word: 'kyss' },
   say: 'kyss',
   sentence: 'Nå sier jeg kyss igjen.',
+  framed: true,
   fails: 1,
 };
 

@@ -26,6 +26,7 @@ const session = (over: Partial<SoundSession> = {}): SoundSession => ({
     element: { kind: 'word', word: 'kyss' },
     say: 'kyss',
     sentence: 'Nå sier jeg kyss igjen.',
+    framed: true,
     fails: 0,
   },
   ...over,

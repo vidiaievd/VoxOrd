@@ -100,4 +100,49 @@ describe('ClipButtons + useWordClips', () => {
     await mount(['kino'], null);
     expect(reference).not.toHaveBeenCalled();
   });
+
+  // Platform plan 91, Ф5 / F1 and Ф4 / F3б: a sound is said alone, «Slowly» slows the word alone.
+  it('a clip of the word alone has no «Слово» beside it; «Slowly» slows the clip itself', async () => {
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = ReactTestRenderer.create(
+        <ClipButtons
+          clips={[{ word: 'kino', url: 'https://s3/alone-kino', mimeType: 'audio/mpeg' }]}
+          framed={false}
+          slowAllowed
+        />,
+      );
+    });
+    expect(byLabel(tree, 'soundSession.step.wordAloneA11y:kino')).toHaveLength(0);
+    const slow = byLabel(tree, 'soundSession.step.slowA11y:kino');
+    expect(slow).toHaveLength(1);
+    act(() => slow[0]!.props.onPress());
+    expect(mockPlay).toHaveBeenCalledWith({ id: 'slow:kino', url: 'https://s3/alone-kino', speed: 0.75 });
+  });
+
+  it('a framed step slows the word alone, not the frame; no «Slowly» where speed is the lesson', async () => {
+    reference.mockResolvedValue(ok('jente'));
+    const render = async (slowAllowed: boolean) => {
+      let tree!: ReactTestRenderer.ReactTestRenderer;
+      function Framed() {
+        const wordClips = useWordClips('a1', ['jente']);
+        return (
+          <ClipButtons
+            clips={[{ word: 'jente', url: 'https://s3/frame-jente', mimeType: 'audio/mpeg' }]}
+            wordClips={wordClips}
+            slowAllowed={slowAllowed}
+          />
+        );
+      }
+      await act(async () => {
+        tree = ReactTestRenderer.create(<Framed />);
+      });
+      return tree;
+    };
+    const on = await render(true);
+    act(() => byLabel(on, 'soundSession.step.slowA11y:jente')[0]!.props.onPress());
+    expect(mockPlay).toHaveBeenCalledWith({ id: 'slow:jente', url: 'https://s3/alone-jente', speed: 0.75 });
+    const off = await render(false);
+    expect(byLabel(off, 'soundSession.step.slowA11y:jente')).toHaveLength(0);
+  });
 });

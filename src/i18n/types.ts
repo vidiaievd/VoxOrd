@@ -911,9 +911,18 @@ export interface Translations {
     step: {
       sayWord: string;
       sayPair: string;
+      /** A length pair asks the long word only (F2). */
+      sayLong: string;
       sayPhrase: string;
       sayPairNow: string;
       frame: string;
+      /** A sound is said as the word alone; only the toneme keeps its phrase (F1). */
+      alone: string;
+      shortForCompare: string; // '{word}'
+      tone1: string;
+      tone2: string;
+      slow: string;
+      slowA11y: string; // '{word}'
       playing: string;
       noClip: string;
       wordAlone: string;
@@ -963,6 +972,8 @@ export interface Translations {
         quiet: string;
         unreadable: string;
         not_heard: string;
+        /** The same, for a word said alone (1.8-155). */
+        not_heard_alone: string;
         melody_unclear: string;
       };
       next: string;
