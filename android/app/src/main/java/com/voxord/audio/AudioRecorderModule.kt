@@ -346,7 +346,9 @@ class AudioRecorderModule(reactContext: ReactApplicationContext) :
         promise.resolve(
           Arguments.createMap().apply {
             putString("path", target.absolutePath)
-            putString("mimeType", "audio/wav")
+            // Debug source only: media-service accepts recordings as webm / mp4 / ogg and sniffs the
+            // container itself, so a fake take is declared as mp4 although its bytes are WAV.
+            putString("mimeType", "audio/mp4")
             putDouble("seconds", seconds)
             putInt("size", target.length().toInt())
             putArray("envelope", samples)

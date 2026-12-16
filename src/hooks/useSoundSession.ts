@@ -183,7 +183,7 @@ const defaultApi: SoundSessionApi = {
 function extensionOf(mimeType: string): string {
   if (mimeType.includes('webm')) return 'webm';
   if (mimeType.includes('ogg')) return 'ogg';
-  if (mimeType.includes('wav')) return 'wav'; // a fake-microphone take (dev build)
+  // a fake-microphone take (dev build) is declared as mp4 (see AudioRecorderModule.kt)
   return 'm4a';
 }
 
