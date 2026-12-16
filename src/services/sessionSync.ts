@@ -4,6 +4,8 @@ import { authService } from '../api/auth';
 import { authStore, type AuthState } from '../store/authStore';
 import { reviewQueueStore } from '../store/reviewQueueStore';
 import { wordCaptureQueueStore } from '../store/wordCaptureQueueStore';
+import { listMyWordsOrCopy } from '../lib/myWordsCopy';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
 import { exerciseOutboxStore } from '../store/exerciseOutboxStore';
 import { notificationsStore } from '../store/notificationsStore';
 import { accountPrefsStore } from '../store/accountPrefsStore';
@@ -263,6 +265,14 @@ export const sessionSync = new SessionSync({
     { name: 'notification reads', flush: () => notificationsStore.flush() },
     // Before the copies below: the translation language decides what they fetch.
     { name: 'account preferences', flush: () => accountPrefsStore.sync() },
+    // «My words» kept on the phone, so a list's bookmarks and the screen read right offline
+    // without having been opened online first (platform plan 91, 1.8-158).
+    {
+      name: 'my words copy',
+      flush: async () => {
+        await listMyWordsOrCopy({ translationLanguage: currentTranslationLanguage() });
+      },
+    },
     { name: 'vocabulary replica', flush: () => vocabularyReplica.refresh() },
     // Last and longest: walks the courses, at most twice a day each (offline plan, B3).
     { name: 'course materials', flush: () => courseDownloader.run() },

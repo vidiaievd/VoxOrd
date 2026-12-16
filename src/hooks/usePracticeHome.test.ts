@@ -6,7 +6,8 @@ jest.mock('./useGrammarDue', () => ({ useGrammarDue: jest.fn() }));
 jest.mock('./useMistakes', () => ({ useMistakes: jest.fn() }));
 jest.mock('./useDueExercises', () => ({ useDueExercises: () => null }));
 jest.mock('./useSettings', () => ({ useSettings: jest.fn() }));
-jest.mock('../api/personalVocabulary', () => ({ listMyWords: jest.fn() }));
+jest.mock('../lib/myWordsCopy', () => ({ listMyWordsOrCopy: jest.fn() }));
+jest.mock('../store/wordCaptureQueueStore', () => ({ wordCaptureQueueStore: {} }));
 jest.mock('../repositories/DeckRepository', () => ({ deckRepository: {} }));
 
 const deck = (id: number, repeatWords: number) => ({ id, repeatWords }) as Deck;

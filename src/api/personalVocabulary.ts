@@ -47,6 +47,12 @@ export interface CaptureWordRequest {
   targetLanguage: string;
   translationLanguage: string;
   surfaceForm: string;
+  /**
+   * The catalogue item added — a word of a course list or of a text's glossary. The server
+   * takes this item as it is, phrases included («pull request»); without it a phrase is
+   * refused (platform plan 91, 1.8-158).
+   */
+  vocabularyItemId?: string;
   translation?: string;
   contextSentence?: string;
   sourceVariantId?: string;

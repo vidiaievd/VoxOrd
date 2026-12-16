@@ -14,6 +14,7 @@ import type { VocabularyListSummary } from '../api/vocabulary';
 import { buildImportPlan } from '../repositories/vocabularyImportMapping';
 import { vocabularyImportRepository } from '../repositories/VocabularyImportRepository';
 import { translate } from '../i18n';
+import { keepMyWords } from './myWordsCopy';
 
 /** The id prefix of «My words» decks — `personal:<language>`, one deck per language. */
 export const MY_WORDS_DECK_PREFIX = 'personal:';
@@ -51,6 +52,8 @@ let running: Promise<MyWordsSyncResult> | null = null;
 
 async function run(translationLanguage: string): Promise<MyWordsSyncResult> {
   const words = await listMyWords({ translationLanguage });
+  // The list the screens fall back on offline (1.8-158).
+  await keepMyWords(translationLanguage, words);
 
   // Languages with words, and languages whose deck exists but whose words are all gone —
   // that deck must be emptied, not forgotten.

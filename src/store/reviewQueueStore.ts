@@ -1,6 +1,7 @@
 import { createAsyncStorage } from '@react-native-async-storage/async-storage';
 import { ApiError } from '../api/client';
-import { reviewCard, type ReviewRating, type SrsCard } from '../api/srs';
+import { introduceCard, reviewCard, type ReviewRating, type SrsCard } from '../api/srs';
+import { parseProvisionalCardId } from '../lib/srsReplica';
 import { authStore } from './authStore';
 import {
   MAX_QUEUED_REVIEWS,
@@ -143,9 +144,11 @@ class ReviewQueueStore {
     const settled: string[] = [];
     const userId = currentUserId();
 
+    // Provisional card → the server's, asked once per flush.
+    const serverIds = new Map<string, string>();
     for (const review of [...this.queue]) {
       if (!isOwnedBy(review.userId, userId)) continue;
-      const result = await this.deliver(review);
+      const result = await this.deliver(review, serverIds);
       if (result === 'kept') break;
       if (result !== 'rejected') delivered.set(review.idempotencyKey, result);
       settled.push(review.idempotencyKey);
@@ -164,9 +167,13 @@ class ReviewQueueStore {
    * means the server can never accept it and it is dropped (a deleted card, a
    * suspended one) — silently, since there is nothing the user could do.
    */
-  private async deliver(review: QueuedReview): Promise<SrsCard | 'kept' | 'rejected'> {
+  private async deliver(
+    review: QueuedReview,
+    serverIds: Map<string, string>,
+  ): Promise<SrsCard | 'kept' | 'rejected'> {
     try {
-      return await reviewCard(review.cardId, {
+      const cardId = await this.serverCardId(review.cardId, serverIds);
+      return await reviewCard(cardId, {
         rating: review.rating,
         reviewedAt: review.reviewedAt,
         idempotencyKey: review.idempotencyKey,
@@ -182,6 +189,21 @@ class ReviewQueueStore {
       );
       return 'rejected';
     }
+  }
+
+  /**
+   * The id to review under. A card the phone made for a word added offline (`local:…`,
+   * platform plan 91, 1.8-158) has none on the server yet: it is introduced first —
+   * idempotent, so a card the server already has is simply returned.
+   */
+  private async serverCardId(cardId: string, serverIds: Map<string, string>): Promise<string> {
+    const provisional = parseProvisionalCardId(cardId);
+    if (!provisional) return cardId;
+    const known = serverIds.get(cardId);
+    if (known) return known;
+    const card = await introduceCard(provisional.contentType, provisional.contentId);
+    serverIds.set(cardId, card.id);
+    return card.id;
   }
 
   private async persist(): Promise<void> {

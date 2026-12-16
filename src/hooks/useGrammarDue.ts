@@ -9,6 +9,14 @@ import {
 } from '../lib/grammarDue';
 import { PRACTICE_FEATURES } from '../screens/PracticeScreen/features';
 import { useMyCourses } from './useMyCourses';
+import { readCacheSnapshot, writeCacheSnapshot } from '../lib/swrCache';
+import { authStore } from '../store/authStore';
+
+/** The last due rules read, per learner — the section offline (platform plan 91, 1.8-158). */
+function grammarDueKey(): string | null {
+  const userId = authStore.getState().user?.id;
+  return userId ? `grammar-due:${userId}` : null;
+}
 
 export interface GrammarDue {
   /** At most three, lowest mastery first. */
@@ -20,8 +28,8 @@ export interface GrammarDue {
 /**
  * «Grammar to review» on the Practice root (Practice §6.3, plan 05 step 7): the due rules of
  * every active course, merged. One request per course, and the course's unit order only for
- * a course that has a due rule. A course that fails is left out; `null` when every course
- * failed or the switch is off — the section is then not drawn.
+ * a course that has a due rule. A course that fails is left out; when every course failed the
+ * last full read answers, else `null`, and with the switch off — the section is then not drawn.
  */
 export function useGrammarDue(nonce: number): GrammarDue | null {
   const { courses } = useMyCourses();
@@ -40,15 +48,23 @@ export function useGrammarDue(nonce: number): GrammarDue | null {
         const unitIds = rules.length === 0 ? [] : await getCourseUnitIds(container);
         return { courseId: container.id, rules, unitIds };
       }),
-    ).then(results => {
+    ).then(async results => {
       if (!live) return;
+      const key = grammarDueKey();
       const loaded = results.flatMap(r => (r.status === 'fulfilled' ? [r.value] : []));
       if (loaded.length === 0) {
-        setDue(null);
+        // Every course failed — offline, most likely: the rules read last time stand in, so
+        // the section does not vanish with the connection (1.8-158). Their practice opens
+        // from what the course download keeps.
+        const kept = key ? await readCacheSnapshot<GrammarDue>(key) : null;
+        if (live) setDue(kept);
         return;
       }
       const all = pickGrammarRows(loaded, new Date(), Infinity);
-      setDue({ rows: all.slice(0, GRAMMAR_ROWS), total: all.length });
+      const next = { rows: all.slice(0, GRAMMAR_ROWS), total: all.length };
+      setDue(next);
+      // Only a read of every course is kept: a partial one would hide the others' rules.
+      if (key && loaded.length === results.length) await writeCacheSnapshot(key, next);
     });
     return () => {
       live = false;

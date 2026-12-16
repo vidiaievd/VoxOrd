@@ -7,7 +7,12 @@ import { getGrammarRuleExplanation, type GrammarRuleExplanation } from '../api/g
 import { getLessonReaderContent, type LessonReaderContent } from '../api/lessons';
 import type { Container, CourseHomePayload, ExerciseDisplay, UnitContentsResult } from '../api/types';
 import { getUnitContents } from '../api/unitContents';
-import { getVocabularyListReader, type VocabularyListReaderContent } from '../api/vocabulary';
+import {
+  getVocabularyList,
+  getVocabularyListReader,
+  type VocabularyListReaderContent,
+  type VocabularyListSummary,
+} from '../api/vocabulary';
 import { UI_LANGUAGES } from '../i18n/uiLanguage';
 
 /**
@@ -111,6 +116,17 @@ export function vocabularyListResource(
         examplesLimit: 3,
       }),
   };
+}
+
+/**
+ * A course vocabulary list's metadata — its language and level, which the reader answer does
+ * not carry. Kept beside the reader so a list opened offline still knows which language its
+ * words are in: «My words» and the list's deck both need it.
+ */
+export function vocabularyListSummaryResource(
+  listId: string,
+): CourseResource<VocabularyListSummary> {
+  return { key: `vocab-list:${listId}`, load: () => getVocabularyList(listId) };
 }
 
 export function exerciseDisplayResource(

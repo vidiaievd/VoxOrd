@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listMyWords } from '../api/personalVocabulary';
+import { listMyWordsOrCopy } from '../lib/myWordsCopy';
+import { wordCaptureQueueStore } from '../store/wordCaptureQueueStore';
 import { deckRepository, type Deck } from '../repositories/DeckRepository';
 import type { CourseReviewOverview } from '../lib/courseReviewLoader';
 import { useCourseReviewSets } from './useCourseReviewSets';
@@ -81,13 +82,15 @@ export function usePracticeHome(): PracticeHome {
 
   useEffect(() => {
     let live = true;
-    listMyWords({ translationLanguage })
-      .then(words => {
+    // Offline the phone's copy answers, with the words added since still on their way (1.8-158).
+    listMyWordsOrCopy({ translationLanguage })
+      .then(async ({ words, fromCopy }) => {
+        const queued = fromCopy ? (await wordCaptureQueueStore.queuedWords()).length : 0;
         if (!live) return;
         setMyWords({
           status: 'loaded',
           data: {
-            total: words.length,
+            total: words.length + queued,
             pending: words.filter(w => w.status === 'pending').length,
           },
         });

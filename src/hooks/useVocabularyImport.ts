@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getVocabularyList, type VocabularyListReaderContent } from '../api/vocabulary';
+import type { VocabularyListReaderContent } from '../api/vocabulary';
+import { loadListSummary } from '../lib/vocabularyListSummary';
 import { buildImportPlan } from '../repositories/vocabularyImportMapping';
 import {
   vocabularyImportRepository,
@@ -19,7 +20,7 @@ export interface VocabularyImportState {
 /**
  * Drives "Save to VoxOrd deck". The reader content the screen already loaded is
  * passed in rather than re-fetched; only the list metadata (target language,
- * CEFR level — absent from the reader payload) is fetched here.
+ * CEFR level — absent from the reader payload) is read here, from the server or the phone.
  */
 export function useVocabularyImport(listId: string): VocabularyImportState {
   const uiLanguage = useUiLanguage();
@@ -56,7 +57,8 @@ export function useVocabularyImport(listId: string): VocabularyImportState {
       setStatus('running');
       setError(null);
       try {
-        const list = await getVocabularyList(listId);
+        // Offline the kept copy or the deck answers (platform plan 91, 1.8-158).
+        const list = await loadListSummary(listId);
         const plan = buildImportPlan(list, reader, uiLanguage);
         const importResult = await vocabularyImportRepository.importList(plan, {
           coursesGroupTitle,

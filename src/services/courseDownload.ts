@@ -17,6 +17,7 @@ import {
   lessonReaderResource,
   unitContentsResource,
   vocabularyListResource,
+  vocabularyListSummaryResource,
   type CourseResource,
 } from '../lib/courseResources';
 import { collectMediaIds } from '../lib/mediaIds';
@@ -844,6 +845,10 @@ export const courseDownloader = new CourseDownloader({
       await walkPace();
       return getVocabularyList(listId);
     });
+    // Kept where the list screen reads it offline (platform plan 91, 1.8-158).
+    const summaryKey = vocabularyListSummaryResource(listId).key;
+    setMemoryCache(summaryKey, list);
+    await writeCacheSnapshot(summaryKey, list);
     const plan = buildImportPlan(list, reader, translationLanguage);
     await vocabularyImportRepository.importList(plan, {
       coursesGroupTitle: translate('vocabulary.coursesGroup'),

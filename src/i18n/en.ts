@@ -890,6 +890,10 @@ export const en: Translations = {
     added: 'Added',
     queued: 'Saved — it will be sent when you are back online',
     refused: 'This could not be added — pick a single word',
+    offlineNote: 'Offline — showing the saved list',
+    queuedSection: 'Waiting for a connection · {count}',
+    queuedHint: 'They go out by themselves once you are online. Course words are already in review.',
+    needsNetwork: 'This can be done once you are online',
   },
   soundSession: {
     title: 'Pronunciation practice',

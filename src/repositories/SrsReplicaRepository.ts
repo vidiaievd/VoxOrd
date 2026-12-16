@@ -96,6 +96,13 @@ class SrsReplicaRepository {
     await getDatabase().execute(UPSERT, toParams(userId, row));
   }
 
+  async delete(userId: string, cardId: string): Promise<void> {
+    await getDatabase().execute(
+      'DELETE FROM srs_card_replica WHERE userId = ? AND cardId = ?;',
+      [userId, cardId],
+    );
+  }
+
   /**
    * The learner's copy becomes `rows`, except the cards in `keep`, which stay as they are —
    * their reviews have not reached the server yet, so its numbers are older than these.

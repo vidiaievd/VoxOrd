@@ -8,6 +8,10 @@ import {
   fromReplicaCard,
   localDay,
   mergeServerCard,
+  parseProvisionalCardId,
+  provisionalCardId,
+  provisionalRow,
+  provisionalRowsToKeep,
   quotaToday,
   toSrsCard,
   type ReplicaRow,
@@ -185,5 +189,49 @@ describe('exerciseIdOf', () => {
     expect(exerciseIdOf({ contentType: 'EXERCISE', contentId: 'ex-1' })).toBe('ex-1');
     expect(exerciseIdOf({ contentType: 'EXERCISE_GAP', contentId: 'ex-1#p3' })).toBe('ex-1');
     expect(exerciseIdOf({ contentType: 'VOCABULARY_WORD', contentId: 'item-1' })).toBeNull();
+  });
+});
+
+describe('provisional cards (1.8-158)', () => {
+  const engine = new FsrsAdapter();
+  const NOW = Date.parse('2026-12-16T10:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('names the word it stands for, and nothing else', () => {
+    const id = provisionalCardId('VOCABULARY_WORD', 'item-1');
+    expect(id).toBe('local:VOCABULARY_WORD:item-1');
+    expect(parseProvisionalCardId(id)).toEqual({ contentType: 'VOCABULARY_WORD', contentId: 'item-1' });
+    expect(parseProvisionalCardId('card-1')).toBeNull();
+    expect(parseProvisionalCardId('local:VOCABULARY_WORD:')).toBeNull();
+    expect(parseProvisionalCardId('local:EXERCISE:ex-1')).toBeNull();
+  });
+
+  it('is a new card due now', () => {
+    expect(provisionalRow('item-1', NOW, engine)).toMatchObject({
+      cardId: 'local:VOCABULARY_WORD:item-1',
+      contentType: 'VOCABULARY_WORD',
+      contentId: 'item-1',
+      state: 'NEW',
+      dueAt: NOW,
+      reps: 0,
+      lastReviewedAt: null,
+    });
+  });
+
+  it('waits for the server card, a month at most, longer only with a review queued', () => {
+    const fresh = provisionalRow('item-1', NOW, engine);
+    const onServer = provisionalRow('item-2', NOW, engine);
+    const old = provisionalRow('item-3', NOW - 31 * DAY, engine);
+    const oldQueued = provisionalRow('item-4', NOW - 31 * DAY, engine);
+    const server = { ...onServer, cardId: 'srv-2' };
+
+    const kept = provisionalRowsToKeep(
+      [fresh, onServer, old, oldQueued, server],
+      [server],
+      new Set([oldQueued.cardId]),
+      NOW,
+    );
+
+    expect(kept.map(r => r.contentId)).toEqual(['item-1', 'item-4']);
   });
 });

@@ -14,9 +14,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 jest.mock('../api/srs', () => ({
   reviewCard: jest.fn(),
+  introduceCard: jest.fn(),
 }));
 
-import { reviewCard } from '../api/srs';
+import { introduceCard, reviewCard } from '../api/srs';
 import { reviewQueueStore } from './reviewQueueStore';
 import { authStore } from './authStore';
 import { ApiError } from '../api/client';
@@ -26,6 +27,7 @@ const OTHER = { id: 'user-2', email: 'x@y.z', roles: ['student'] };
 const offline = () => new ApiError({ message: 'offline', status: null, code: 'NETWORK_ERROR' });
 
 const mockReviewCard = reviewCard as jest.Mock;
+const mockIntroduceCard = introduceCard as jest.Mock;
 
 const CARD: SrsCard = {
   id: 'card-1',
@@ -50,6 +52,8 @@ beforeEach(() => {
   mockStorage.clear();
   mockReviewCard.mockReset();
   mockReviewCard.mockResolvedValue(CARD);
+  mockIntroduceCard.mockReset();
+  mockIntroduceCard.mockResolvedValue(CARD);
 });
 
 describe('reviewQueueStore.submit', () => {
@@ -170,5 +174,48 @@ describe('reviewQueueStore and whose answers they are', () => {
 
     expect(mockReviewCard).toHaveBeenCalledTimes(1);
     expect(mockReviewCard.mock.calls[0][0]).toBe('card-2');
+  });
+});
+
+describe('a card the phone made for a word added offline (1.8-158)', () => {
+  const LOCAL = 'local:VOCABULARY_WORD:item-1';
+
+  it('is introduced on the server first, then reviewed under the server’s id', async () => {
+    const card = await reviewQueueStore.submit(LOCAL, 'GOOD');
+
+    expect(mockIntroduceCard).toHaveBeenCalledWith('VOCABULARY_WORD', 'item-1');
+    expect(mockReviewCard.mock.calls[0][0]).toBe('card-1');
+    expect(card?.id).toBe('card-1');
+  });
+
+  it('is introduced once for every review of it waiting in the queue', async () => {
+    mockReviewCard.mockRejectedValue(offline());
+    await reviewQueueStore.submit(LOCAL, 'AGAIN');
+    await reviewQueueStore.submit(LOCAL, 'GOOD');
+    mockIntroduceCard.mockClear();
+
+    mockReviewCard.mockReset().mockResolvedValue(CARD);
+    await reviewQueueStore.flush();
+
+    expect(mockIntroduceCard).toHaveBeenCalledTimes(1);
+    expect(mockReviewCard.mock.calls.map(c => [c[0], c[1].rating])).toEqual([
+      ['card-1', 'AGAIN'],
+      ['card-1', 'GOOD'],
+    ]);
+    expect(reviewQueueStore.pendingCount).toBe(0);
+  });
+
+  it('keeps its review when the server cannot be reached to introduce it', async () => {
+    mockIntroduceCard.mockRejectedValue(offline());
+
+    const card = await reviewQueueStore.submit(LOCAL, 'GOOD');
+
+    expect(card).toBeNull();
+    expect(mockReviewCard).not.toHaveBeenCalled();
+    expect(await reviewQueueStore.pendingCardIds()).toEqual(new Set([LOCAL]));
+
+    mockIntroduceCard.mockResolvedValue(CARD);
+    await reviewQueueStore.flush();
+    expect(reviewQueueStore.pendingCount).toBe(0);
   });
 });

@@ -139,6 +139,9 @@ export function GlossarySheet({ visible, entry, capture, onClose }: GlossaryShee
       targetLanguage: source.targetLanguage,
       translationLanguage,
       surfaceForm,
+      // The glossary's word is a course item: the server takes that item, not a guess by the
+      // tapped form, and offline it goes into review on the phone at once (1.8-158).
+      vocabularyItemId: entry.id,
       ...(entry.translation ? { translation: entry.translation.text } : {}),
       ...(source.contextSentence ? { contextSentence: source.contextSentence } : {}),
       ...(source.sourceVariantId ? { sourceVariantId: source.sourceVariantId } : {}),

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getVocabularyList, formatTranslation, type VocabularyItemDisplay } from '../api/vocabulary';
-import { deleteMyWord, listMyWords, type PersonalWord } from '../api/personalVocabulary';
+import { formatTranslation, type VocabularyItemDisplay } from '../api/vocabulary';
+import { loadListSummary } from '../lib/vocabularyListSummary';
+import { deleteMyWord, type PersonalWord } from '../api/personalVocabulary';
+import { listMyWordsOrCopy } from '../lib/myWordsCopy';
 import { wordCaptureQueueStore } from '../store/wordCaptureQueueStore';
 import { removeMyWord, syncMyWords } from '../lib/myWordsSync';
 import { useTranslationLanguage } from './useAccountPrefs';
@@ -24,8 +26,8 @@ export interface ListMyWords {
  * bookmark that moves them. A course word's entry is looked up by its item id; one added
  * with no connection waits in the capture queue and shows as added meanwhile.
  *
- * Without a connection the first lookup fails and the bookmarks start empty — except for
- * the student's own words, which the list already marks.
+ * Without a connection the phone's copy of «My words» and the words still queued mark them
+ * (platform plan 91, 1.8-158); the language comes from the kept list or its deck.
  */
 export function useListMyWords(
   listId: string,
@@ -47,7 +49,7 @@ export function useListMyWords(
 
   useEffect(() => {
     let cancelled = false;
-    getVocabularyList(listId)
+    loadListSummary(listId)
       .then(list => !cancelled && setTargetLanguage(list.targetLanguage))
       .catch(() => undefined);
     return () => {
@@ -58,14 +60,23 @@ export function useListMyWords(
   useEffect(() => {
     if (!targetLanguage) return;
     let cancelled = false;
-    listMyWords({ translationLanguage, targetLanguage })
-      .then(words => {
+    // Offline the phone's copy answers, and words of this list added offline are marked too
+    // (1.8-158) — before, every bookmark read empty without a connection.
+    Promise.all([
+      listMyWordsOrCopy({ translationLanguage, targetLanguage }).catch(() => null),
+      wordCaptureQueueStore.queuedWords().catch(() => []),
+    ])
+      .then(([read, queued]) => {
         if (cancelled) return;
         const mine = new Set(items.map(i => i.itemId));
         setEntries(prev => {
           const next: Entries = new Map(prev);
-          for (const word of words) {
+          for (const word of read?.words ?? []) {
             if (mine.has(word.vocabularyItemId)) next.set(word.vocabularyItemId, word);
+          }
+          for (const word of queued) {
+            const id = word.vocabularyItemId;
+            if (id && mine.has(id) && !next.has(id)) next.set(id, null);
           }
           return next;
         });
@@ -93,6 +104,9 @@ export function useListMyWords(
         targetLanguage,
         translationLanguage,
         surfaceForm: item.word,
+        // The item itself: a course phrase is taken too, and offline the word goes into
+        // review on the phone at once (1.8-158). An own word in the list is the student's.
+        ...(item.personal ? {} : { vocabularyItemId: item.itemId }),
         ...(translation ? { translation } : {}),
       });
       if (outcome.kind === 'refused') return false;

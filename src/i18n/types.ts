@@ -879,6 +879,12 @@ export interface Translations {
     added: string;
     queued: string;
     refused: string;
+    /** Shown over the kept list when the server cannot be reached. */
+    offlineNote: string;
+    /** Section of words added offline, still on their way: '{count}'. */
+    queuedSection: string;
+    queuedHint: string;
+    needsNetwork: string;
   };
   /** Pronunciation under a text: what to show and the legend of each sign (platform plan 86). */
   /** The pronunciation session (platform plan 86, VoxOrd step 15). */
