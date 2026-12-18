@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Sound from 'react-native-sound';
+import { setPlaying } from '../services/recorder/playbackGate';
 
 Sound.setCategory('Playback');
 
@@ -23,6 +24,8 @@ Sound.setCategory('Playback');
 export interface Clip {
   id: string;
   url: string;
+  /** Playback speed; 1 by default. «Slowly» of a word alone is 0.75 (platform plan 91, F3б). */
+  speed?: number;
 }
 
 /** Whether a clip actually started. `'refused'` — it could not be loaded or there was no file. */
@@ -50,6 +53,8 @@ export interface SoundHandle {
   play(onEnd: (success: boolean) => void): void;
   stop(): void;
   release(): void;
+  /** Optional: a stand-in that cannot change speed plays at 1. */
+  setSpeed?(speed: number): void;
 }
 
 export type SoundFactory = (url: string, onLoad: (error: Error | null) => void) => SoundHandle;
@@ -62,6 +67,7 @@ const nativeSound: SoundFactory = (url, onLoad) => {
     play: onEnd => sound.play(onEnd),
     stop: () => sound.stop(),
     release: () => sound.release(),
+    setSpeed: speed => sound.setSpeed(speed),
   };
 };
 
@@ -76,6 +82,8 @@ export function createClipPlayer(makeSound: SoundFactory = nativeSound): ClipPla
   const set = (id: string | null) => {
     if (now === id) return;
     now = id;
+    // The microphone's «ear» is deaf while the phone plays (plan 91-pronunciation, phase 9, M2).
+    setPlaying('clip', id !== null);
     listeners.forEach(l => l());
   };
   const halt = () => {
@@ -160,6 +168,8 @@ export function createClipPlayer(makeSound: SoundFactory = nativeSound): ClipPla
           set(clip.id);
           if (i === 0) settle('played');
           handle?.play(success => (success ? done() : fail()));
+          // Android starts a paused player on `setSpeed`: set only once it plays (useNarration).
+          if (clip.speed !== undefined && clip.speed !== 1) handle?.setSpeed?.(clip.speed);
         };
         handle = makeSound(clip.url, error => {
           void Promise.resolve().then(() => loaded(error));

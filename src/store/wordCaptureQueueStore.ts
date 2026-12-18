@@ -6,6 +6,9 @@ import {
   type CaptureWordResponse,
 } from '../api/personalVocabulary';
 import { isOwnedBy, randomNonce, shouldRetry } from '../lib/reviewQueue';
+import { syncMyWords } from '../lib/myWordsSync';
+import { vocabularyImportRepository } from '../repositories/VocabularyImportRepository';
+import { vocabularyReplica } from '../services/vocabularyReplica';
 import { authStore } from './authStore';
 
 const storage = createAsyncStorage('voxord_word_capture_queue');
@@ -17,6 +20,17 @@ interface QueuedCapture {
   queuedAt: string;
   /** Who captured it — goes out only in that learner's session (see `QueuedReview.userId`). */
   userId?: string;
+}
+
+/** A word added offline, as the screens show it until the server has it. */
+export interface QueuedWord {
+  id: string;
+  surfaceForm: string;
+  targetLanguage: string;
+  translation: string | null;
+  contextSentence: string | null;
+  vocabularyItemId: string | null;
+  queuedAt: string;
 }
 
 export type CaptureOutcome =
@@ -59,6 +73,26 @@ class WordCaptureQueueStore {
     return this.queue.filter(entry => isOwnedBy(entry.userId, userId)).length;
   }
 
+  /**
+   * Words of the signed-in learner still waiting for the server, oldest first — shown beside
+   * the copy of «My words» offline (1.8-158).
+   */
+  async queuedWords(): Promise<QueuedWord[]> {
+    await this.load();
+    const userId = currentUserId();
+    return this.queue
+      .filter(entry => isOwnedBy(entry.userId, userId))
+      .map(entry => ({
+        id: entry.id,
+        surfaceForm: entry.request.surfaceForm,
+        targetLanguage: entry.request.targetLanguage,
+        translation: entry.request.translation ?? null,
+        contextSentence: entry.request.contextSentence ?? null,
+        vocabularyItemId: entry.request.vocabularyItemId ?? null,
+        queuedAt: entry.queuedAt,
+      }));
+  }
+
   async submit(request: CaptureWordRequest): Promise<CaptureOutcome> {
     await this.load();
     const userId = currentUserId();
@@ -84,6 +118,8 @@ class WordCaptureQueueStore {
 
     this.queue = [...this.queue, entry];
     await this.persist();
+    // A course word goes into review on the phone at once (1.8-158).
+    if (request.vocabularyItemId) await introduceOnPhone(request.vocabularyItemId);
     return { kind: 'queued' };
   }
 
@@ -119,8 +155,18 @@ class WordCaptureQueueStore {
 
     if (settled.length > 0) {
       const done = new Set(settled);
+      const languages = new Set(
+        this.queue.filter(q => delivered.has(q.id)).map(q => q.request.translationLanguage),
+      );
       this.queue = this.queue.filter(q => !done.has(q.id));
       await this.persist();
+      // A word that reached «My words» goes into review now, not the next time that screen is
+      // opened (platform plan 91, 1.8-158: words added offline never became cards).
+      for (const language of languages) {
+        await syncMyWords(language).catch(e =>
+          console.warn('[WordCaptureQueue] Putting delivered words into review failed:', e),
+        );
+      }
     }
     return delivered;
   }
@@ -141,6 +187,19 @@ class WordCaptureQueueStore {
 
   private notify(): void {
     this.listeners.forEach(l => l());
+  }
+}
+
+/**
+ * Review of a word added offline starts on the phone (1.8-158): a provisional card, drilled
+ * against the word's row — so only for a word some deck on the phone holds. Never fails the add.
+ */
+async function introduceOnPhone(vocabularyItemId: string): Promise<void> {
+  try {
+    if (!(await vocabularyImportRepository.hasWordForItem(vocabularyItemId))) return;
+    await vocabularyReplica.introduceLocally(vocabularyItemId);
+  } catch (e) {
+    console.warn('[WordCaptureQueue] Putting the word into review on the phone failed:', e);
   }
 }
 

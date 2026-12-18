@@ -55,6 +55,10 @@ export interface FeedbackPhoneme {
   /** ms from the start of the recording; null in older answers. */
   startMs: number | null;
   durationMs: number | null;
+  /** The syllable of the word the sound is in, 0-based; absent from older answers. */
+  syllable?: number;
+  /** The sound's card (`nb:kj`) when the server names the sound. */
+  atomRef?: string;
 }
 
 export interface FeedbackWord {
@@ -145,6 +149,8 @@ function parsePhonemes(raw: unknown): FeedbackPhoneme[] {
       accuracy: numberOrNull(entry.accuracy),
       startMs: numberOrNull(entry.startMs),
       durationMs: numberOrNull(entry.durationMs),
+      ...(typeof entry.syllable === 'number' ? { syllable: entry.syllable } : {}),
+      ...(isString(entry.atomRef) && entry.atomRef !== '' ? { atomRef: entry.atomRef } : {}),
     });
   }
   return out;

@@ -12,6 +12,9 @@ jest.mock('../repositories/SrsReplicaRepository', () => ({
     put: async (userId: string, row: ReplicaRow) => {
       mockRows.set(`${userId}:${row.cardId}`, row);
     },
+    delete: async (userId: string, cardId: string) => {
+      mockRows.delete(`${userId}:${cardId}`);
+    },
     replaceAll: async (userId: string, rows: ReplicaRow[], keep: Set<string>) => {
       for (const key of [...mockRows.keys()]) {
         const cardId = key.slice(userId.length + 1);
@@ -84,6 +87,84 @@ beforeEach(() => {
 });
 
 describe('vocabularyReplica', () => {
+  describe('a word added offline (1.8-158)', () => {
+    const seed = async (now: number, cards: ReturnType<typeof card>[] = []) => {
+      mockGetReplica.mockResolvedValue({
+        serverTime: new Date(now).toISOString(),
+        reviewedToday: 0,
+        dailyLimit: 200,
+        cards,
+      });
+      await vocabularyReplica.refresh();
+    };
+
+    it('is due on the phone at once', async () => {
+      const now = Date.now();
+      await seed(now);
+
+      expect(await vocabularyReplica.introduceLocally('item-new', now)).toBe(true);
+      const queue = await vocabularyReplica.dueQueue(now);
+
+      expect(queue?.cards.map(c => c.id)).toEqual(['local:VOCABULARY_WORD:item-new']);
+      expect(queue?.cards[0]).toMatchObject({ contentId: 'item-new', state: 'NEW' });
+    });
+
+    it('is not made twice, nor for a word the server already has a card for', async () => {
+      const now = Date.now();
+      await seed(now, [card('a', now + HOUR)]);
+
+      expect(await vocabularyReplica.introduceLocally('item-a', now)).toBe(false);
+      expect(await vocabularyReplica.introduceLocally('item-b', now)).toBe(true);
+      expect(await vocabularyReplica.introduceLocally('item-b', now)).toBe(false);
+    });
+
+    it('is not made before the copy was ever taken', async () => {
+      expect(await vocabularyReplica.introduceLocally('item-new')).toBe(false);
+      expect(mockRows.size).toBe(0);
+    });
+
+    it('survives a refresh until the server has the card, then gives way to it', async () => {
+      const now = Date.now();
+      await seed(now);
+      await vocabularyReplica.introduceLocally('item-new', now);
+
+      await seed(now);
+      expect(mockRows.has('user-1:local:VOCABULARY_WORD:item-new')).toBe(true);
+
+      await seed(now, [card('srv', now + HOUR, { contentId: 'item-new' })]);
+      expect(mockRows.has('user-1:local:VOCABULARY_WORD:item-new')).toBe(false);
+      expect(mockRows.has('user-1:srv')).toBe(true);
+    });
+
+    it('keeps its local numbers while its review is queued, the server card waiting', async () => {
+      const now = Date.now();
+      await seed(now);
+      await vocabularyReplica.introduceLocally('item-new', now);
+      await vocabularyReplica.recordReview('local:VOCABULARY_WORD:item-new', 'GOOD', new Date(now));
+
+      mockPending = new Set(['local:VOCABULARY_WORD:item-new']);
+      await seed(now, [card('srv', now - HOUR, { contentId: 'item-new' })]);
+
+      expect(mockRows.has('user-1:srv')).toBe(false);
+      expect(mockRows.get('user-1:local:VOCABULARY_WORD:item-new')?.reps).toBe(1);
+      // The queued review is counted against the day, the kept card is not a review.
+      expect(mockQuotas.get('user-1')?.reviewedToday).toBe(1);
+    });
+
+    it('is replaced by the server card a review comes back with', async () => {
+      const now = Date.now();
+      await seed(now);
+      await vocabularyReplica.introduceLocally('item-new', now);
+
+      await vocabularyReplica.recordServerCard(
+        card('srv', now + 24 * HOUR, { contentId: 'item-new' }) as never,
+      );
+
+      expect(mockRows.has('user-1:local:VOCABULARY_WORD:item-new')).toBe(false);
+      expect(mockRows.get('user-1:srv')?.contentId).toBe('item-new');
+    });
+  });
+
   it('has nothing to review from before the first refresh', async () => {
     expect(await vocabularyReplica.dueQueue()).toBeNull();
   });

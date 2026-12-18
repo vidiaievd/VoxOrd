@@ -126,6 +126,32 @@ class VocabularyImportRepository {
     return typeof id === 'number' ? id : null;
   }
 
+  /**
+   * What the phone knows of a list it holds as a deck — title, language and level, as the
+   * import took them from the list. Null when the list was never imported.
+   */
+  async findDeckForList(
+    platformListId: string,
+  ): Promise<{ title: string; languageCode: string; level: string | null } | null> {
+    const db = getDatabase();
+    const result = await db.execute(
+      'SELECT title, languageCode, level FROM decks WHERE platformListId = ? LIMIT 1;',
+      [platformListId],
+    );
+    const row = result.rows?.[0];
+    if (!row || typeof row.languageCode !== 'string') return null;
+    return {
+      title: typeof row.title === 'string' ? row.title : '',
+      languageCode: row.languageCode,
+      level: typeof row.level === 'string' ? row.level : null,
+    };
+  }
+
+  /** Whether a course word with this platform item id is on the phone, in any deck. */
+  async hasWordForItem(platformItemId: string): Promise<boolean> {
+    return (await this.findWordIdByItem(getDatabase(), platformItemId)) !== null;
+  }
+
   async findDeckIdForList(platformListId: string): Promise<number | null> {
     const db = getDatabase();
     const result = await db.execute(

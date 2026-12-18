@@ -78,6 +78,8 @@ export interface SoundSessionState {
   take: TakeResult | null;
   /** The recording of that take, when it was made on this screen. */
   recording: TakeRecording | null;
+  /** The session as it stood when that take was said — its step tells whether the word was framed. */
+  heardOn: SoundSession | null;
   /** A take that did not count; the same step is still in front of the learner. */
   notice: TakeNotice | null;
   refusal: SoundRefusal | null;
@@ -97,6 +99,7 @@ const INITIAL: SoundSessionState = {
   instruction: null,
   take: null,
   recording: null,
+  heardOn: null,
   notice: null,
   refusal: null,
   result: null,
@@ -180,6 +183,7 @@ const defaultApi: SoundSessionApi = {
 function extensionOf(mimeType: string): string {
   if (mimeType.includes('webm')) return 'webm';
   if (mimeType.includes('ogg')) return 'ogg';
+  // a fake-microphone take (dev build) is declared as mp4 (see AudioRecorderModule.kt)
   return 'm4a';
 }
 
@@ -258,6 +262,7 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
         againStatus: null,
         take: null,
         recording: null,
+        heardOn: null,
         notice: null,
         refusal: null,
       };
@@ -384,6 +389,7 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
           session: take.session,
           take,
           recording: recordingOf(capture, settled, word),
+          heardOn: session,
           phase: 'verdict',
         });
       } finally {
@@ -401,12 +407,12 @@ export function useSoundSession({ language, locale, api = defaultApi }: UseSound
     if (busy.current || session === null || state.phase !== 'verdict') return;
     api.dropVerdict().catch(() => undefined);
     if (session.phase === 'done' || state.take?.outcome === 'stopped') {
-      patch({ phase: 'ending', take: null, recording: null });
+      patch({ phase: 'ending', take: null, recording: null, heardOn: null });
       return;
     }
     busy.current = true;
     try {
-      await showStep(session.attemptId, { take: null, recording: null });
+      await showStep(session.attemptId, { take: null, recording: null, heardOn: null });
     } finally {
       busy.current = false;
     }

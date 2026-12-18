@@ -62,6 +62,12 @@ export interface RecorderPort {
   meter(on: boolean): void;
   /** The loudness right now, 0..1. Zero when nothing is listening. */
   level(): number;
+  /**
+   * The loudness right now in dBFS (`20·log10(amp/32767)` of the peak meter), or null when the meter
+   * gave nothing — the recorder's first reading is 0, and so is a silent room (plan 91, phase 9, M2).
+   */
+  loudness(): number | null;
+
   /** The last `METER_BANDS` levels, oldest first — the meter's bars. */
   levels(): number[];
   /** Start a take. Resolves `noDevice` when the microphone could not be had after all. */

@@ -20,11 +20,17 @@ import {
   type TrainerWords,
 } from '../../api/pronunciationTrainer';
 import { checkSentence } from '../../api/sentenceCheck';
-import { DualWave, type WaveTrack } from '../../components/pronunciation/DualWave';
+import type { WaveTrack } from '../../components/pronunciation/DualWave';
+import { WordView } from '../../components/pronunciation/WordView';
+import { TheoryButton } from '../../components/pronunciation/TheoryButton';
+import { useTheory } from '../../components/pronunciation/TheoryModal';
+import { teachesTheory } from '../../lib/pronunciationTheory/theory';
+import { SoundCardModal } from '../SoundSessionScreen/SoundCardModal';
 import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
 import { tokenize } from '../../kernel/text';
-import { AUTO_STOP_POLL_MS, createAutoStop } from '../../lib/pronunciationTrainer/autoStop';
+import { AUTO_STOP_POLL_MS, createAutoStop, WORD_TIMING } from '../../lib/pronunciationTrainer/autoStop';
+import { useRoomEar } from '../../hooks/useRoomEar';
 import {
   heardWord,
   referenceMarks,
@@ -113,6 +119,9 @@ export interface PronunciationTrainerProps {
   prompts: { id: string; text: string }[];
   /** A fresh microphone; the session's own recorder is not shared. */
   createPort: () => RecorderPort;
+  /** For tests: the port the room's «ear» listens through. */
+  createEarPort?: () => RecorderPort;
+  canListen?: () => Promise<boolean>;
   onClose: () => void;
   /** For tests. */
   cache?: TrainerCache;
@@ -126,6 +135,8 @@ export function PronunciationTrainer({
   attemptId,
   prompts,
   createPort,
+  createEarPort,
+  canListen,
   onClose,
   cache = defaultCache,
   sound,
@@ -147,8 +158,13 @@ export function PronunciationTrainer({
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
+  const [cardAtomId, setCardAtomId] = useState<string | null>(null);
+  const theory = useTheory(setCardAtomId);
+  const openSound = (atomId: string) => (theory.names(atomId) ? theory.open({ atomId, withCard: true }) : setCardAtomId(atomId));
   const player = useWavePlayer(sound);
   const port = useRef<RecorderPort | null>(null);
+  // The room between tries: the next try is judged against it (plan 91, phase 9, M2).
+  const ear = useRoomEar({ listening: phase === 'idle', createPort: createEarPort, canListen });
   const live = useRef(true);
   /** A try is being finished — the automatic stop and the button must not both send it. */
   const stopping = useRef(false);
@@ -348,19 +364,19 @@ export function PronunciationTrainer({
   // The automatic stop listens while a try records.
   useEffect(() => {
     if (phase !== 'rec') return;
-    const auto = createAutoStop();
     const began = Date.now();
+    const auto = createAutoStop(WORD_TIMING, ear.heard(began));
     const timer = setInterval(() => {
       const active = port.current;
       if (active === null) return;
-      const verdict = auto.feed(active.level(), Date.now() - began);
+      const verdict = auto.feed(active.loudness(), Date.now() - began);
       if (verdict === 'go') return;
       clearInterval(timer);
       if (verdict === 'stop') onAuto.current.stop();
       else onAuto.current.silent();
     }, AUTO_STOP_POLL_MS);
     return () => clearInterval(timer);
-  }, [phase]);
+  }, [phase, ear]);
 
   /* ── The waves ─────────────────────────────────────────────────────── */
 
@@ -458,7 +474,7 @@ export function PronunciationTrainer({
 
         {refTrack || tryTrack ? (
           <>
-            <DualWave
+            <WordView
               reference={refTrack}
               attempt={tryTrack}
               scaleMs={scaleMs}
@@ -466,6 +482,7 @@ export function PronunciationTrainer({
               position={player.position}
               onPlay={playWave}
               disabled={recording || working}
+              onOpenSound={openSound}
             />
             <Text style={styles.hint}>{t('exerciseRunner.readAloud.trainer.tapHint')}</Text>
           </>
@@ -528,6 +545,7 @@ export function PronunciationTrainer({
             <Text style={styles.stepText}>✕</Text>
           </Pressable>
           <Text style={styles.title}>{t('exerciseRunner.readAloud.trainer.title')}</Text>
+          {load.state === 'ready' && teachesTheory(load.data.language) ? <TheoryButton /> : null}
         </View>
         <View style={styles.flex}>{body}</View>
         {words.length > 1 ? (
@@ -552,6 +570,12 @@ export function PronunciationTrainer({
             </Pressable>
           </View>
         ) : null}
+        {theory.element}
+        <SoundCardModal
+          atomId={cardAtomId}
+          backLabel={t('exerciseRunner.readAloud.trainer.title')}
+          onClose={() => setCardAtomId(null)}
+        />
       </View>
     </Modal>
   );

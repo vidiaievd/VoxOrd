@@ -25,6 +25,8 @@ import { ProsodyLegend } from '../../components/prosody/ProsodyLegend';
 import { useLessonProsody, useProsodySettings, wantsProsody } from '../../hooks/useProsody';
 import { hasPhraseMarks } from '../../lib/prosody/phraseMarks';
 import { ReaderCaptureContext, type ReaderCapture } from './captureContext';
+import { TheoryButton } from '../../components/pronunciation/TheoryButton';
+import { teachesTheory } from '../../lib/pronunciationTheory/theory';
 
 interface LessonReaderScreenProps {
   lessonId: string;
@@ -182,6 +184,12 @@ export function LessonReaderScreen({
             : undefined
         }
       />
+
+      {teachesTheory(data?.targetLanguage) ? (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 6 }}>
+          <TheoryButton />
+        </View>
+      ) : null}
 
       {status === 'loading' && (
         <View style={centered}>

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../api/client';
 import { getSoundCard, type SoundCard } from '../../api/soundSession';
 import { Button, Overline, SubScreen } from '../../components/ui';
+import { TheoryButton } from '../../components/pronunciation/TheoryButton';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { radii } from '../../theme/spacing';
@@ -91,6 +92,7 @@ export function SoundCardScreen({ atomId, onBack, onTrain, backLabel }: SoundCar
           ),
         )}
         {card.ukNote !== null ? <Text style={secondary}>{card.ukNote}</Text> : null}
+        <TheoryButton atomId={card.atomId} named />
         {card.carrierWords.length > 0 ? (
           <View style={{ gap: 4 }}>
             <Overline>{t('soundSession.card.carriers')}</Overline>

@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import type { FeedbackWord } from '../../api/precheck';
 import type { TakeEnvelope } from '../../api/soundSession';
 import type { TakeRecording } from '../../hooks/useSoundSession';
-import { DualWave, type WaveTrack } from '../../components/pronunciation/DualWave';
+import type { WaveTrack } from '../../components/pronunciation/DualWave';
+import { WordView } from '../../components/pronunciation/WordView';
+import { useTheory } from '../../components/pronunciation/TheoryModal';
+import { SoundCardModal } from './SoundCardModal';
 import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -45,6 +48,10 @@ export function TakeComparison({ recording, reference, words, envelope = null, s
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const player = useWavePlayer(sound);
+  const [cardAtomId, setCardAtomId] = useState<string | null>(null);
+  // A tile opens the theory of its sound with the card a tap away; a sound the theory does not name, its card.
+  const theory = useTheory(setCardAtomId);
+  const openSound = (atomId: string) => (theory.names(atomId) ? theory.open({ atomId, withCard: true }) : setCardAtomId(atomId));
 
   const mine = recording !== null && recording.totalMs > 0 ? recording : null;
   if (reference === null && mine === null) return null;
@@ -93,17 +100,24 @@ export function TakeComparison({ recording, reference, words, envelope = null, s
 
   return (
     <View style={{ gap: 6 }} testID="take-comparison">
-      <DualWave
+      <WordView
         reference={refTrack}
         attempt={tryTrack}
         scaleMs={scaleMs}
         playing={player.key}
         position={player.position}
         onPlay={playWave}
+        onOpenSound={openSound}
       />
+      {theory.element}
       <Text style={[typography.meta, { color: colors.neutral500 }]}>
         {t('soundSession.compare.hint')}
       </Text>
+      <SoundCardModal
+        atomId={cardAtomId}
+        backLabel={t('soundSession.compare.reference')}
+        onClose={() => setCardAtomId(null)}
+      />
     </View>
   );
 }

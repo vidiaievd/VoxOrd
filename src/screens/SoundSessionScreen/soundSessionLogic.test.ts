@@ -9,9 +9,14 @@ import {
   isSoundAtomId,
   lowBudget,
   pairNow,
+  isLengthPair,
+  isSaidAlone,
   promptOf,
   renewalDate,
+  shortWord,
+  speedIsLesson,
   spentUntil,
+  tonePair,
   toneKeyOf,
 } from './soundSessionLogic';
 
@@ -23,6 +28,7 @@ const drill = (element: Extract<SessionStep, { phase: 'drill' }>['element'], say
   element,
   say,
   sentence: 'Nå sier jeg x igjen.',
+  framed: element.kind !== 'phrase',
   fails: 0,
 });
 
@@ -66,8 +72,42 @@ describe('soundSessionLogic', () => {
     expect(promptOf(drill({ kind: 'pair', words: ['a', 'b'], judged: [] }, 'a'))).toEqual({ key: 'sayPair', target: 'a  /  b' });
     expect(promptOf(drill({ kind: 'phrase', text: 'Hei' }))).toEqual({ key: 'sayPhrase', target: 'Hei' });
     expect(
-      promptOf({ phase: 'diagnostic', atomId: 'nb:y', family: 'y', index: 0, total: 8, word: 'by', sentence: 's' }),
+      promptOf({ phase: 'diagnostic', atomId: 'nb:y', family: 'y', index: 0, total: 8, word: 'by', sentence: 's', framed: true }),
     ).toEqual({ key: 'sayWord', target: 'by' });
+  });
+
+  it('asks a length pair for its long word only, a toneme pair for both (F2)', () => {
+    const length = drill({ kind: 'pair', words: ['tak', 'takk'], judged: [0] }, 'tak');
+    const tone = drill({ kind: 'pair', words: ['fisken', 'fiske'], judged: [0, 1] }, 'fisken');
+    expect(isLengthPair(length)).toBe(true);
+    expect(promptOf(length)).toEqual({ key: 'sayLong', target: 'tak' });
+    expect(shortWord(length)).toBe('takk');
+    expect(tonePair(length)).toBeNull();
+    expect(pairNow(length)).toBeNull();
+    expect(isLengthPair(tone)).toBe(false);
+    expect(tonePair(tone)).toEqual(['fisken', 'fiske']);
+    expect(shortWord(tone)).toBeNull();
+    expect(pairNow(tone)).toBe('fisken');
+  });
+
+  it('says a word alone from the engine\'s `framed`, and offers «Slowly» except where speed is the lesson (F1, F3б)', () => {
+    const alone = { ...drill({ kind: 'word', word: 'kino' }, 'kino'), framed: false };
+    expect(isFramed(alone)).toBe(false);
+    expect(isSaidAlone(alone)).toBe(true);
+    expect(isSaidAlone(drill({ kind: 'phrase', text: 'x' }))).toBe(false);
+    expect(isSaidAlone(drill({ kind: 'word', word: 'x' }, 'x'))).toBe(false);
+    expect(speedIsLesson({ ...alone, family: 'vowel_length' })).toBe(true);
+    expect(speedIsLesson({ ...alone, family: 'tone' })).toBe(true);
+    expect(speedIsLesson(alone)).toBe(false);
+  });
+
+  it('«not heard» speaks of the word, not a phrase, when the word was said alone (1.8-155)', () => {
+    const v = { measured: false, passed: null, key: null, unmeasured: 'not_heard' } as const;
+    expect(whyLine(v)).toBe('not_heard');
+    expect(whyLine(v, true)).toBe('not_heard');
+    expect(whyLine(v, false)).toBe('not_heard_alone');
+    expect(whyLine({ ...v, unmeasured: 'quiet' }, false)).toBe('quiet');
+    expect(whyLine({ measured: true, passed: true, key: null, unmeasured: null }, false)).toBeNull();
   });
 
   it('frames words and pairs, not phrases; knows which half of a pair is up', () => {

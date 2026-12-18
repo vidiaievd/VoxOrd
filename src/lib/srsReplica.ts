@@ -221,3 +221,89 @@ export function countReview(quota: ReplicaQuota, reviewedAt: number): ReplicaQuo
     day,
   };
 }
+
+/**
+ * A card the phone made itself for a word added with no connection (platform plan 91,
+ * 1.8-158): `local:<contentType>:<contentId>`. It lives in the copy until the server's card for
+ * the same content arrives; a review of it is queued under this id and the queue asks the
+ * server for the real card (`POST /srs/cards/introduce`, idempotent) before sending it.
+ */
+const PROVISIONAL_PREFIX = 'local:';
+
+export function provisionalCardId(contentType: SrsContentType, contentId: string): string {
+  // Any type gives an id, so a server card of any type finds its (absent) provisional twin.
+  return `${PROVISIONAL_PREFIX}${contentType}:${contentId}`;
+}
+
+export function isProvisionalCardId(cardId: string): boolean {
+  return cardId.startsWith(PROVISIONAL_PREFIX);
+}
+
+/**
+ * The word a provisional id stands for; null for a server card's id. Only words are made on
+ * the phone — an exercise's card comes from its graded attempt, on the server.
+ */
+export function parseProvisionalCardId(
+  cardId: string,
+): { contentType: 'VOCABULARY_WORD'; contentId: string } | null {
+  const prefix = `${PROVISIONAL_PREFIX}VOCABULARY_WORD:`;
+  if (!cardId.startsWith(prefix) || cardId.length === prefix.length) return null;
+  return { contentType: 'VOCABULARY_WORD', contentId: cardId.slice(prefix.length) };
+}
+
+/** A new word card, due at `now` — what `introduce` gives on the server with the day's room. */
+export function provisionalRow(
+  vocabularyItemId: string,
+  now: number,
+  engine: SrsEngine,
+): ReplicaRow {
+  const card = engine.introduce(now);
+  const at = new Date(now).toISOString();
+  return {
+    cardId: provisionalCardId('VOCABULARY_WORD', vocabularyItemId),
+    contentType: 'VOCABULARY_WORD',
+    contentId: vocabularyItemId,
+    state: card.state,
+    stability: card.stability,
+    difficulty: card.difficulty,
+    dueAt: now,
+    elapsedDays: card.elapsedDays,
+    scheduledDays: card.scheduledDays,
+    learningSteps: card.learningSteps,
+    reps: card.reps,
+    lapses: card.lapses,
+    lastReviewedAt: null,
+    createdAt: at,
+    updatedAt: at,
+  };
+}
+
+/** Same content, whatever the card's id — a provisional card and the server's are one card. */
+export function contentKey(row: Pick<ReplicaRow, 'contentType' | 'contentId'>): string {
+  return `${row.contentType}:${row.contentId}`;
+}
+
+/** How long a provisional card waits for the server's: the phone's longest session (ADR-012). */
+export const PROVISIONAL_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Which provisional rows survive a refresh: those whose content the server has no card for
+ * yet, no older than `PROVISIONAL_MAX_AGE_MS`, plus any whose review is still queued — those
+ * keep their local numbers until it lands, as server cards in that state do, and the server's
+ * card for the same content waits for the next refresh.
+ */
+export function provisionalRowsToKeep(
+  local: ReplicaRow[],
+  serverRows: ReplicaRow[],
+  pendingCardIds: Set<string>,
+  now: number,
+): ReplicaRow[] {
+  const onServer = new Set(serverRows.map(contentKey));
+  return local.filter(row => {
+    if (!isProvisionalCardId(row.cardId)) return false;
+    if (pendingCardIds.has(row.cardId)) return true;
+    if (onServer.has(contentKey(row))) return false;
+    const created = Date.parse(row.createdAt);
+    return Number.isNaN(created) || now - created <= PROVISIONAL_MAX_AGE_MS;
+  });
+}

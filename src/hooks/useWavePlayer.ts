@@ -3,6 +3,7 @@ import { Animated, Easing } from 'react-native';
 import Sound from 'react-native-sound';
 import { cursorAt } from '../lib/pronunciationTrainer/waves';
 import { nativeCutter, type StretchCutter } from '../services/audioSlice';
+import { setPlaying } from '../services/recorder/playbackGate';
 
 Sound.setCategory('Playback');
 
@@ -111,6 +112,14 @@ export function useWavePlayer(
   }, [halt, position]);
 
   useEffect(() => stop, [stop]);
+
+  // A wave sounding (or loading) is the app making a sound: the microphone's «ear» keeps out of it.
+  const source = useRef(`wave-${Math.random().toString(36).slice(2)}`);
+  useEffect(() => {
+    const id = source.current;
+    setPlaying(id, key !== null);
+    return () => setPlaying(id, false);
+  }, [key]);
 
   /** Load and play one request; `mine` — the play it belongs to (a newer one wins). */
   const playSound = useCallback(

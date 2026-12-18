@@ -14,7 +14,7 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { SessionHeader } from '../../components/practice';
-import { Button, Icon, Overline, Skeleton, Tag } from '../../components/ui';
+import { Button, Icon, Overline, Skeleton, Tag, useToast } from '../../components/ui';
 import { useTranslation } from '../../i18n';
 import { useTranslationLanguage } from '../../hooks/useAccountPrefs';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -26,7 +26,9 @@ import {
   type PersonalWord,
 } from '../../api/personalVocabulary';
 import { removeMyWord, syncMyWords } from '../../lib/myWordsSync';
-import { wordCaptureQueueStore } from '../../store/wordCaptureQueueStore';
+import { readMyWordsCopy } from '../../lib/myWordsCopy';
+import { isServerOutOfReach } from '../../api/isNetworkError';
+import { wordCaptureQueueStore, type QueuedWord } from '../../store/wordCaptureQueueStore';
 
 interface MyWordsScreenProps {
   onBack: () => void;
@@ -34,7 +36,8 @@ interface MyWordsScreenProps {
 
 type Load =
   | { status: 'loading' }
-  | { status: 'loaded'; words: PersonalWord[] }
+  /** `offline`: the phone's copy, with the words added since in `queued` (1.8-158). */
+  | { status: 'loaded'; words: PersonalWord[]; offline: boolean; queued: QueuedWord[] }
   | { status: 'error'; message: string };
 
 /**
@@ -47,6 +50,7 @@ export function MyWordsScreen({ onBack }: MyWordsScreenProps) {
   const { colors, typography } = useTheme();
   const translationLanguage = useTranslationLanguage();
   const { show } = useModal();
+  const toast = useToast();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
 
@@ -55,8 +59,18 @@ export function MyWordsScreen({ onBack }: MyWordsScreenProps) {
       // Words tapped offline first, so they are in the list that comes back.
       await wordCaptureQueueStore.flush().catch(() => undefined);
       const result = await syncMyWords(translationLanguage);
-      setLoad({ status: 'loaded', words: result.words });
+      const queued = await wordCaptureQueueStore.queuedWords().catch(() => []);
+      setLoad({ status: 'loaded', words: result.words, offline: false, queued });
     } catch (e) {
+      // Offline the kept list answers, with the words added since (platform plan 91, 1.8-158).
+      const copy = isServerOutOfReach(e)
+        ? await readMyWordsCopy(translationLanguage).catch(() => null)
+        : null;
+      const queued = await wordCaptureQueueStore.queuedWords().catch(() => []);
+      if (copy || (isServerOutOfReach(e) && queued.length > 0)) {
+        setLoad({ status: 'loaded', words: copy ?? [], offline: true, queued });
+        return;
+      }
       setLoad({
         status: 'error',
         message: e instanceof Error ? e.message : String(e),
@@ -85,11 +99,14 @@ export function MyWordsScreen({ onBack }: MyWordsScreenProps) {
         onConfirm: () => {
           removeMyWord(word, () => deleteMyWord(word.entryId))
             .then(reload)
-            .catch(() => undefined);
+            .catch(e => {
+              // Taking a word out needs the server; say so rather than do nothing.
+              if (isServerOutOfReach(e)) toast.show(t('myWords.needsNetwork'));
+            });
         },
       });
     },
-    [show, t, reload],
+    [show, t, reload, toast],
   );
 
   const [searching, setSearching] = useState(false);
@@ -97,6 +114,13 @@ export function MyWordsScreen({ onBack }: MyWordsScreenProps) {
 
   const needle = query.trim().toLowerCase();
   const words = load.status === 'loaded' ? load.words : [];
+  const offline = load.status === 'loaded' && load.offline;
+  const queued = (load.status === 'loaded' ? load.queued : []).filter(
+    w =>
+      !needle ||
+      w.surfaceForm.toLowerCase().includes(needle) ||
+      (w.translation ?? '').toLowerCase().includes(needle),
+  );
   const matches = (w: PersonalWord) =>
     !needle ||
     w.word.toLowerCase().includes(needle) ||
@@ -186,7 +210,45 @@ export function MyWordsScreen({ onBack }: MyWordsScreenProps) {
               />
             }
           >
-            {words.length === 0 && (
+            {offline && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icon name="CloudSlash" size={14} color={colors.neutral400} />
+                <Text style={{ fontSize: 13, color: colors.neutral400 }}>
+                  {t('myWords.offlineNote')}
+                </Text>
+              </View>
+            )}
+
+            {queued.length > 0 && (
+              <>
+                <View style={{ marginTop: 8 }}>
+                  <Overline>{t('myWords.queuedSection', { count: queued.length })}</Overline>
+                </View>
+                {queued.map(word => (
+                  <View
+                    key={word.id}
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderRadius: radii.card,
+                      padding: 14,
+                      gap: 4,
+                    }}
+                  >
+                    <Text style={{ fontSize: 17, color: colors.text }}>{word.surfaceForm}</Text>
+                    {word.translation && (
+                      <Text style={{ fontSize: 15, color: colors.neutral200 }}>
+                        {word.translation}
+                      </Text>
+                    )}
+                  </View>
+                ))}
+                <Text style={{ fontSize: 12, color: colors.neutral500 }}>
+                  {t('myWords.queuedHint')}
+                </Text>
+              </>
+            )}
+
+            {words.length === 0 && queued.length === 0 && (
               <View style={{ alignItems: 'center', paddingVertical: 56, gap: 8 }}>
                 <Icon name="BookmarkSimple" size={32} color={colors.neutral500} />
                 <Text style={{ fontSize: 17, fontWeight: '500', color: colors.text }}>
@@ -200,7 +262,8 @@ export function MyWordsScreen({ onBack }: MyWordsScreenProps) {
               </View>
             )}
 
-            {words.length > 0 && pending.length + translated.length === 0 && (
+            {words.length + (load.status === 'loaded' ? load.queued.length : 0) > 0 &&
+              pending.length + translated.length + queued.length === 0 && (
               <Text
                 style={[
                   typography.body,

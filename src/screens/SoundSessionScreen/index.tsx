@@ -8,6 +8,7 @@ import { useSoundSession, type TakeNotice } from '../../hooks/useSoundSession';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { radii } from '../../theme/spacing';
+import { TheoryButton } from '../../components/pronunciation/TheoryButton';
 import { ClipButtons } from './ClipButtons';
 import { useWordClips, useWordReference } from './useWordClips';
 import { TakeComparison } from './TakeComparison';
@@ -16,18 +17,23 @@ import { ToneSyllablesChart } from './ToneSyllablesChart';
 import {
   eventLine,
   isFramed,
+  isSaidAlone,
   lowBudget,
   pairNow,
   promptOf,
   renewalDate,
+  shortWord,
+  speedIsLesson,
   spentUntil,
   takeWord,
+  tonePair,
   toneKeyOf,
   whyLine,
   betweenTonesLine,
   wordSkipped,
 } from './soundSessionLogic';
 import { useSoundNames } from './useSoundNames';
+import { syllableCount, syllablesOfWord } from '../../lib/pronunciationTrainer/syllables';
 import { TakeButton } from './TakeButton';
 
 /** Only Norwegian is taught so far (plan 86 §0). */
@@ -54,7 +60,11 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
   const { session } = s;
   // «Слово» only for the word of this take: on a pair the other side is not said now (1.8-115).
   const said = takeWord(session?.step ?? null);
-  const wordClips = useWordClips(session?.attemptId ?? null, said === null ? [] : [said]);
+  // A step said alone has the word alone as its clip already (plan 91, Ф5 / F1).
+  const wordClips = useWordClips(
+    session?.attemptId ?? null,
+    said === null || session?.step?.framed === false ? [] : [said],
+  );
   const recorder = useTakeRecorder({ onCapture: c => s.sendTake(c) });
 
   const card = {
@@ -206,7 +216,12 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
       {(s.phase === 'step' || s.phase === 'sending') && session.step !== null ? (
         <View style={card}>
           <StepPrompt session={session} />
-          <ClipButtons clips={s.clips} wordClips={wordClips} />
+          <ClipButtons
+            clips={s.clips}
+            wordClips={wordClips}
+            slowAllowed={!speedIsLesson(session.step)}
+            framed={session.step.framed}
+          />
           {s.instruction !== null ? (
             <View style={{ gap: 6 }}>
               <Overline>{t('soundSession.step.howTo')}</Overline>
@@ -232,6 +247,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
               ) : null}
             </View>
           ) : null}
+          <TheoryButton atomId={s.instruction?.atomId ?? session.step.atomId} />
           {noticeText(s.notice) !== null ? (
             <Text accessibilityRole="alert" style={strong}>
               {noticeText(s.notice)}
@@ -246,6 +262,7 @@ export function SoundSessionScreen({ atomId, onBack, onOpenCard }: SoundSessionS
           take={s.take}
           attemptId={session.attemptId}
           recording={s.recording}
+          framed={s.heardOn?.step?.framed ?? true}
           last={session.phase === 'done' || s.take.outcome === 'stopped'}
           onNext={() => {
             void s.next();
@@ -344,27 +361,67 @@ function StepPrompt({ session }: { session: SoundSession }) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const step = session.step;
+  // The word cut into syllables as written, once the word alone says how many it has (plan 91, Ф4 / F3б).
+  const said = takeWord(step);
+  const aloneRef = useWordReference(session.attemptId, said);
   if (step === null) return null;
   const { key, target } = promptOf(step);
   const half = pairNow(step);
+  const tones = tonePair(step);
+  const short = shortWord(step);
+  const count = aloneRef === null ? null : syllableCount(aloneRef.sounds);
+  const syllables =
+    said !== null && count !== null && !(step.phase === 'drill' && step.element.kind === 'pair')
+      ? syllablesOfWord(said, count)
+      : null;
   return (
     <View style={{ gap: 8 }}>
       <Overline>
         {key === 'sayWord'
           ? t('soundSession.step.sayWord')
+          : key === 'sayLong'
+          ? t('soundSession.step.sayLong')
           : key === 'sayPair'
           ? t('soundSession.step.sayPair')
           : t('soundSession.step.sayPhrase')}
       </Overline>
-      <Text style={[typography.h1, { color: colors.text }]}>{target}</Text>
+      {tones !== null ? (
+        <View style={{ flexDirection: 'row', gap: 24 }} testID="tone-pair">
+          {tones.map((word, i) => (
+            <View key={word}>
+              <Text style={[typography.h1, { color: colors.text }]}>{word}</Text>
+              <Text style={[typography.meta, { color: colors.neutral500 }]}>
+                {i === 0 ? t('soundSession.step.tone1') : t('soundSession.step.tone2')}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text style={[typography.h1, { color: colors.text }]}>{target}</Text>
+      )}
+      {syllables !== null ? (
+        <Text testID="step-syllables" style={[typography.body, { color: colors.neutral400 }]}>
+          {syllables.join(' · ')}
+        </Text>
+      ) : null}
+      {short !== null ? (
+        <Text testID="short-word" style={[typography.secondary, { color: colors.neutral400 }]}>
+          {t('soundSession.step.shortForCompare', { word: short })}
+        </Text>
+      ) : null}
       {half !== null ? (
         <Text style={[typography.body, { color: colors.text }]}>
           {t('soundSession.step.sayPairNow', { word: half })}
         </Text>
       ) : null}
+      {/* The sound is said in the word alone, the toneme in its phrase — the screen says which (F1). */}
       {isFramed(step) ? (
-        <Text style={[typography.secondary, { color: colors.neutral400 }]}>
+        <Text testID="step-frame" style={[typography.secondary, { color: colors.neutral400 }]}>
           {t('soundSession.step.frame')}: {step.sentence}
+        </Text>
+      ) : isSaidAlone(step) ? (
+        <Text testID="step-alone" style={[typography.secondary, { color: colors.neutral400 }]}>
+          {t('soundSession.step.alone')}
         </Text>
       ) : null}
     </View>
@@ -375,12 +432,15 @@ function VerdictCard({
   take,
   attemptId,
   recording,
+  framed,
   last,
   onNext,
 }: {
   take: TakeResult;
   attemptId: string;
   recording: TakeRecording | null;
+  /** The take was of a step in the carrier frame; false — the word alone, so «not heard» speaks of the word. */
+  framed: boolean;
   last: boolean;
   onNext: () => void;
 }) {
@@ -406,7 +466,7 @@ function VerdictCard({
       ? t('soundSession.verdict.tone.unsure')
       : null;
   // Why nothing was measured (platform plan 91, 1.8-123); a melody between the tonemes has its tone line.
-  const why = toneText === null ? whyLine(v) : null;
+  const why = toneText === null ? whyLine(v, framed) : null;
   const whyText =
     why === 'quiet'
       ? t('soundSession.verdict.why.quiet')
@@ -414,6 +474,8 @@ function VerdictCard({
       ? t('soundSession.verdict.why.unreadable')
       : why === 'not_heard'
       ? t('soundSession.verdict.why.not_heard')
+      : why === 'not_heard_alone'
+      ? t('soundSession.verdict.why.not_heard_alone')
       : why === 'melody_unclear'
       ? t('soundSession.verdict.why.melody_unclear')
       : betweenTonesLine(v, toneText !== null)

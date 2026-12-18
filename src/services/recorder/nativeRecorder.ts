@@ -30,6 +30,28 @@ interface AudioRecorderNative {
 const native: AudioRecorderNative | undefined = NativeModules.AudioRecorder;
 
 /**
+ * Whether the microphone may be opened without asking — the permission is already granted. The
+ * pronunciation screens listen to the room between takes only then: no dialog before «Record»
+ * (plan 91, phase 9, M2). Asked before any port is made, so a refusal leaves nothing to clean up.
+ */
+export async function canListenUnasked(): Promise<boolean> {
+  if (!native || Platform.OS !== 'android') return false;
+  try {
+    return await PermissionsAndroid.check(
+      PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** `getMaxAmplitude` as dBFS; the first reading and a silent room are 0 — no reading (null). */
+export function dbfsOf(amplitude: unknown): number | null {
+  if (typeof amplitude !== 'number' || !(amplitude > 0)) return null;
+  return 20 * Math.log10(Math.min(amplitude, 32767) / 32767);
+}
+
+/**
  * The phone's microphone for `read_aloud` — Android only, as speech recognition is (Q3-A).
  *
  * Without the native module — iOS, or a build that predates it — every `open` answers
@@ -42,6 +64,8 @@ const native: AudioRecorderNative | undefined = NativeModules.AudioRecorder;
 export function createNativeRecorder(): RecorderPort {
   let opened = false;
   let current = 0;
+  /** The peak meter in dBFS; null — no reading. */
+  let currentDb: number | null = null;
   let history = flatLevels();
   const listeners = new Set<(reason: InterruptReason) => void>();
   const subscriptions: { remove: () => void }[] = [];
@@ -51,10 +75,14 @@ export function createNativeRecorder(): RecorderPort {
   if (native) {
     const emitter = new NativeEventEmitter(native as never);
     subscriptions.push(
-      emitter.addListener('AudioRecorder.level', (e: { value?: number }) => {
-        current = typeof e.value === 'number' ? e.value : 0;
-        history = [...history.slice(1), current];
-      }),
+      emitter.addListener(
+        'AudioRecorder.level',
+        (e: { value?: number; amplitude?: number }) => {
+          current = typeof e.value === 'number' ? e.value : 0;
+          currentDb = dbfsOf(e.amplitude);
+          history = [...history.slice(1), current];
+        },
+      ),
       emitter.addListener(
         'AudioRecorder.interrupted',
         (e: { reason?: string }) => {
@@ -71,6 +99,7 @@ export function createNativeRecorder(): RecorderPort {
 
   const rest = () => {
     current = 0;
+    currentDb = null;
     history = flatLevels();
   };
 
@@ -94,6 +123,7 @@ export function createNativeRecorder(): RecorderPort {
       else native.stopMeter();
     },
     level: () => current,
+    loudness: () => currentDb,
     levels: () =>
       history.length === METER_BANDS ? [...history] : flatLevels(),
     async start() {

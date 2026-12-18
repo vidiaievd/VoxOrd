@@ -8,8 +8,14 @@ const GLYPH: Record<SyllableArrow, string> = { up: '↗', down: '↘', level: '�
 
 /**
  * The toneme as two syllables (platform plan 91, П-25; OQ-144 (в)): the stressed one and the
- * next, an arrow in each for where the voice goes — «as it should be» over «as you said it».
- * Replaces the two F0 curves, which a voiceless consonant broke. The arrows are the server's.
+ * next — «as it should be» over «as you said it». Replaces the two F0 curves, which a voiceless
+ * consonant broke. The arrows are the server's.
+ *
+ * Only the second arrow is drawn — the step from the stressed syllable to the next, which is what
+ * tells the tonemes apart. The first (the slope inside the stressed vowel) is a fall for either
+ * toneme and was taken away as the approved theory teaches it (platform plan 91, OQ-148; the web's
+ * `tone-syllables.tsx` since Ф4, here since 1.8-159); the server still sends it. Its cell stays, so
+ * the arrow stands under the second syllable.
  */
 export function ToneSyllablesChart({ syllables }: { syllables: ToneSyllables }) {
   const { t } = useTranslation();
@@ -24,22 +30,19 @@ export function ToneSyllablesChart({ syllables }: { syllables: ToneSyllables }) 
   const row = (label: string, arrows: [SyllableArrow, SyllableArrow], strong: boolean) => (
     <View
       accessible
-      accessibilityLabel={`${label}: ${heads[0]} ${t(`soundSession.syllables.${arrows[0]}`)}, ${heads[1]} ${t(
-        `soundSession.syllables.${arrows[1]}`,
-      )}`}
+      accessibilityLabel={`${label}: ${heads[1]} ${t(`soundSession.syllables.${arrows[1]}`)}`}
       style={{ flexDirection: 'row', alignItems: 'center' }}
     >
       <Text style={[typography.meta, labelWidth, { color: colors.neutral500 }]}>{label}</Text>
-      {arrows.map((a, i) => (
-        <View key={i} style={cell}>
-          <Text
-            testID={`tone-arrow-${strong ? 'yours' : 'model'}-${i}`}
-            style={{ fontSize: 26, lineHeight: 30, color: strong ? colors.accentBase : colors.neutral500 }}
-          >
-            {GLYPH[a]}
-          </Text>
-        </View>
-      ))}
+      <View style={cell} />
+      <View style={cell}>
+        <Text
+          testID={`tone-arrow-${strong ? 'yours' : 'model'}`}
+          style={{ fontSize: 26, lineHeight: 30, color: strong ? colors.accentBase : colors.neutral500 }}
+        >
+          {GLYPH[arrows[1]]}
+        </Text>
+      </View>
     </View>
   );
 

@@ -1,26 +1,54 @@
-import { CALIBRATE_MAX_MS, createAutoStop, FRAME_TIMING, MAX_TAKE_MS, NO_SPEECH_MS, SILENCE_AFTER_SPEECH_MS, type AutoStopVerdict } from './autoStop';
+import {
+  type AutoStopVerdict,
+  BACKGROUND_EAR_MIN_MS,
+  BACKGROUND_EAR_MS,
+  createAutoStop,
+  createBackgroundEar,
+  FRAME_TIMING,
+  MAX_TAKE_MS,
+  NO_SPEECH_MS,
+  SILENCE_AFTER_SPEECH_MS,
+  MIN_SPEECH_MS,
+  WARM_MAX_MS,
+  WORD_TIMING,
+} from './autoStop';
+import { dbfsOf } from '../../services/recorder/nativeRecorder';
 
 const STEP = 90;
 
-/** Feeds `segments` of a level at the recorder's pace; the verdict of each reading, and when the first non-`go` came. */
-function play(segments: Array<{ ms: number; level: number }>, auto = createAutoStop()) {
+type Segment = { ms: number; db: number | null } | { ms: number; cycle: number[] };
+
+/** Feeds `segments` of loudness (dBFS) at the screen's pace; the first verdict that is not `go`. */
+function play(segments: Segment[], auto = createAutoStop()) {
   let at = 0;
-  for (const { ms, level } of segments) {
-    const end = at + ms;
-    for (; at < end; at += STEP) {
-      const verdict: AutoStopVerdict = auto.feed(level, at);
+  for (const seg of segments) {
+    const end = at + seg.ms;
+    for (let i = 0; at < end; at += STEP, i++) {
+      const db = 'cycle' in seg ? seg.cycle[i % seg.cycle.length]! : seg.db;
+      const verdict: AutoStopVerdict = auto.feed(db, at);
       if (verdict !== 'go') return { verdict, atMs: at };
     }
   }
   return { verdict: 'go' as const, atMs: at };
 }
 
-describe('createAutoStop (plan 95, step 13a)', () => {
+/** What the ear heard between takes: `cycle` over `ms`, ending when the take begins. */
+function heardBefore(ms: number, cycle: number[]): number[] {
+  const ear = createBackgroundEar();
+  let at = 0;
+  for (let i = 0; at < ms; at += STEP, i++) ear.hear(cycle[i % cycle.length]!, at);
+  return ear.heard(at);
+}
+
+/** Music or a TV: never one level, its loud moments at −30 dBFS. */
+const TV = [-40, -34, -31, -37, -30, -36, -45, -33];
+
+describe('createAutoStop (plan 95, step 13a; plan 91, phase 9, M2: the web rule over the Android peak meter)', () => {
   it('stops after the word once it has been quiet for a while', () => {
     const r = play([
-      { ms: 600, level: 0.1 },
-      { ms: 500, level: 0.7 },
-      { ms: 3_000, level: 0.1 },
+      { ms: 600, db: -65 },
+      { ms: 500, db: -35 },
+      { ms: 3_000, db: -65 },
     ]);
     expect(r.verdict).toBe('stop');
     expect(r.atMs).toBeGreaterThanOrEqual(1_100 + SILENCE_AFTER_SPEECH_MS - STEP);
@@ -29,48 +57,43 @@ describe('createAutoStop (plan 95, step 13a)', () => {
 
   it('does not stop on the pause inside a word', () => {
     const r = play([
-      { ms: 400, level: 0.1 },
-      { ms: 300, level: 0.7 },
-      { ms: 200, level: 0.1 }, // the closure of «kk»
-      { ms: 200, level: 0.6 },
-      { ms: 400, level: 0.1 },
+      { ms: 400, db: -65 },
+      { ms: 300, db: -35 },
+      { ms: 200, db: -65 },
+      { ms: 200, db: -38 },
+      { ms: 400, db: -65 },
     ]);
     expect(r.verdict).toBe('go');
   });
 
-  it('gives up on a take with no voice, and says it was silent', () => {
-    const r = play([{ ms: NO_SPEECH_MS + 500, level: 0.1 }]);
-    expect(r).toEqual({ verdict: 'silent', atMs: expect.any(Number) });
+  it('gives up on a take with no voice', () => {
+    const r = play([{ ms: NO_SPEECH_MS + 500, db: -60 }]);
+    expect(r.verdict).toBe('silent');
     expect(r.atMs).toBeGreaterThanOrEqual(NO_SPEECH_MS);
   });
 
-  it('takes steady noise for noise, however loud, and a knock for no voice', () => {
-    expect(play([{ ms: NO_SPEECH_MS + 500, level: 0.45 }]).verdict).toBe('silent');
+  it('takes steady noise for noise and a knock for no voice', () => {
+    expect(play([{ ms: NO_SPEECH_MS + 500, db: -50 }]).verdict).toBe('silent');
     expect(
       play([
-        { ms: 1_000, level: 0.1 },
-        { ms: 90, level: 0.9 },
-        { ms: NO_SPEECH_MS, level: 0.1 },
+        { ms: 1_000, db: -65 },
+        { ms: 90, db: -20 },
+        { ms: NO_SPEECH_MS, db: -65 },
       ]).verdict,
     ).toBe('silent');
   });
 
-  it('hears a learner who speaks at once, over a noisy room', () => {
-    const r = play([
-      { ms: 100, level: 0.3 },
-      { ms: 700, level: 0.8 },
-      { ms: 2_000, level: 0.3 },
-    ]);
-    expect(r.verdict).toBe('stop');
+  it('never calls a take silent when the browser does not analyse, and still ends it', () => {
+    expect(play([{ ms: NO_SPEECH_MS + 500, db: null }]).verdict).toBe('go');
+    expect(play([{ ms: MAX_TAKE_MS + 200, db: null }]).verdict).toBe('stop');
   });
 
   it('stops a take that never goes quiet', () => {
     const r = play([
-      { ms: 300, level: 0.1 },
-      { ms: MAX_TAKE_MS, level: 0.8 },
+      { ms: 300, db: -65 },
+      { ms: MAX_TAKE_MS, db: -30 },
     ]);
-    expect(r).toEqual({ verdict: 'stop', atMs: expect.any(Number) });
-    expect(r.atMs).toBeGreaterThanOrEqual(MAX_TAKE_MS);
+    expect(r.verdict).toBe('stop');
   });
 });
 
@@ -78,11 +101,11 @@ describe('createAutoStop with the session frame (plan 91, П-24)', () => {
   it('waits out the pause before the word of a carrier frame', () => {
     const r = play(
       [
-        { ms: 400, level: 0.1 },
-        { ms: 700, level: 0.7 }, // «Nå sier jeg»
-        { ms: 1_100, level: 0.1 }, // the learner looks at the word
-        { ms: 900, level: 0.7 }, // «… igjen»
-        { ms: 1_000, level: 0.1 },
+        { ms: 400, db: -65 },
+        { ms: 700, db: -35 },
+        { ms: 1_100, db: -65 },
+        { ms: 900, db: -35 },
+        { ms: 1_000, db: -65 },
       ],
       createAutoStop(FRAME_TIMING),
     );
@@ -92,64 +115,46 @@ describe('createAutoStop with the session frame (plan 91, П-24)', () => {
   it('stops once the frame is over and the room is quiet', () => {
     const r = play(
       [
-        { ms: 400, level: 0.1 },
-        { ms: 2_000, level: 0.7 },
-        { ms: 3_000, level: 0.1 },
+        { ms: 400, db: -65 },
+        { ms: 2_000, db: -35 },
+        { ms: 3_000, db: -65 },
       ],
       createAutoStop(FRAME_TIMING),
     );
     expect(r.verdict).toBe('stop');
-    expect(r.atMs).toBeGreaterThanOrEqual(2_400 + FRAME_TIMING.silenceAfterSpeechMs - 90);
+    expect(r.atMs).toBeGreaterThanOrEqual(2_400 + FRAME_TIMING.silenceAfterSpeechMs - STEP);
   });
 
   it('says when voice has been heard', () => {
     const auto = createAutoStop(FRAME_TIMING);
-    play([{ ms: 600, level: 0.1 }], auto);
+    play([{ ms: 600, db: -65 }], auto);
     expect(auto.heard()).toBe(false);
-    auto.feed(0.8, 700);
-    auto.feed(0.8, 790);
-    auto.feed(0.8, 880);
+    auto.feed(-34, 700);
+    auto.feed(-34, 790);
+    auto.feed(-34, 880);
+    // The phone's peak meter needs a quarter of a second of voice, not 150 ms.
+    expect(auto.heard()).toBe(false);
+    auto.feed(-34, 970);
     expect(auto.heard()).toBe(true);
   });
 });
 
-describe('createAutoStop over a room with noise (plan 91, 1.8-124)', () => {
-  /** A room that never reads the same twice: `base` ± 0.03. */
-  const room = (ms: number, base: number) =>
-    Array.from({ length: Math.ceil(ms / STEP) }, (_, i) => ({ ms: STEP, level: base + (i % 3 - 1) * 0.03 }));
-
-  it('does not take the meter’s first zeros for the room', () => {
-    const r = play(
-      [
-        { ms: 180, level: 0 }, // the meter has not spoken yet; Android's first amplitude is 0
-        ...room(400, 0.35),
-        { ms: 1_500, level: 0.75 }, // a quiet voice, 16 dB over the room
-        ...room(FRAME_TIMING.maxTakeMs, 0.35),
-      ],
-      createAutoStop(FRAME_TIMING),
-    );
-    expect(r.verdict).toBe('stop');
-    expect(r.atMs).toBeLessThan(2_080 + FRAME_TIMING.silenceAfterSpeechMs + 3 * STEP);
-  });
-
-  it('takes a meter that stays at 0 for a room below its floor', () => {
-    const r = play(
-      [
-        { ms: CALIBRATE_MAX_MS + 200, level: 0 },
-        { ms: 600, level: 0.7 },
-        { ms: 3_000, level: 0 },
-      ],
-      createAutoStop(),
-    );
+describe('createAutoStop over a room (plan 91, 1.8-124)', () => {
+  it('takes a meter at its floor for a room under it', () => {
+    const r = play([
+      { ms: WARM_MAX_MS + 200, db: null },
+      { ms: 600, db: -40 },
+      { ms: 3_000, db: -110 },
+    ]);
     expect(r.verdict).toBe('stop');
   });
 
-  it('stops when the room comes up after the voice and stays steady', () => {
+  it('stops when the room comes up after the voice (the gain rose)', () => {
     const r = play(
       [
-        ...room(400, 0.1),
-        { ms: 1_500, level: 0.8 },
-        ...room(FRAME_TIMING.maxTakeMs, 0.4), // the phone's gain rose: 12 dB over the calibrated room
+        { ms: 400, db: -65 },
+        { ms: 1_500, db: -25 },
+        { ms: FRAME_TIMING.maxTakeMs, cycle: [-46, -44, -45] },
       ],
       createAutoStop(FRAME_TIMING),
     );
@@ -157,27 +162,143 @@ describe('createAutoStop over a room with noise (plan 91, 1.8-124)', () => {
     expect(r.atMs).toBeLessThan(1_900 + FRAME_TIMING.silenceAfterSpeechMs + 3 * STEP);
   });
 
-  it('stops after the voice over a room the fade-in hid from calibration and that moves', () => {
-    // The recording fades in: calibration reads 0.05, the room is 0.32 ± 0.08 (more than 4 dB of movement).
-    const movingRoom = (ms: number) =>
-      Array.from({ length: Math.ceil(ms / STEP) }, (_, i) => ({ ms: STEP, level: 0.32 + (i % 3 - 1) * 0.08 }));
+  it('follows a recording that fades in over its first second', () => {
+    // The phone's recording rises 14 dB to the room (−45) — none of it is voice.
+    const fade = Array.from({ length: 11 }, (_, i) => -59 + i * 1.3);
     const r = play(
       [
-        { ms: 180, level: 0 },
-        { ms: 270, level: 0.05 },
-        ...movingRoom(810),
-        { ms: 1_530, level: 0.85 },
-        ...movingRoom(FRAME_TIMING.maxTakeMs),
+        { ms: 180, db: null },
+        ...fade.map((db) => ({ ms: STEP, db })),
+        { ms: NO_SPEECH_MS, db: -45 },
+      ],
+      createAutoStop(FRAME_TIMING),
+    );
+    expect(r.verdict).toBe('silent');
+  });
+
+  it('does not take speech that moves for a room', () => {
+    const r = play(
+      [
+        { ms: 400, db: -65 },
+        { ms: 300, db: -30 },
+        { ms: 3_600, cycle: [-45, -33] },
+      ],
+      createAutoStop(FRAME_TIMING),
+    );
+    expect(r.verdict).toBe('go');
+  });
+});
+
+describe('createAutoStop against music or a TV (plan 91, pronunciation phase 8)', () => {
+  it('does not take music that was there from the start for voice', () => {
+    const r = play([{ ms: NO_SPEECH_MS + 500, cycle: TV }], createAutoStop(FRAME_TIMING));
+    expect(r.verdict).toBe('silent');
+  });
+
+  it('hears the learner over the music and stops after them, though the music goes on', () => {
+    const r = play(
+      [
+        { ms: 1_500, cycle: TV },
+        { ms: 1_500, cycle: [-19, -22, -17, -24, -18] },
+        { ms: FRAME_TIMING.maxTakeMs, cycle: TV },
       ],
       createAutoStop(FRAME_TIMING),
     );
     expect(r.verdict).toBe('stop');
-    expect(r.atMs).toBeLessThan(2_790 + FRAME_TIMING.silenceAfterSpeechMs + 3 * STEP);
+    expect(r.atMs).toBeGreaterThanOrEqual(3_000 + FRAME_TIMING.silenceAfterSpeechMs - STEP);
+    expect(r.atMs).toBeLessThan(3_000 + FRAME_TIMING.silenceAfterSpeechMs + 3 * STEP);
   });
 
-  it('does not take speech that moves for a steady room', () => {
-    const speech = Array.from({ length: 40 }, (_, i) => ({ ms: STEP, level: i % 2 === 0 ? 0.45 : 0.7 }));
-    const r = play([...room(400, 0.1), { ms: 300, level: 0.8 }, ...speech], createAutoStop(FRAME_TIMING));
+  it('remembers the TV it heard between takes when the take begins in its pause', () => {
+    const take: Segment[] = [
+      { ms: 900, db: -60 }, // the presenter pauses
+      { ms: NO_SPEECH_MS, cycle: TV },
+    ];
+    expect(play(take, createAutoStop(FRAME_TIMING, heardBefore(6_000, TV))).verdict).toBe('silent');
+    // Without the ear the pause is the background and the TV is «voice».
+    expect(play(take, createAutoStop(FRAME_TIMING)).verdict).toBe('go');
+  });
+
+  it('still hears a learner who said the word to themselves before «record»', () => {
+    const between = heardBefore(6_000, [-60, -60, -60, -60, -60, -60, -60, -21, -19, -60]);
+    const r = play(
+      [
+        { ms: 1_000, db: -60 },
+        { ms: 800, db: -22 },
+        { ms: 2_000, db: -60 },
+      ],
+      createAutoStop(WORD_TIMING, between),
+    );
+    expect(r.verdict).toBe('stop');
+  });
+
+  it('hears a learner who speaks at once', () => {
+    const r = play(
+      [
+        { ms: 180, db: -60 },
+        { ms: 900, db: -22 },
+        { ms: 2_000, db: -60 },
+      ],
+      createAutoStop(),
+    );
+    expect(r.verdict).toBe('stop');
+  });
+});
+
+describe('createBackgroundEar', () => {
+  it('says nothing until it has heard enough', () => {
+    const ear = createBackgroundEar();
+    ear.hear(-50, 0);
+    ear.hear(-50, BACKGROUND_EAR_MIN_MS - STEP);
+    expect(ear.heard(BACKGROUND_EAR_MIN_MS - STEP)).toEqual([]);
+    ear.hear(-50, BACKGROUND_EAR_MIN_MS);
+    expect(ear.heard(BACKGROUND_EAR_MIN_MS)).toHaveLength(3);
+  });
+
+  it('keeps only the last seconds and skips a meter that cannot tell', () => {
+    const ear = createBackgroundEar();
+    ear.hear(-20, 0);
+    ear.hear(null, 1_000);
+    for (let at = 2_000; at <= 2_000 + BACKGROUND_EAR_MS; at += 1_000) ear.hear(-50, at);
+    expect(ear.heard(2_000 + BACKGROUND_EAR_MS)).toEqual(Array(7).fill(-50));
+  });
+});
+
+describe('Android\'s peak meter (plan 91, phase 9, M2)', () => {
+  it('reads getMaxAmplitude as dBFS, and a zero as no reading', () => {
+    expect(dbfsOf(32767)).toBeCloseTo(0, 5);
+    expect(dbfsOf(3277)).toBeCloseTo(-20, 1);
+    expect(dbfsOf(0)).toBeNull();
+    expect(dbfsOf(undefined)).toBeNull();
+    expect(dbfsOf(-3)).toBeNull();
+  });
+
+  it('wants voice for a quarter of a second: a clink of dishes is not a word', () => {
+    expect(MIN_SPEECH_MS).toBe(250);
+    const clink = play([
+      { ms: 1_000, db: -60 },
+      { ms: 180, db: -30 },
+      { ms: NO_SPEECH_MS, db: -60 },
+    ]);
+    expect(clink.verdict).toBe('silent');
+    const word = play([
+      { ms: 1_000, db: -60 },
+      { ms: 360, db: -30 },
+      { ms: 2_000, db: -60 },
+    ]);
+    expect(word.verdict).toBe('stop');
+  });
+
+  it('is not held open by a TV heard between takes, though its pause starts the take', () => {
+    const ear = heardBefore(5_000, TV);
+    const r = play(
+      [
+        { ms: 700, db: -60 },
+        { ms: 2_000, db: -60 },
+      ],
+      createAutoStop(FRAME_TIMING, ear),
+    );
+    // The TV's pause is not a «voice»: nothing was said, so the take is still waiting for one.
     expect(r.verdict).toBe('go');
   });
 });

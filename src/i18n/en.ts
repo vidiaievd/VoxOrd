@@ -3,6 +3,13 @@ import { intakeEn } from './intake/en';
 
 export const en: Translations = {
   intake: intakeEn,
+  pronunciationTheory: {
+    open: 'Theory',
+    openTab: 'Theory: {tab}',
+    card: 'Sound card',
+    close: 'Close',
+    missing: 'The theory is not in this build of the app.',
+  },
   auth: {
     biometric: {
       promptTitle: 'Sign in to VoxOrd',
@@ -883,6 +890,10 @@ export const en: Translations = {
     added: 'Added',
     queued: 'Saved — it will be sent when you are back online',
     refused: 'This could not be added — pick a single word',
+    offlineNote: 'Offline — showing the saved list',
+    queuedSection: 'Waiting for a connection · {count}',
+    queuedHint: 'They go out by themselves once you are online. Course words are already in review.',
+    needsNetwork: 'This can be done once you are online',
   },
   soundSession: {
     title: 'Pronunciation practice',
@@ -920,9 +931,16 @@ export const en: Translations = {
     step: {
       sayWord: 'Say this word',
       sayPair: 'Say both words, one after the other',
+      sayLong: 'Say the long word',
       sayPhrase: 'Say this line',
       sayPairNow: 'Now say: {word}',
-      frame: 'In the sentence',
+      frame: 'The toneme is heard in a phrase — say all of it',
+      alone: 'Say the word on its own, with no phrase around it',
+      shortForCompare: 'For comparison, the short word: {word}. You do not say it.',
+      tone1: 'toneme 1',
+      tone2: 'toneme 2',
+      slow: 'Slowly',
+      slowA11y: 'Slowly: {word}',
       playing: 'Playing…',
       noClip: 'No model clip for this one.',
       wordAlone: 'Word',
@@ -947,8 +965,9 @@ export const en: Translations = {
     compare: {
       reference: 'Reference',
       yours: 'You',
-      hint: 'Tap a wave to hear it.',
+      hint: 'Tap the reference or yourself to hear it.',
     },
+    view: { label: 'View of the word', sounds: 'Sounds', wave: 'Wave' },
     notice: {
       uploadFailed: 'The recording did not upload. Try again.',
       notReady: 'The recording is not ready yet. Try once more.',
@@ -969,6 +988,7 @@ export const en: Translations = {
         quiet: 'Your voice is barely heard over the noise. Speak louder or closer to the microphone.',
         unreadable: 'The recording could not be read. Record it again.',
         not_heard: 'We did not hear this very word in the sentence. Say the whole sentence clearly, as in the model.',
+        not_heard_alone: 'We did not hear this word. Say it clearly, as in the model.',
         melody_unclear: 'Could not follow the melody of the word. Say it a little slower and louder.',
       },
       next: 'Next',
@@ -1962,7 +1982,7 @@ export const en: Translations = {
         checking: 'Listening…',
         reference: 'Reference · synthetic voice',
         yours: 'Your try',
-        tapHint: 'Tap a wave to hear it.',
+        tapHint: 'Tap the reference or your try to hear it.',
         refLoading: 'Getting the reference…',
         refFailed: "Couldn't get the reference just now.",
         retry: 'Try again',

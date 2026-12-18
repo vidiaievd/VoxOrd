@@ -31,8 +31,8 @@ describe('heardWord', () => {
     expect(heard?.accuracy).toBe(72);
     // An untimed sound is left out; a sound below 60 is weak.
     expect(heard?.marks).toEqual([
-      { symbol: 't', atMs: LEAD_MS, durationMs: 80, weak: false },
-      { symbol: 'ɑ', atMs: LEAD_MS + 80, durationMs: 120, weak: true },
+      { symbol: 't', atMs: LEAD_MS, durationMs: 80, weak: false, accuracy: 90 },
+      { symbol: 'ɑ', atMs: LEAD_MS + 80, durationMs: 120, weak: true, accuracy: 40 },
     ]);
   });
 

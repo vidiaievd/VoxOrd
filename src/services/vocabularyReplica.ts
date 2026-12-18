@@ -9,11 +9,15 @@ import {
 } from '../api/srs';
 import {
   applyLocalReview,
+  contentKey,
   countReview,
   dueRows,
   fromReplicaCard,
   localDay,
   mergeServerCard,
+  provisionalCardId,
+  provisionalRow,
+  provisionalRowsToKeep,
   quotaToday,
   splitDue,
   toSrsCard,
@@ -90,16 +94,30 @@ class VocabularyReplicaService {
     // The answer may have taken long enough for the session to change hands.
     if (currentUserId() !== userId) return;
 
-    const keep = await reviewQueueStore.pendingCardIds();
-    await srsReplicaRepository.replaceAll(userId, replica.cards.map(fromReplicaCard), keep);
-
+    const pending = await reviewQueueStore.pendingCardIds();
     const now = Date.now();
+    const serverRows = replica.cards.map(fromReplicaCard);
+    // Cards the phone made for words added offline wait for the server's (1.8-158).
+    const provisional = provisionalRowsToKeep(
+      await srsReplicaRepository.getAll(userId),
+      serverRows,
+      pending,
+      now,
+    );
+    const provisionalContent = new Set(provisional.map(contentKey));
+    const keep = new Set([...pending, ...provisional.map(row => row.cardId)]);
+    await srsReplicaRepository.replaceAll(
+      userId,
+      serverRows.filter(row => !provisionalContent.has(contentKey(row))),
+      keep,
+    );
+
     await srsReplicaRepository.putQuota(
       userId,
       {
         dailyLimit: replica.dailyLimit,
         // Reviews still queued are not in the server's count yet.
-        reviewedToday: replica.reviewedToday + keep.size,
+        reviewedToday: replica.reviewedToday + pending.size,
         day: localDay(now),
       },
       now,
@@ -130,12 +148,36 @@ class VocabularyReplicaService {
     return dueAt;
   }
 
-  /** The server's answer to a review: its numbers replace the preview. */
+  /**
+   * The server's answer to a review: its numbers replace the preview. A provisional card for
+   * the same content is the same card, now known to the server, and leaves the copy.
+   */
   async recordServerCard(card: SrsCard): Promise<void> {
     const userId = currentUserId();
     if (!userId || card.userId !== userId) return;
-    const row = await srsReplicaRepository.get(userId, card.id);
+    const localId = provisionalCardId(card.contentType, card.contentId);
+    const row =
+      (await srsReplicaRepository.get(userId, card.id)) ??
+      (await srsReplicaRepository.get(userId, localId));
     await srsReplicaRepository.put(userId, mergeServerCard(row, card));
+    await srsReplicaRepository.delete(userId, localId);
+  }
+
+  /**
+   * Puts a word added with no connection into review on the phone at once (platform plan 91,
+   * 1.8-158) — as `introduce` would on the server, due now. Only when the copy exists and has
+   * no card for the word yet; the caller makes sure the word is on the phone to be drilled.
+   * True when a card was made.
+   */
+  async introduceLocally(vocabularyItemId: string, now: number = Date.now()): Promise<boolean> {
+    const userId = currentUserId();
+    if (!userId) return false;
+    if (!(await srsReplicaRepository.getQuota(userId))) return false;
+    const rows = await srsReplicaRepository.getAll(userId);
+    const key = contentKey({ contentType: 'VOCABULARY_WORD', contentId: vocabularyItemId });
+    if (rows.some(row => contentKey(row) === key)) return false;
+    await srsReplicaRepository.put(userId, provisionalRow(vocabularyItemId, now, this.engine));
+    return true;
   }
 
   /** Null when the copy was never taken — there is nothing to review from. */

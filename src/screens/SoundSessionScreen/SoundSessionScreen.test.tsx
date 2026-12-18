@@ -23,10 +23,11 @@ jest.mock('./ToneSyllablesChart', () => ({ ToneSyllablesChart: () => null }));
 jest.mock('./useTakeRecorder', () => ({
   useTakeRecorder: () => ({ recording: false, heard: false, levels: [], mic: null, silent: false }),
 }));
+let mockReference: unknown = null;
 const mockWordClips = jest.fn((_attemptId: string | null, _words: readonly string[]) => ({}));
 jest.mock('./useWordClips', () => ({
   useWordClips: (attemptId: string | null, words: readonly string[]) => mockWordClips(attemptId, words),
-  useWordReference: () => null,
+  useWordReference: () => mockReference,
 }));
 jest.mock('./TakeComparison', () => {
   const { Text: T } = jest.requireActual('react-native');
@@ -70,6 +71,7 @@ const session = (over: Partial<SoundSession> = {}): SoundSession => ({
     element: { kind: 'word', word: 'kyss' },
     say: 'kyss',
     sentence: 'Nå sier jeg kyss igjen.',
+    framed: true,
     fails: 0,
   },
   ...over,
@@ -212,6 +214,7 @@ describe('SoundSessionScreen', () => {
       element: { kind: 'pair', words: ['gutten', 'jente'], judged: [0, 1] },
       say: 'jente',
       sentence: 'Nå sier jeg jente igjen.',
+      framed: true,
       fails: 0,
     };
     mockHook = hook({
@@ -224,6 +227,60 @@ describe('SoundSessionScreen', () => {
     });
     draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
     expect(mockWordClips).toHaveBeenLastCalledWith('a1', ['jente']);
+  });
+
+  // Platform plan 91, Ф4 / F2 / F3б and Ф5 / F1.
+  it('names a toneme pair «toneme 1 / 2», asks a length pair for the long word only, says a sound is said alone', () => {
+    const drillStep = (element: unknown, say: string, over: Record<string, unknown> = {}) =>
+      session({
+        step: {
+          phase: 'drill',
+          atomId: 'nb:x',
+          family: 'x',
+          elementIndex: 0,
+          element,
+          say,
+          sentence: 'Nå sier jeg x igjen.',
+          framed: true,
+          fails: 0,
+          ...over,
+        } as SoundSession['step'],
+      });
+    const show = (step: SoundSession) => {
+      mockHook = hook({ phase: 'step', session: step });
+      return draw(<SoundSessionScreen onBack={() => undefined} onOpenCard={() => undefined} />);
+    };
+
+    let drawn = show(drillStep({ kind: 'pair', words: ['fisken', 'fiske'], judged: [0, 1] }, 'fisken', { family: 'tone' }));
+    expect(drawn.tree.root.findAllByProps({ testID: 'tone-pair' }).length).toBeGreaterThan(0);
+    expect(drawn.text).toContain('soundSession.step.tone1');
+    expect(drawn.text).toContain('soundSession.step.tone2');
+    expect(drawn.text).toContain('soundSession.step.sayPairNow');
+    expect(drawn.text).toContain('soundSession.step.frame');
+
+    drawn = show(drillStep({ kind: 'pair', words: ['tak', 'takk'], judged: [0] }, 'tak', { family: 'vowel_length' }));
+    expect(drawn.text).toContain('soundSession.step.sayLong');
+    expect(drawn.text).toContain('soundSession.step.shortForCompare {"word":"takk"}');
+    expect(drawn.text).not.toContain('soundSession.step.sayPairNow');
+    expect(drawn.tree.root.findAllByProps({ testID: 'tone-pair' })).toHaveLength(0);
+
+    mockReference = {
+      status: 'ok',
+      word: 'jente',
+      clipUrl: 'u',
+      durationMs: 500,
+      peaks: [],
+      sounds: [
+        { symbol: 'j', startMs: 0, durationMs: 50, syllable: 0 },
+        { symbol: 't', startMs: 50, durationMs: 50, syllable: 1 },
+      ],
+      tone: null,
+    };
+    drawn = show(drillStep({ kind: 'word', word: 'jente' }, 'jente', { framed: false }));
+    expect(drawn.text).toContain('soundSession.step.alone');
+    expect(drawn.text).not.toContain('soundSession.step.frame');
+    expect(drawn.text).toContain('jen · te');
+    mockReference = null;
   });
 
   it('says what the door refused in its own words', () => {

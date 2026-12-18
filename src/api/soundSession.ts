@@ -31,6 +31,8 @@ export type SessionStep =
       total: number;
       word: string;
       sentence: string;
+      /** Said in the carrier frame (the toneme) or alone (every other sound) — plan 91, Ф5 / F1. */
+      framed: boolean;
     }
   | {
       phase: 'drill';
@@ -44,6 +46,8 @@ export type SessionStep =
       /** The word of this take; null for a phrase. */
       say: string | null;
       sentence: string;
+      /** The word in the carrier frame (the toneme); false — the word alone or a course line. */
+      framed: boolean;
       fails: number;
     };
 
@@ -221,6 +225,14 @@ function doneReason(v: unknown): DoneReason | null {
   return typeof v === 'string' && DONE.includes(v) ? (v as DoneReason) : null;
 }
 
+/**
+ * Whether the take is said in the carrier frame. An engine before plan 91, Ф5 sends no `framed`: then
+ * every word was framed and a course line was not.
+ */
+function framedOf(v: unknown, before: boolean): boolean {
+  return typeof v === 'boolean' ? v : before;
+}
+
 function parseStep(raw: unknown): SessionStep | null {
   if (!isRecord(raw)) return null;
   const atomId = str(raw.atomId);
@@ -232,7 +244,7 @@ function parseStep(raw: unknown): SessionStep | null {
     const index = num(raw.index);
     const total = num(raw.total);
     if (word === null || index === null || total === null) return null;
-    return { phase: 'diagnostic', atomId, family, index, total, word, sentence };
+    return { phase: 'diagnostic', atomId, family, index, total, word, sentence, framed: framedOf(raw.framed, true) };
   }
   if (raw.phase !== 'drill' || !isRecord(raw.element)) return null;
   const e = raw.element;
@@ -265,6 +277,7 @@ function parseStep(raw: unknown): SessionStep | null {
     element,
     say: str(raw.say),
     sentence,
+    framed: framedOf(raw.framed, element.kind !== 'phrase'),
     fails: num(raw.fails) ?? 0,
   };
 }

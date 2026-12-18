@@ -20,6 +20,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.voxord.BuildConfig
 import java.io.File
 import kotlin.math.log10
 import kotlin.math.max
@@ -64,6 +65,8 @@ class AudioRecorderModule(reactContext: ReactApplicationContext) :
   private val audio = reactContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
   private var recorder: MediaRecorder? = null
+  /** A file standing in for the microphone — only ever set in a `-PfakeMic=true` build. */
+  private var fake: FakeMicSource? = null
   private var file: File? = null
   /** True while the recorder is the level check's, not a take's. */
   private var metering = false
@@ -88,10 +91,23 @@ class AudioRecorderModule(reactContext: ReactApplicationContext) :
 
   private val poll = object : Runnable {
     override fun run() {
-      val r = recorder ?: return
-      val amplitude = try { r.maxAmplitude } catch (_: Exception) { 0 }
+      val source = fake
+      val r = recorder
+      if (r == null && source == null) return
+      val amplitude = when {
+        source != null -> source.maxAmplitude()
+        else -> try { r!!.maxAmplitude } catch (_: Exception) { 0 }
+      }
       val level = toLevel(amplitude)
-      emit("level", Arguments.createMap().apply { putDouble("value", level) })
+      // `amplitude` is the raw peak since the last poll: the pronunciation auto-stop reads dBFS from
+      // it (plan 91-pronunciation, phase 9, M2); the 0..1 `value` stays for the meter's bars.
+      emit(
+        "level",
+        Arguments.createMap().apply {
+          putDouble("value", level)
+          putInt("amplitude", amplitude)
+        },
+      )
       if (!metering) {
         val now = SystemClock.elapsedRealtime()
         if (now - lastEnvelopeAt >= ENVELOPE_MS) {
@@ -131,7 +147,7 @@ class AudioRecorderModule(reactContext: ReactApplicationContext) :
   }
 
   private fun interrupt(reason: String) {
-    if (recorder == null || metering) return
+    if (recorder == null || metering) return // a file as the source has nothing to lose
     discard()
     emit("interrupted", Arguments.createMap().apply { putString("reason", reason) })
   }
@@ -199,9 +215,19 @@ class AudioRecorderModule(reactContext: ReactApplicationContext) :
     main.postDelayed(poll, LEVEL_MS)
   }
 
+  /** Starts a file as the source of a take or of the level check, in place of the microphone. */
+  private fun beginFake(source: FakeMicSource, target: File) {
+    fake = source
+    file = target
+    startedAt = SystemClock.elapsedRealtime()
+    main.removeCallbacks(poll)
+    main.postDelayed(poll, LEVEL_MS)
+  }
+
   /** Stops whatever runs and keeps nothing. */
   private fun discard() {
     main.removeCallbacks(poll)
+    fake = null
     recorder?.let {
       try { it.stop() } catch (_: Exception) { /* stopped before any data — nothing to keep */ }
       it.release()
@@ -238,12 +264,18 @@ class AudioRecorderModule(reactContext: ReactApplicationContext) :
   @ReactMethod
   fun startMeter(promise: Promise) {
     main.post {
-      if (recorder != null) {
+      if (recorder != null || fake != null) {
         promise.resolve("ok")
         return@post
       }
       try {
         metering = true
+        val room = if (BuildConfig.FAKE_MIC) FakeMicSource.ambient(reactApplicationContext) else null
+        if (room != null) {
+          beginFake(room, File.createTempFile("meter-", ".m4a", dir()))
+          promise.resolve("ok")
+          return@post
+        }
         begin(File.createTempFile("meter-", ".m4a", dir()))
         promise.resolve("ok")
       } catch (e: Exception) {
@@ -262,16 +294,23 @@ class AudioRecorderModule(reactContext: ReactApplicationContext) :
   @ReactMethod
   fun start(promise: Promise) {
     main.post {
-      if (recorder != null && !metering) {
+      if ((recorder != null || fake != null) && !metering) {
         promise.resolve("ok")
         return@post
       }
       if (metering) discard()
       try {
-        takeFocus()
-        audio.registerAudioDeviceCallback(deviceCallback, main)
         envelope.clear()
         lastEnvelopeAt = 0L
+        val queued = if (BuildConfig.FAKE_MIC) FakeMicSource.nextTake(reactApplicationContext) else null
+        if (queued != null) {
+          // A queued file is the take: no microphone, no focus, no device to lose.
+          beginFake(queued, File.createTempFile("take-", ".wav", dir()))
+          promise.resolve("ok")
+          return@post
+        }
+        takeFocus()
+        audio.registerAudioDeviceCallback(deviceCallback, main)
         begin(File.createTempFile("take-", ".m4a", dir()))
         promise.resolve("ok")
       } catch (e: Exception) {
@@ -289,20 +328,41 @@ class AudioRecorderModule(reactContext: ReactApplicationContext) :
   fun stop(promise: Promise) {
     main.post {
       val r = recorder
+      val source = fake
       val target = file
-      if (r == null || target == null || metering) {
+      if ((r == null && source == null) || target == null || metering) {
         promise.resolve(null)
         return@post
       }
       main.removeCallbacks(poll)
       val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
+      if (source != null) {
+        fake = null
+        file = null
+        source.writeWav(target, seconds)
+        val samples = Arguments.createArray()
+        envelope.forEach { samples.pushDouble(it) }
+        envelope.clear()
+        promise.resolve(
+          Arguments.createMap().apply {
+            putString("path", target.absolutePath)
+            // Debug source only: media-service accepts recordings as webm / mp4 / ogg and sniffs the
+            // container itself, so a fake take is declared as mp4 although its bytes are WAV.
+            putString("mimeType", "audio/mp4")
+            putDouble("seconds", seconds)
+            putInt("size", target.length().toInt())
+            putArray("envelope", samples)
+          },
+        )
+        return@post
+      }
       val ok = try {
-        r.stop()
+        r!!.stop()
         true
       } catch (_: Exception) {
         false
       }
-      r.release()
+      r!!.release()
       recorder = null
       file = null
       releaseFocus()

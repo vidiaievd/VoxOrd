@@ -2,6 +2,14 @@ import type { PluralForms } from './pluralize';
 import type { IntakeTranslations } from './intake/en';
 
 export interface Translations {
+  /** The pronunciation theory pop-up (platform plan 91-pronunciation, phase 9, T3). */
+  pronunciationTheory: {
+    open: string;
+    openTab: string; // '{tab}'
+    card: string;
+    close: string;
+    missing: string;
+  };
   /** The learner's onboarding questionnaire and its editing (plan 97, steps 16–17). */
   intake: IntakeTranslations;
   /** The screen before the app: signing in, or waiting for the connection. */
@@ -871,6 +879,12 @@ export interface Translations {
     added: string;
     queued: string;
     refused: string;
+    /** Shown over the kept list when the server cannot be reached. */
+    offlineNote: string;
+    /** Section of words added offline, still on their way: '{count}'. */
+    queuedSection: string;
+    queuedHint: string;
+    needsNetwork: string;
   };
   /** Pronunciation under a text: what to show and the legend of each sign (platform plan 86). */
   /** The pronunciation session (platform plan 86, VoxOrd step 15). */
@@ -911,9 +925,18 @@ export interface Translations {
     step: {
       sayWord: string;
       sayPair: string;
+      /** A length pair asks the long word only (F2). */
+      sayLong: string;
       sayPhrase: string;
       sayPairNow: string;
       frame: string;
+      /** A sound is said as the word alone; only the toneme keeps its phrase (F1). */
+      alone: string;
+      shortForCompare: string; // '{word}'
+      tone1: string;
+      tone2: string;
+      slow: string;
+      slowA11y: string; // '{word}'
       playing: string;
       noClip: string;
       wordAlone: string;
@@ -940,6 +963,8 @@ export interface Translations {
       yours: string;
       hint: string;
     };
+    /** The word's two views — W1, platform plan 91. */
+    view: { label: string; sounds: string; wave: string };
     notice: {
       uploadFailed: string;
       notReady: string;
@@ -961,6 +986,8 @@ export interface Translations {
         quiet: string;
         unreadable: string;
         not_heard: string;
+        /** The same, for a word said alone (1.8-155). */
+        not_heard_alone: string;
         melody_unclear: string;
       };
       next: string;

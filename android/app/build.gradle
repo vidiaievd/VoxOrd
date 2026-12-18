@@ -103,6 +103,8 @@ android {
         versionCode appVersionCode
         versionName appVersionName
         buildConfigField "String", "GIT_COMMIT", "\"${appCommit}\""
+        // A file in place of the microphone (plan 91-pronunciation, M6): only for `-PfakeMic=true`.
+        buildConfigField "boolean", "FAKE_MIC", (project.findProperty("fakeMic") == "true").toString()
     }
     buildFeatures {
         buildConfig true
