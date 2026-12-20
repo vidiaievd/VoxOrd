@@ -14,16 +14,19 @@ export interface DueSplit {
 /**
  * Words and exercise cards among the due count, or null while unknown or when too many to read.
  *
- * Without a connection the phone's copy says it (`due.split`); online the due queue is read.
+ * The count says it itself (`due.split`): the phone's copy offline, the server online (1.8-179);
+ * from an older server without it, the due queue is read.
  * Today and Practice both show it beside the same big number, so they never disagree
  * (platform plan 91, 1.8-77: Practice put «exercises with mistakes» next to a count of due
  * exercise cards).
  */
 export function useDueSplit(due: DueCount): DueSplit | null {
   const [split, setSplit] = useState<DueSplit | null>(null);
-  const copySplit = due.fromReplica ? (due.split ?? null) : null;
+  // Said with the count — by the phone's copy offline, by the server online (1.8-179).
+  const copySplit = due.split ?? null;
   const count = due.count;
-  const worth = count !== null && count > 0 && count <= DUE_SPLIT_MAX && !due.fromReplica;
+  const worth =
+    count !== null && count > 0 && count <= DUE_SPLIT_MAX && !due.fromReplica && !copySplit;
   useEffect(() => {
     if (!worth) {
       setSplit(null);

@@ -19,8 +19,9 @@ export interface DueCount {
   /** Reviews done today, when the server has said; `null` otherwise (never from the copy). */
   reviewedToday: number | null;
   /**
-   * Words and exercise cards among `count`, from the phone's copy — only with `fromReplica`
-   * (online the Review block reads the queue itself). Platform plan 91, 1.8-75.
+   * Words and exercise cards among `count`: from the phone's copy with `fromReplica` (platform
+   * plan 91, 1.8-75), online from the server's `dueNowWordCount` (1.8-179) — absent from an older
+   * server, and then the Review block reads the queue itself.
    */
   split?: { words: number; exercises: number } | null;
   /** Fetch the count again — Today's pull-to-refresh. */
@@ -114,6 +115,7 @@ export function useDueCount(focusKey?: string): DueCount {
       status: 'loaded',
       reviewedToday: srs.data.reviewedTodayCount,
       refresh: srs.refresh,
+      split: splitOf(srs.data),
     };
   }
   return {
@@ -123,4 +125,11 @@ export function useDueCount(focusKey?: string): DueCount {
     reviewedToday: null,
     refresh: srs.refresh,
   };
+}
+
+/** The server's own words / exercises split of its due count; null from a server without it. */
+export function splitOf(stats: SrsStats): { words: number; exercises: number } | null {
+  if (typeof stats.dueNowWordCount !== 'number') return null;
+  const words = Math.min(stats.dueNowWordCount, stats.dueNowCount);
+  return { words, exercises: stats.dueNowCount - words };
 }
