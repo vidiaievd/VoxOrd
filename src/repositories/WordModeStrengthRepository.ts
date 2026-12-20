@@ -26,13 +26,15 @@ export interface WeakWord {
 }
 
 class WordModeStrengthRepository {
-  // Record answer — upsert strength for word+deck+mode
+  // Record answer — upsert strength for word+deck+mode. A word with no deck in
+  // the drilled scope (`deckOfWord` → null) has nowhere to keep it: nothing written.
   async recordAnswer(
     wordId: number,
-    deckId: number,
+    deckId: number | null,
     exerciseType: ExerciseType,
     isCorrect: boolean,
   ): Promise<void> {
+    if (deckId === null) return;
     const db = getDatabase();
     const now = Date.now();
 

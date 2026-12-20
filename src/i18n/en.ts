@@ -2415,6 +2415,21 @@ export const en: Translations = {
     ttsMissingBody: 'Listening needs text-to-speech on the phone.',
     ttsInstall: 'Install',
     ttsError: 'Speech is not available on this phone.',
+    continueMore: {
+      one: 'Continue · {count} more word',
+      few: 'Continue · {count} more words',
+      many: 'Continue · {count} more words',
+    },
+    returningSoon: {
+      one: '{count} word comes back in a few minutes',
+      few: '{count} words come back in a few minutes',
+      many: '{count} words come back in a few minutes',
+    },
+    missingListsOffline: {
+      one: '{count} word is in a list that is not on the phone; it will appear when you are online',
+      few: '{count} words are in lists that are not on the phone; they will appear when you are online',
+      many: '{count} words are in lists that are not on the phone; they will appear when you are online',
+    },
   },
   modes: {
     deep: 'Deep session',

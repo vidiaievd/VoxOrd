@@ -1,5 +1,6 @@
 import { getDatabase }  from '../db/database';
 import { translationJoin } from '../db/translationSql';
+import { scopeDecksJoin, scopeWordsJoin, type DrillScope } from './drillScope';
 import { currentTranslationLanguage } from '../lib/translationLanguage';
 import { TABLE }        from '../db/types';
 import { QuizQuestion } from '../hooks/useQuiz';
@@ -51,7 +52,7 @@ function pickOptions(
 
 class QuizRepository {
   async getQuestionsForDeck(
-    deckId:           number,
+    scope:           DrillScope,
     translationLang:           string   = currentTranslationLanguage(),
     overrideWordIds?: number[],
   ): Promise<QuizQuestion[]> {
@@ -68,6 +69,7 @@ class QuizRepository {
 
     const limit = overrideWordIds?.length ?? QUESTION_COUNT;
 
+    const drilled = scopeWordsJoin(scope);
     const poolResult = await db.execute(
       `SELECT DISTINCT
          w.id     AS wordId,
@@ -75,15 +77,15 @@ class QuizRepository {
          t.translation,
          COALESCE(wms.strength, -1.0) AS strength
        FROM ${TABLE.WORDS}        w
-       JOIN ${TABLE.DECK_WORDS}   dw  ON dw.wordId = w.id AND dw.deckId = ?
+       ${drilled.sql}
        ${translationJoin()}
        LEFT JOIN ${TABLE.WORD_MODE_STRENGTH} wms
-         ON wms.wordId = w.id AND wms.deckId = ? AND wms.exerciseType = 'quiz'
+         ON wms.wordId = w.id AND wms.deckId = dw.deckId AND wms.exerciseType = 'quiz'
        WHERE 1 = 1
        ${wordFilter}
        ORDER BY strength ASC, RANDOM()
        LIMIT ?;`,
-      [deckId, translationLang, deckId, limit],
+      [...drilled.params, translationLang, limit],
     );
 
     const pool = (poolResult.rows ?? []).map(row => ({
@@ -94,14 +96,14 @@ class QuizRepository {
 
     if (pool.length === 0) return [];
 
-    // Distractors come from the deck first, so the options stay topical. A deck
+    // Distractors come from the scope's decks first, so the options stay topical. A deck
     // too small to fill four options used to bail out with an empty question
     // list — the exercise then opened and closed instantly, with nothing telling
     // the user a phase had been skipped. Two-word personal sets became a routine
     // case once Deep Session started running on them, so the rest of the user's
     // dictionary now tops the deck up instead.
     const deckPool = overrideWordIds
-      ? await this.loadDistractorPool(deckId, translationLang)
+      ? await this.loadDistractorPool(scope, translationLang)
       : pool;
 
     const distractorPool = deckPool.length >= OPTIONS_COUNT
@@ -133,20 +135,22 @@ class QuizRepository {
 
   // Load full deck word pool for use as distractors
   private async loadDistractorPool(
-    deckId: number,
+    scope: DrillScope,
     translationLang: string,
   ): Promise<PoolEntry[]> {
     const db = getDatabase();
+
+    const decks = scopeDecksJoin(scope);
 
     const result = await db.execute(
       `SELECT DISTINCT
          w.id          AS wordId,
          t.translation
        FROM ${TABLE.WORDS}        w
-       JOIN ${TABLE.DECK_WORDS}   dw ON dw.wordId = w.id AND dw.deckId = ?
+       ${decks.sql}
        ${translationJoin()}
        ORDER BY RANDOM();`,
-      [deckId, translationLang],
+      [...decks.params, translationLang],
     );
 
     return (result.rows ?? []).map(row => ({

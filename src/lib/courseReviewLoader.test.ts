@@ -1,4 +1,5 @@
 const mockGetDueCards = jest.fn();
+const mockPadding = jest.fn(async (..._args: unknown[]) => [] as unknown[]);
 jest.mock('../api/srs', () => ({ getDueCards: () => mockGetDueCards() }));
 
 const mockDueQueue = jest.fn();
@@ -10,11 +11,11 @@ jest.mock('../services/vocabularyReplica', () => ({
 jest.mock('../repositories/CourseReviewRepository', () => ({
   courseReviewRepository: {
     getLinkedWords: async () => [
-      { wordId: 5, deckId: 1, platformItemId: 'item-a' },
-      { wordId: 6, deckId: 1, platformItemId: 'item-b' },
+      { wordId: 5, deckId: 1, platformItemId: 'item-a', deckListId: 'l1', deckLanguage: 'nb' },
+      { wordId: 6, deckId: 1, platformItemId: 'item-b', deckListId: 'l1', deckLanguage: 'nb' },
+      { wordId: 7, deckId: 2, platformItemId: 'item-c', deckListId: 'l2', deckLanguage: 'nb' },
     ],
-    getDeckTitles: async () => new Map([[1, 'Leksjon 1']]),
-    getPaddingCandidates: async () => [],
+    getPaddingCandidates: (...args: unknown[]) => mockPadding(...args),
   },
 }));
 jest.mock('../repositories/SrsReplicaRepository', () => ({ srsReplicaRepository: {} }));
@@ -33,6 +34,7 @@ const dueCard = (id: string, contentId: string, front: unknown) => ({
 });
 
 beforeEach(() => {
+  mockPadding.mockClear();
   mockGetDueCards.mockReset();
   mockDueQueue.mockReset();
 });
@@ -65,7 +67,39 @@ describe('loadCourseReviewSets', () => {
     const overview = await loadCourseReviewSets({ language: 'ru' });
 
     expect(overview).toMatchObject({ fromReplica: true, totalDue: 2, reviewedToday: 5 });
-    expect(overview.sets[0].due.map(w => w.cardId)).toEqual(['c1', 'c2']);
+    expect(overview.set?.due.map(w => w.cardId)).toEqual(['c1', 'c2']);
+  });
+
+  it('builds one session over words of several decks and pads it from their decks (1.8-162, А)', async () => {
+    mockGetDueCards.mockResolvedValue({
+      cards: [
+        dueCard('c3', 'item-c', { word: 'bil', listId: 'l2' }),
+        dueCard('c1', 'item-a', { word: 'hus', listId: 'l1' }),
+      ],
+      reviewedToday: 0,
+      dailyLimit: 200,
+    });
+    mockPadding.mockResolvedValueOnce([
+      { wordId: 6, deckId: 1 },
+      { wordId: 9, deckId: 2 },
+    ]);
+
+    const overview = await loadCourseReviewSets({ language: 'uk' });
+
+    expect(overview.set?.due.map(w => [w.cardId, w.deckId])).toEqual([
+      ['c3', 2],
+      ['c1', 1],
+    ]);
+    expect(mockPadding).toHaveBeenCalledWith([2, 1], [7, 5], 4);
+    expect(overview.set?.wordIds).toEqual([7, 5, 6, 9]);
+    expect(overview.totalDue).toBe(2);
+  });
+
+  it('has no session when nothing drillable is due', async () => {
+    mockGetDueCards.mockResolvedValue({ cards: [], reviewedToday: 0, dailyLimit: 200 });
+    const overview = await loadCourseReviewSets({ language: 'ru' });
+    expect(overview.set).toBeNull();
+    expect(overview.totalDue).toBe(0);
   });
 
   it('keeps the network failure when no copy was ever taken', async () => {

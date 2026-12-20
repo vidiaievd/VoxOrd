@@ -5,9 +5,6 @@ const mockLoad = jest.fn();
 jest.mock('../lib/courseReviewLoader', () => ({
   loadCourseReviewSets: (options: unknown) => mockLoad(options),
 }));
-jest.mock('../repositories/DeckRepository', () => ({
-  deckRepository: { getAll: async () => [] },
-}));
 let mockTranslationLanguage = 'uk';
 jest.mock('./useAccountPrefs', () => ({
   useTranslationLanguage: () => mockTranslationLanguage,
@@ -21,7 +18,7 @@ function Probe() {
 }
 
 const overview = {
-  sets: [],
+  set: null,
   totalDue: 0,
   unresolvedCardIds: [],
   unresolvedListIds: [],

@@ -4,6 +4,12 @@ import { sessionRepository } from '../repositories/SessionRepository';
 import { wordModeStrengthRepository } from '../repositories/WordModeStrengthRepository';
 import { quizRepository } from '../repositories/QuizRepository';
 import type { ExerciseTracking } from './exerciseTracking';
+import {
+  deckOfWord,
+  scopeKey,
+  sessionDeckId,
+  type DrillScope,
+} from '../repositories/drillScope';
 import { wordSetKey } from './wordSetKey';
 
 export interface QuizQuestion {
@@ -33,7 +39,7 @@ export interface UseQuizResult {
 }
 
 export function useQuiz(
-  deckId: number,
+  scope: DrillScope,
   overrideWordIds?: number[],
   onComplete?: (correctCount: number) => void,
   tracking?: ExerciseTracking,
@@ -62,9 +68,9 @@ export function useQuiz(
     (async () => {
       setIsLoading(true);
       const [sid, questions] = await Promise.all([
-        sessionRepository.create('quick', deckId),
+        sessionRepository.create('quick', sessionDeckId(scope)),
         // `undefined`: the learner's translation language, read as the set loads (1.8-173).
-        quizRepository.getQuestionsForDeck(deckId, undefined, overrideWordIds),
+        quizRepository.getQuestionsForDeck(scope, undefined, overrideWordIds),
       ]);
       if (!cancelled) {
         queueRef.current = [...questions];
@@ -81,7 +87,7 @@ export function useQuiz(
       cancelled = true;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deckId, wordSetKey(overrideWordIds)]);
+  }, [scopeKey(scope), wordSetKey(overrideWordIds)]);
 
   const selectOption = useCallback(
     (option: string) => {
@@ -96,7 +102,7 @@ export function useQuiz(
 
         wordModeStrengthRepository.recordAnswer(
           question.wordId,
-          deckId,
+          deckOfWord(scope, question.wordId),
           'quiz',
           isCorrect,
         );
@@ -132,7 +138,7 @@ export function useQuiz(
         trackingRef.current?.onAnswer?.(wordId, { correct: isCorrect });
       }
     },
-    [deckId, sessionId],
+    [scope, sessionId],
   );
 
   const next = useCallback(() => {

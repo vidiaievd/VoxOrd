@@ -28,7 +28,7 @@ import { useReportSession, type ChoicePhaseProps } from './ChoicePhase';
  * three mistakes (§7.4).
  */
 export function SpellingPhase({
-  deckId,
+  scope,
   languageCode,
   wordIds,
   tracking,
@@ -40,7 +40,7 @@ export function SpellingPhase({
   const { colors, typography } = useTheme();
   const keyboardShown = useKeyboardShown();
   const { state, isLoading, sessionId, setInput, submit, skip, next } = useSpelling(
-    deckId,
+    scope,
     wordIds,
     onDone,
     tracking,

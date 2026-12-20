@@ -2307,6 +2307,12 @@ export interface Translations {
     ttsMissingBody: string;
     ttsInstall: string;
     ttsError: string;
+    /** «Ще N · Продовжити» — the next round of the same review (1.8-162, Б). */
+    continueMore: PluralForms; // 'Continue · {count} more words'
+    /** Rated words in learning steps, due again within the hour. */
+    returningSoon: PluralForms; // '{count} words come back in a few minutes'
+    /** Due words whose list is not on the phone, offline (1.8-162, В). */
+    missingListsOffline: PluralForms;
   };
 
   modes: {

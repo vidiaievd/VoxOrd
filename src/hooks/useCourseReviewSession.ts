@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReviewRating } from '../api/srs';
-import type { DeckReviewSet } from '../lib/courseReviewLoader';
 import {
   cardIdForWord,
   isGraded,
   newCardWordIds,
   planPhases,
+  setKey,
   type CourseReviewPhase,
+  type CourseReviewSet,
 } from '../lib/courseReviewSet';
 import {
   createEvidence,
@@ -97,7 +98,7 @@ export interface CourseReviewSessionOptions {
 }
 
 export function useCourseReviewSession(
-  set: DeckReviewSet,
+  set: CourseReviewSet,
   options: CourseReviewSessionOptions = {},
 ): UseCourseReviewSessionResult {
   const [previewWords, setPreviewWords] = useState<DeepSessionWord[]>([]);
@@ -138,7 +139,7 @@ export function useCourseReviewSession(
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [set.deckId, JSON.stringify(set.wordIds)]);
+  }, [setKey(set)]);
 
   // Read through a ref so `submitAll` does not have to be rebuilt — and so a
   // session that started as a carry-on keeps that permission to its last rating.

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from '../../i18n';
@@ -6,13 +6,10 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useModal } from '../../providers/ModalProvider';
 import { useBackIntercept } from '../../navigation/backIntercept';
 import { radii } from '../../theme/spacing';
-import {
-  primarySet,
-  useCourseReviewSets,
-} from '../../hooks/useCourseReviewSets';
+import { useCourseReviewSets } from '../../hooks/useCourseReviewSets';
 import { useCourseReviewSession } from '../../hooks/useCourseReviewSession';
-import type { DeckReviewSet } from '../../lib/courseReviewLoader';
-import type { Deck } from '../../repositories/DeckRepository';
+import type { CourseReviewSet } from '../../lib/courseReviewSet';
+import type { DrillScope } from '../../repositories/drillScope';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { Button, Skeleton, Spinner } from '../../components/ui';
 import { PhaseTracker, SessionHeader } from '../../components/practice';
@@ -37,17 +34,50 @@ interface ReviewSessionScreenProps {
  * screen computes no intervals.
  *
  * Personal VoxOrd words are untouched: only words imported from a platform
- * vocabulary list can appear here, and their local 6-stage progress is
- * deliberately not written during the session.
+ * vocabulary list (a course's or «My words») can appear here.
+ *
+ * One session takes every due word, whichever deck it sits in, up to 20; the
+ * summary then offers the next round while words are still waiting (platform
+ * plan 91, 1.8-162, А–Б).
  */
 export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const { loading, error, offline, overview, decks, reload } = useCourseReviewSets();
+  const { loading, error, offline, overview, reload } = useCourseReviewSets();
   const [carryOnPastLimit, setCarryOnPastLimit] = useState(false);
+  // The finished round's set, held while the queue is read again behind its summary;
+  // `round` remounts the session for «Продовжити».
+  const [finished, setFinished] = useState<CourseReviewSet | null>(null);
+  const [round, setRound] = useState(0);
 
-  const set = primarySet(overview);
-  const deck = set ? decks.get(set.deckId) ?? null : null;
+  const handleFinished = useCallback(
+    (set: CourseReviewSet) => {
+      setFinished(set);
+      reload();
+    },
+    [reload],
+  );
+  const handleContinue = useCallback(() => {
+    setFinished(null);
+    setRound(n => n + 1);
+  }, []);
+
+  if (finished) {
+    return (
+      <RunningSession
+        key={round}
+        set={finished}
+        carryOnPastLimit={carryOnPastLimit}
+        fromReplica={!!overview?.fromReplica}
+        remaining={loading || error ? null : overview?.totalDue ?? 0}
+        onFinished={handleFinished}
+        onContinue={handleContinue}
+        onBack={onBack}
+      />
+    );
+  }
+
+  const set = overview?.set ?? null;
 
   const frame = (children: React.ReactNode) => (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
@@ -79,9 +109,8 @@ export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
     );
   }
 
-  if (!set || !deck) {
-    // Nothing is due, or what is due sits in a list that was never imported, or
-    // the deck row vanished under us. «Nothing due» from the phone's copy is as
+  if (!set) {
+    // Nothing is due, or what is due sits in a list that was never imported. «Nothing due» from the phone's copy is as
     // of its last refresh, hence the banner.
     return frame(
       <>
@@ -108,21 +137,29 @@ export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
 
   return (
     <RunningSession
+      key={round}
       set={set}
-      deck={deck}
       carryOnPastLimit={carryOnPastLimit}
       fromReplica={!!overview?.fromReplica}
+      remaining={null}
+      onFinished={handleFinished}
+      onContinue={handleContinue}
       onBack={onBack}
     />
   );
 }
 
 interface RunningSessionProps {
-  set: DeckReviewSet;
-  deck: Deck;
+  set: CourseReviewSet;
   /** The learner chose to keep going past today's quota; rides on every rating. */
   carryOnPastLimit: boolean;
   fromReplica: boolean;
+  /** Words still due after this round — null until the queue is read again. */
+  remaining: number | null;
+  /** The ratings are posted: the screen reads the queue again behind the summary. */
+  onFinished: (set: CourseReviewSet) => void;
+  /** «Ще N · Продовжити»: the next round. */
+  onContinue: () => void;
   onBack: () => void;
 }
 
@@ -133,9 +170,11 @@ interface RunningSessionProps {
  */
 function RunningSession({
   set,
-  deck,
   carryOnPastLimit,
   fromReplica,
+  remaining,
+  onFinished,
+  onContinue,
   onBack,
 }: RunningSessionProps) {
   const { t } = useTranslation();
@@ -156,8 +195,15 @@ function RunningSession({
   );
 
   useEffect(() => {
-    if (state.stage === 'complete' && leavingRef.current) onBack();
-  }, [state.stage, onBack]);
+    if (state.stage !== 'complete') return;
+    if (leavingRef.current) onBack();
+    else onFinished(set);
+    // Once per round: the stage reaches «complete» once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.stage]);
+
+  // Every word with the deck it is drilled under — one session across decks (А).
+  const scope = useMemo<DrillScope>(() => ({ words: set.wordDecks }), [set]);
 
   /*
     Leaving mid-session (the X and the phone's Back alike, Practice §12): before the first
@@ -195,7 +241,7 @@ function RunningSession({
   const frame = (children: React.ReactNode, opts: { close?: () => void; counter?: string } = {}) => (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <SessionHeader
-        title={set.deckTitle || t('review.title')}
+        title={t('review.title')}
         leadingLabel={t('common.close')}
         onLeading={opts.close ?? leave}
         counter={opts.counter}
@@ -232,6 +278,8 @@ function RunningSession({
           ungradedCount={state.ungradedCount}
           byPhase={state.byPhase}
           elapsedMs={state.elapsedMs}
+          remaining={remaining}
+          onContinue={onContinue}
           onDone={onBack}
         />
       </SafeAreaView>
@@ -239,8 +287,8 @@ function RunningSession({
   }
 
   const phaseProps = {
-    deckId: set.deckId,
-    languageCode: deck.languageCode,
+    scope,
+    languageCode: set.languageCode,
     wordIds,
     tracking,
     onDone: advance,
@@ -252,8 +300,8 @@ function RunningSession({
       case 'preview':
         return (
           <PreviewPhase
-            deckId={set.deckId}
-            languageCode={deck.languageCode}
+            deckId={set.due[0]?.deckId ?? 0}
+            languageCode={set.languageCode}
             words={state.previewWords}
             onDone={advance}
             onProgress={handleProgress}

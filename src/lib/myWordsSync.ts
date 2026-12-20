@@ -16,8 +16,9 @@ import { vocabularyImportRepository } from '../repositories/VocabularyImportRepo
 import { translate } from '../i18n';
 import { keepMyWords } from './myWordsCopy';
 
-/** The id prefix of «My words» decks — `personal:<language>`, one deck per language. */
-export const MY_WORDS_DECK_PREFIX = 'personal:';
+import { MY_WORDS_DECK_PREFIX } from './myWordsDeck';
+
+export { MY_WORDS_DECK_PREFIX };
 
 export interface MyWordsSyncResult {
   words: PersonalWord[];
