@@ -697,7 +697,9 @@ export class CourseDownloader {
     switch (item.contentType) {
       case 'lesson':
         return kept(
-          await this.fetch(lessonReaderResource(item.contentId, courseId, uiLanguage, containerOf)),
+          await this.fetch(
+            lessonReaderResource(item.contentId, courseId, uiLanguage, translation, containerOf),
+          ),
         );
       case 'grammar_rule':
         return kept(
