@@ -8,20 +8,22 @@ jest.mock('../services/vocabularyReplica', () => ({
   vocabularyReplica: { dueQueue: () => mockDueQueue() },
 }));
 
+const baseRows = [
+  { wordId: 5, deckId: 1, platformItemId: 'item-a', deckListId: 'l1', deckLanguage: 'nb' },
+  { wordId: 6, deckId: 1, platformItemId: 'item-b', deckListId: 'l1', deckLanguage: 'nb' },
+  { wordId: 7, deckId: 2, platformItemId: 'item-c', deckListId: 'l2', deckLanguage: 'nb' },
+];
+let mockRows = [...baseRows];
 jest.mock('../repositories/CourseReviewRepository', () => ({
   courseReviewRepository: {
-    getLinkedWords: async () => [
-      { wordId: 5, deckId: 1, platformItemId: 'item-a', deckListId: 'l1', deckLanguage: 'nb' },
-      { wordId: 6, deckId: 1, platformItemId: 'item-b', deckListId: 'l1', deckLanguage: 'nb' },
-      { wordId: 7, deckId: 2, platformItemId: 'item-c', deckListId: 'l2', deckLanguage: 'nb' },
-    ],
+    getLinkedWords: async () => mockRows,
     getPaddingCandidates: (...args: unknown[]) => mockPadding(...args),
   },
 }));
 jest.mock('../repositories/SrsReplicaRepository', () => ({ srsReplicaRepository: {} }));
 
 import { ApiError } from '../api/client';
-import { loadCourseReviewSets } from './courseReviewLoader';
+import { loadCourseReviewSets, missingListWordsOffline } from './courseReviewLoader';
 
 const dueCard = (id: string, contentId: string, front: unknown) => ({
   id,
@@ -34,6 +36,7 @@ const dueCard = (id: string, contentId: string, front: unknown) => ({
 });
 
 beforeEach(() => {
+  mockRows = [...baseRows];
   mockPadding.mockClear();
   mockGetDueCards.mockReset();
   mockDueQueue.mockReset();
@@ -116,5 +119,63 @@ describe('loadCourseReviewSets', () => {
 
     await expect(loadCourseReviewSets({ language: 'ru' })).rejects.toBe(refused);
     expect(mockDueQueue).not.toHaveBeenCalled();
+  });
+
+  describe('lists not on the phone (1.8-162, В)', () => {
+    const queue = {
+      cards: [
+        dueCard('c1', 'item-a', { word: 'hus', listId: 'l1' }),
+        dueCard('c9', 'item-z', { word: 'smidig', listId: 'l9' }),
+        dueCard('c8', 'item-y', { word: 'grunn', listId: 'l8' }),
+      ],
+      reviewedToday: 0,
+      dailyLimit: 200,
+    };
+
+    it('imports them online before the session is built, and a failed one stays unresolved', async () => {
+      mockGetDueCards.mockResolvedValue(queue);
+      const importList = jest.fn(async (listId: string) => {
+        if (listId === 'l8') throw new Error('403');
+        mockRows = [
+          ...mockRows,
+          { wordId: 9, deckId: 9, platformItemId: 'item-z', deckListId: 'l9', deckLanguage: 'nb' },
+        ];
+      });
+
+      const overview = await loadCourseReviewSets({ language: 'uk', importList });
+
+      expect(importList.mock.calls.map(([id]) => id)).toEqual(['l9', 'l8']);
+      expect(overview.set?.due.map(w => w.cardId)).toEqual(['c1', 'c9']);
+      expect(overview.unresolvedCardIds).toEqual(['c8']);
+      expect(overview.unresolvedListIds).toEqual(['l8']);
+    });
+
+    it('imports nothing without the importer, or for one set\'s own session', async () => {
+      mockGetDueCards.mockResolvedValue(queue);
+      const importList = jest.fn(async () => undefined);
+      await loadCourseReviewSets({ language: 'uk' });
+      await loadCourseReviewSets({ language: 'uk', importList, onlyDeckId: 1 });
+      expect(importList).not.toHaveBeenCalled();
+    });
+
+    it('offline imports nothing and counts the words for the line', async () => {
+      mockGetDueCards.mockRejectedValue(
+        new ApiError({ message: 'offline', status: null, code: 'NETWORK_ERROR' }),
+      );
+      mockDueQueue.mockResolvedValue({ ...queue, reviewedToday: 0 });
+      const importList = jest.fn(async () => undefined);
+
+      const overview = await loadCourseReviewSets({ language: 'uk', importList });
+
+      expect(importList).not.toHaveBeenCalled();
+      expect(missingListWordsOffline(overview)).toBe(2);
+    });
+
+    it('online, a list that could not be imported is not an offline line', async () => {
+      mockGetDueCards.mockResolvedValue(queue);
+      const overview = await loadCourseReviewSets({ language: 'uk' });
+      expect(missingListWordsOffline(overview)).toBe(0);
+      expect(missingListWordsOffline(null)).toBe(0);
+    });
   });
 });

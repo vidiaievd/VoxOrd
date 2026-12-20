@@ -6,6 +6,7 @@ jest.mock('../lib/courseReviewLoader', () => ({
   loadCourseReviewSets: (options: unknown) => mockLoad(options),
 }));
 let mockTranslationLanguage = 'uk';
+jest.mock('../lib/importVocabularyList', () => ({ importVocabularyListById: jest.fn() }));
 jest.mock('./useAccountPrefs', () => ({
   useTranslationLanguage: () => mockTranslationLanguage,
 }));

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isNetworkError } from '../api/isNetworkError';
 import { loadCourseReviewSets, type CourseReviewOverview } from '../lib/courseReviewLoader';
 import { useTranslationLanguage } from './useAccountPrefs';
+import { importVocabularyListById } from '../lib/importVocabularyList';
 
 /**
  * Loads the server due queue, resolves it against the imported decks and
@@ -23,12 +24,17 @@ export interface CourseReviewSetsState {
 export interface CourseReviewSetsOptions {
   /** Only this deck's words — a word set's own «Повторити» (Г). */
   onlyDeckId?: number;
+  /**
+   * Online, import the lists due words sit in but the phone lacks before the session
+   * is built (В). Only the review session asks: counts elsewhere stay read-only.
+   */
+  importMissing?: boolean;
 }
 
 export function useCourseReviewSets(
   options: CourseReviewSetsOptions = {},
 ): CourseReviewSetsState {
-  const { onlyDeckId } = options;
+  const { onlyDeckId, importMissing = false } = options;
   const translationLanguage = useTranslationLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -47,7 +53,13 @@ export function useCourseReviewSets(
       try {
         // The cards' fronts (word, NEW previews, list names to import) come in the
         // learner's word-translation language, not the interface's (1.8-174).
-        const result = await loadCourseReviewSets({ language: translationLanguage, onlyDeckId });
+        const result = await loadCourseReviewSets({
+          language: translationLanguage,
+          onlyDeckId,
+          importList: importMissing
+            ? listId => importVocabularyListById(listId, translationLanguage)
+            : undefined,
+        });
         if (cancelled) return;
         setOverview(result);
       } catch (e) {
@@ -61,7 +73,7 @@ export function useCourseReviewSets(
     return () => {
       cancelled = true;
     };
-  }, [translationLanguage, onlyDeckId, nonce]);
+  }, [translationLanguage, onlyDeckId, importMissing, nonce]);
 
   return { loading, error, offline, overview, reload };
 }

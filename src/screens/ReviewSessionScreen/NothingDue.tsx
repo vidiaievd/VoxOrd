@@ -15,14 +15,17 @@ interface NothingDueProps {
 
 /**
  * «Nothing to review» (Practice §7.6, 6j). Two situations land here and the copy tells them
- * apart: nothing is due; or something is due but its list was never imported — then each such
- * list gets a row that saves it. The forecast line waits for a forecast endpoint.
+ * apart: nothing is due; or something is due but its list is not on the phone. Online the
+ * session already tried to import those lists (1.8-162, В), so a row here is one that failed —
+ * it can be saved by hand. Offline nothing can be imported: one line says the words come with
+ * the network. The forecast line waits for a forecast endpoint.
  */
 export function NothingDue({ overview, onImported, onBack }: NothingDueProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const unresolved = overview?.unresolvedCardIds.length ?? 0;
-  const listIds = overview?.unresolvedListIds ?? [];
+  const offline = !!overview?.fromReplica;
+  const listIds = offline ? [] : overview?.unresolvedListIds ?? [];
 
   return (
     <MessageLayout
@@ -32,7 +35,9 @@ export function NothingDue({ overview, onImported, onBack }: NothingDueProps) {
     >
       {unresolved > 0 ? (
         <Text style={[typography.body, { color: colors.neutral400 }]}>
-          {t('review.notImported', { count: unresolved })}
+          {offline
+            ? t('reviewSession.missingListsOffline', { count: unresolved })
+            : t('review.notImported', { count: unresolved })}
         </Text>
       ) : null}
       {listIds.map(listId => (

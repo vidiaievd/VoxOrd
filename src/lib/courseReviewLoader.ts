@@ -19,7 +19,7 @@ import {
  * It lives here rather than in `src/api/` because it is not an endpoint
  * wrapper: `src/api/` stays purely remote, `src/repositories/` purely local,
  * and this reads from both. The decisions are the pure functions in
- * `courseReviewSet`; what remains is fetching and ordering.
+ * `courseReviewSet`; what remains is fetching, importing and ordering.
  */
 
 export interface CourseReviewOverview {
@@ -29,7 +29,9 @@ export interface CourseReviewOverview {
   totalDue: number;
   /**
    * Due cards with no local word — their vocabulary list is not on the phone,
-   * or the word was added upstream after the last import.
+   * or the word was added upstream after the last import. Online the loader
+   * imports those lists first when asked to (В); what remains here could not be
+   * imported, or the phone's copy answered offline.
    */
   unresolvedCardIds: string[];
   /** The lists behind `unresolvedCardIds`, deduped. */
@@ -51,6 +53,9 @@ export interface CourseReviewOverview {
   fromReplica: boolean;
 }
 
+/** Imports one platform list onto the phone; throws when it cannot. */
+export type ListImporter = (listId: string) => Promise<void>;
+
 export interface LoadCourseReviewOptions {
   /** Translation language for card content — the learner's word-translation one. */
   language: string;
@@ -58,6 +63,11 @@ export interface LoadCourseReviewOptions {
   limit?: number;
   /** Only the words of this deck, drilled under it — a word set's «Повторити» (Г). */
   onlyDeckId?: number;
+  /**
+   * Online, the lists due words sit in but the phone lacks are imported with this
+   * before the session is built (В). Without it they stay unresolved.
+   */
+  importList?: ListImporter;
   /** Words in the session; `REVIEW_SESSION_SIZE` by default. */
   sessionSize?: number;
 }
@@ -96,7 +106,31 @@ export async function loadCourseReviewSets(
     dailyLimit: envelope.dailyLimit,
     fromReplica: false,
   };
-  return composeReviewSets(envelope.cards, await linkedWords, options, quota);
+  let rows = await linkedWords;
+  if (options.importList && options.onlyDeckId === undefined) {
+    const missing = resolveDueWords(envelope.cards, rows).unresolvedListIds;
+    if (missing.length > 0 && (await importLists(missing, options.importList)) > 0) {
+      rows = await courseReviewRepository.getLinkedWords();
+    }
+  }
+  return composeReviewSets(envelope.cards, rows, options, quota);
+}
+
+/**
+ * Imports the lists one by one; a list that fails stays unresolved (its words are
+ * then named on the screen) and never fails the session. Returns how many came in.
+ */
+async function importLists(listIds: string[], importList: ListImporter): Promise<number> {
+  let imported = 0;
+  for (const listId of listIds) {
+    try {
+      await importList(listId);
+      imported += 1;
+    } catch {
+      // Left for the screen's line; the rest of the queue still runs.
+    }
+  }
+  return imported;
 }
 
 /** Split out from the fetch so a caller with cards in hand can reuse it. */
@@ -136,4 +170,13 @@ async function composeReviewSets(
     dailyLimit: quota.dailyLimit,
     fromReplica: quota.fromReplica,
   };
+}
+
+/**
+ * Due words the phone cannot drill because their list is not on it, when that is
+ * because there is no network (В): online the session imported what it could, and a
+ * list it could not is offered on «nothing due» instead.
+ */
+export function missingListWordsOffline(overview: CourseReviewOverview | null): number {
+  return overview?.fromReplica ? overview.unresolvedCardIds.length : 0;
 }

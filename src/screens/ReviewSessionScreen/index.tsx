@@ -9,6 +9,7 @@ import { radii } from '../../theme/spacing';
 import { useCourseReviewSets } from '../../hooks/useCourseReviewSets';
 import { useCourseReviewSession } from '../../hooks/useCourseReviewSession';
 import type { CourseReviewSet } from '../../lib/courseReviewSet';
+import { missingListWordsOffline } from '../../lib/courseReviewLoader';
 import type { DrillScope } from '../../repositories/drillScope';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { Button, Skeleton, Spinner } from '../../components/ui';
@@ -43,7 +44,8 @@ interface ReviewSessionScreenProps {
 export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const { loading, error, offline, overview, reload } = useCourseReviewSets();
+  // Online the lists due words sit in are put on the phone before the session (В).
+  const { loading, error, offline, overview, reload } = useCourseReviewSets({ importMissing: true });
   const [carryOnPastLimit, setCarryOnPastLimit] = useState(false);
   // The finished round's set, held while the queue is read again behind its summary;
   // `round` remounts the session for «Продовжити».
@@ -70,6 +72,7 @@ export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
         carryOnPastLimit={carryOnPastLimit}
         fromReplica={!!overview?.fromReplica}
         remaining={loading || error ? null : overview?.totalDue ?? 0}
+        missingOffline={loading || error ? 0 : missingListWordsOffline(overview)}
         onFinished={handleFinished}
         onContinue={handleContinue}
         onBack={onBack}
@@ -142,6 +145,7 @@ export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
       carryOnPastLimit={carryOnPastLimit}
       fromReplica={!!overview?.fromReplica}
       remaining={null}
+      missingOffline={0}
       onFinished={handleFinished}
       onContinue={handleContinue}
       onBack={onBack}
@@ -156,6 +160,8 @@ interface RunningSessionProps {
   fromReplica: boolean;
   /** Words still due after this round — null until the queue is read again. */
   remaining: number | null;
+  /** Offline: due words whose list is not on the phone. */
+  missingOffline: number;
   /** The ratings are posted: the screen reads the queue again behind the summary. */
   onFinished: (set: CourseReviewSet) => void;
   /** «Ще N · Продовжити»: the next round. */
@@ -173,6 +179,7 @@ function RunningSession({
   carryOnPastLimit,
   fromReplica,
   remaining,
+  missingOffline: missingOfflineCount,
   onFinished,
   onContinue,
   onBack,
@@ -279,6 +286,7 @@ function RunningSession({
           byPhase={state.byPhase}
           elapsedMs={state.elapsedMs}
           remaining={remaining}
+          missingOffline={missingOfflineCount}
           onContinue={onContinue}
           onDone={onBack}
         />
