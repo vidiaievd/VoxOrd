@@ -18,6 +18,7 @@ import { useHandedInOffline } from '../../hooks/useHandedInOffline';
 import { withQueuedWork } from './queuedWork';
 import { itemsInOrder, nextInUnit } from '../../lib/nextItem';
 import { openContentItem } from '../../lib/openContentItem';
+import { offlineBlock } from '../../lib/offlineAvailability';
 import { ContentItemRow } from './ContentItemRow';
 import { firstChangedItem } from './changedItem';
 import { groupSections, type SectionKind, type UnitSection } from './groupSections';
@@ -110,11 +111,16 @@ export function UnitContentsScreen({
   const open = (item: UnitContentsItem): (() => void) | undefined => {
     const screen = data ? openContentItem(item, data, { unitId, courseId }) : null;
     if (!screen) return undefined;
-    // Offline, a material the downloader accounts for and has not fetched cannot open. With no
-    // account (after a restart) the material may still be cached, so it is left to try.
-    const missing = net === 'offline' && download.items[item.id] !== undefined && download.items[item.id] !== 'done';
-    return missing ? () => toast.show(t('unitContents.itemNotSaved')) : () => onOpen(screen);
+    const block = blockOf(item);
+    if (block === 'notSaved') return () => toast.show(t('unitContents.itemNotSaved'));
+    if (block === 'needsNetwork') return () => toast.show(t('unitContents.needsNetworkToast'));
+    return () => onOpen(screen);
   };
+
+  // Offline, a material that cannot open is shown inactive and a tap only says why (1.8-169).
+  // With no account (after a restart) a material may still be cached, so it is left to try.
+  const blockOf = (item: UnitContentsItem) =>
+    net === 'offline' ? offlineBlock(item, download.items[item.id]) : null;
 
   const sectionTitle = (title: string | null, kind: SectionKind | null, count: number) => {
     if (title !== null) return title;
@@ -264,6 +270,7 @@ export function UnitContentsScreen({
                 onPress={open(item)}
                 download={itemDownload(item)}
                 queued={overlay?.queued.has(item.id) === true}
+                offline={blockOf(item)}
                 onLockedPress={() => toast.show(t('unitContents.lockedToast'))}
               />
             </View>

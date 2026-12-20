@@ -27,10 +27,15 @@ export interface NetSnapshot {
 export interface ConnectivityDeps {
   /** Asks NetInfo to probe again — after a request failed while the state said `online`. */
   refreshNet(): void;
+  now?(): number;
 }
+
+/** Held-back requests ask for a fresh probe at most this often. */
+const PROBE_ON_DEMAND_MS = 5_000;
 
 export class ConnectivityStore {
   private state: Connectivity = 'unknown';
+  private lastDemandProbe = -Infinity;
   private listeners = new Set<(state: Connectivity) => void>();
 
   constructor(private readonly deps: ConnectivityDeps) {}
@@ -65,6 +70,21 @@ export class ConnectivityStore {
     if (this.state !== 'online') return;
     this.set('unknown');
     this.deps.refreshNet();
+  }
+
+  /**
+   * Whether a request should not be sent now — only in `offline`. Each refusal may ask NetInfo
+   * to probe again (at most every `PROBE_ON_DEMAND_MS`), so a learner's «Retry» finds out soon
+   * that the server is back, without waiting for the probe's own interval.
+   */
+  holdsBack(): boolean {
+    if (this.state !== 'offline') return false;
+    const now = this.deps.now?.() ?? Date.now();
+    if (now - this.lastDemandProbe >= PROBE_ON_DEMAND_MS) {
+      this.lastDemandProbe = now;
+      this.deps.refreshNet();
+    }
+    return true;
   }
 
   /** The app now talks to another server (developer settings): nothing is known about it yet. */
@@ -123,6 +143,7 @@ export function startConnectivity(): void {
   apiClient.setReachabilityReporter({
     reached: () => connectivity.reportReached(),
     unreached: () => connectivity.reportUnreached(),
+    holdsBack: () => connectivity.holdsBack(),
   });
   const fromNet = (state: NetInfoState) =>
     connectivity.onNet({ isConnected: state.isConnected, isInternetReachable: state.isInternetReachable });

@@ -843,6 +843,9 @@ export interface Translations {
     lockedToast: string;
     outsideWindowToast: string;
     itemNotSaved: string;
+    needsNetwork: string;
+    notOnPhone: string;
+    needsNetworkToast: string;
   };
 
   /** «My words» — words the student adds from a text (plan 75). */
@@ -2333,6 +2336,9 @@ export interface Translations {
     neverPracticed: string;
     daysAgo: PluralForms; // '{count} days ago'
     loadError: string;
+    needsNetwork: string;
+    needsNetworkButton: string;
+    someNeedNetwork: string;
     emptyPool: string;
     mastery: string;
     masteryWas: string; // '{now}% · was {peak}%'

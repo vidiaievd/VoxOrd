@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -73,6 +73,28 @@ export function CourseHomeScreen({
     }
     onUnitPress(unitId);
   };
+  // Offline, which units have no contents on the phone — shown inactive before a tap (1.8-169).
+  const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(new Set());
+  const unitIdsKey = (data?.units ?? []).map(u => u.id).join(',');
+  useEffect(() => {
+    if (net !== 'offline' || unitIdsKey === '') {
+      setUnsaved(new Set());
+      return;
+    }
+    let live = true;
+    const ids = unitIdsKey.split(',');
+    Promise.all(
+      ids.map(async id => {
+        const key = unitContentsResource(id).key;
+        return getMemoryCache(key) !== undefined || (await readCacheSnapshot(key)) !== null;
+      }),
+    ).then(kept => {
+      if (live) setUnsaved(new Set(ids.filter((_, i) => !kept[i])));
+    });
+    return () => {
+      live = false;
+    };
+  }, [net, unitIdsKey]);
   const next = useNextInCourse(data?.units ?? null);
   const [open, setOpen] = useState(skillsOpen.get(courseId) ?? true);
 
@@ -253,6 +275,7 @@ export function CourseHomeScreen({
                     isNext={unit.id === next.unitId}
                     nextTitle={unit.id === next.unitId ? next.title : null}
                     onPress={() => void pressUnit(unit.id)}
+                    notSaved={unsaved.has(unit.id)}
                     onLockedPress={() => toast.show(t('courseHome.lockedReason'))}
                   />
                 ))}

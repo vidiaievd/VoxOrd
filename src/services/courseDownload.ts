@@ -441,6 +441,24 @@ export class CourseDownloader {
     await remember({ ...set, mediaDone: true });
   }
 
+  /**
+   * The display and key of exercises the learner may practise offline though no window holds
+   * them — a due grammar rule's review set (platform plan 91, 1.8-169). Texts only, which are
+   * never pruned; media stay with the windows and the opened sets, so the «opened recently»
+   * list is not used up by sets the learner never opened. Offline it does nothing; never throws.
+   */
+  async keepTexts(exerciseIds: readonly string[]): Promise<void> {
+    const ids = [...new Set(exerciseIds)];
+    if (ids.length === 0 || !this.deps.getUserId()) return;
+    const uiLanguage = this.deps.getUiLanguage();
+    try {
+      await mapLimit(ids, OPENED_CONCURRENCY, id => this.fetchExercise(id, uiLanguage, new Set()));
+    } catch (e) {
+      if (e instanceof OfflineAbort || isNetworkError(e)) return;
+      console.warn('[CourseDownload] Exercise texts not kept:', e);
+    }
+  }
+
   /** Lets the course go back to the «units ahead» window; the next walk drops what is beyond. */
   async releaseCourse(courseId: string): Promise<void> {
     await this.setPinned(courseId, false);

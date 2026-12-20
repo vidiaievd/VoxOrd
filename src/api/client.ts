@@ -80,6 +80,12 @@ export type AuthReadiness = () => Promise<void>;
 export interface ReachabilityReporter {
   reached(): void;
   unreached(): void;
+  /**
+   * True when the server is known to be out of reach: the request is not sent and fails at once
+   * as a network error, so a screen goes to what the phone keeps instead of waiting for the
+   * timeout (platform plan 91, 1.8-160 / 1.8-169).
+   */
+  holdsBack(): boolean;
 }
 
 /** What `stream` hands back once the response is complete. */
@@ -127,6 +133,19 @@ class ApiClient {
 
   setReachabilityReporter(reporter: ReachabilityReporter | null): void {
     this.reachability = reporter;
+  }
+
+  /** Throws the network error a held-back request fails with; nothing when it may go. */
+  private holdBack(path: string): void {
+    let held = false;
+    try {
+      held = this.reachability?.holdsBack() === true;
+    } catch (e) {
+      console.warn('[ApiClient] Reachability check failed:', e);
+    }
+    if (held) {
+      throw new ApiError({ message: `Offline, not sent: ${path}`, status: null, code: 'NETWORK_ERROR' });
+    }
   }
 
   private report(reached: boolean): void {
@@ -223,6 +242,7 @@ class ApiClient {
       if (settling) await settling;
     }
     const { url, headers } = this.prepare(path, options, 'application/json');
+    this.holdBack(path);
 
     const controller = new AbortController();
     const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -289,6 +309,7 @@ class ApiClient {
     const settling = this.ready(options);
     if (settling) await settling;
     const { url, headers } = this.prepare(path, options, 'text/event-stream, application/json');
+    this.holdBack(path);
     const idleMs = options.idleTimeoutMs ?? DEFAULT_TIMEOUT_MS;
 
     const { status, streamed, text } = await new Promise<{

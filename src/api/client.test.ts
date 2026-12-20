@@ -49,7 +49,7 @@ describe('apiClient', () => {
     afterEach(() => apiClient.setReachabilityReporter(null));
 
     it('reports any response, an error status included, as reached', async () => {
-      const reporter = { reached: jest.fn(), unreached: jest.fn() };
+      const reporter = { reached: jest.fn(), unreached: jest.fn(), holdsBack: () => false };
       apiClient.setReachabilityReporter(reporter);
       (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(500, { message: 'down' }));
       await apiClient.request('/api/v1/things', { method: 'POST' }).catch(() => undefined);
@@ -57,8 +57,16 @@ describe('apiClient', () => {
       expect(reporter.unreached).not.toHaveBeenCalled();
     });
 
+    it('does not send a request while the server is known to be out of reach', async () => {
+      apiClient.setReachabilityReporter({ reached: jest.fn(), unreached: jest.fn(), holdsBack: () => true });
+      const error = await apiClient.get('/api/v1/things').catch(e => e);
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).code).toBe('NETWORK_ERROR');
+    });
+
     it('reports a request with no response as unreached', async () => {
-      const reporter = { reached: jest.fn(), unreached: jest.fn() };
+      const reporter = { reached: jest.fn(), unreached: jest.fn(), holdsBack: () => false };
       apiClient.setReachabilityReporter(reporter);
       (globalThis.fetch as jest.Mock).mockRejectedValue(new TypeError('Network request failed'));
       await apiClient.request('/api/v1/things', { method: 'POST' }).catch(() => undefined);

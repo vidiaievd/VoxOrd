@@ -68,4 +68,21 @@ describe('ConnectivityStore', () => {
     expect(store.getState()).toBe('unknown');
     expect(refreshNet).toHaveBeenCalledTimes(1);
   });
+
+  it('holds requests back only offline, asking for a probe at most every 5 s', () => {
+    let now = 0;
+    const refreshNet = jest.fn();
+    const store = new ConnectivityStore({ refreshNet, now: () => now });
+    expect(store.holdsBack()).toBe(false);
+    store.reportReached();
+    expect(store.holdsBack()).toBe(false);
+    store.onNet({ isConnected: false, isInternetReachable: null });
+    expect(store.holdsBack()).toBe(true);
+    now = 1_000;
+    expect(store.holdsBack()).toBe(true);
+    expect(refreshNet).toHaveBeenCalledTimes(1);
+    now = 6_000;
+    store.holdsBack();
+    expect(refreshNet).toHaveBeenCalledTimes(2);
+  });
 });

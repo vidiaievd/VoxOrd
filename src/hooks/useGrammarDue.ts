@@ -11,6 +11,19 @@ import { PRACTICE_FEATURES } from '../screens/PracticeScreen/features';
 import { useMyCourses } from './useMyCourses';
 import { readCacheSnapshot, writeCacheSnapshot } from '../lib/swrCache';
 import { authStore } from '../store/authStore';
+import { getGrammarRuleReviewOrCopy } from '../lib/grammarReviewCopy';
+import { courseDownloader } from '../services/courseDownload';
+
+async function keepReviews(ruleIds: readonly string[]): Promise<void> {
+  for (const ruleId of ruleIds) {
+    try {
+      const { review, fromCopy } = await getGrammarRuleReviewOrCopy(ruleId);
+      if (!fromCopy) await courseDownloader.keepTexts(review.reviewPool);
+    } catch {
+      // Not kept this time; the screen asks the server itself when opened online.
+    }
+  }
+}
 
 /** The last due rules read, per learner — the section offline (platform plan 91, 1.8-158). */
 function grammarDueKey(): string | null {
@@ -65,6 +78,9 @@ export function useGrammarDue(nonce: number): GrammarDue | null {
       setDue(next);
       // Only a read of every course is kept: a partial one would hide the others' rules.
       if (key && loaded.length === results.length) await writeCacheSnapshot(key, next);
+      // Each shown rule's review set goes to the phone too, with its exercises' texts: its
+      // «Go to practice» then opens offline (1.8-169). In the background, failures ignored.
+      void keepReviews(next.rows.map(row => row.ruleId));
     });
     return () => {
       live = false;
