@@ -430,7 +430,12 @@ function Navigator() {
         );
 
       case 'MyWords':
-        return <MyWordsScreen onBack={goBack} />;
+        return (
+          <MyWordsScreen
+            onBack={goBack}
+            onOpenDeck={deck => navigateTo({ name: 'ModeSelector', deck })}
+          />
+        );
 
       case 'VocabularyList':
         return (
@@ -547,7 +552,9 @@ function Navigator() {
             onOpenSettings={() => navigateTo({ name: 'Settings' })}
             onOpenAccount={() => navigateTo({ name: 'Account' })}
             onOpenSubscription={() => navigateTo({ name: 'Subscription' })}
-            onOpenSchool={schoolId => navigateTo({ name: 'School', schoolId })}
+            onOpenSchool={(schoolId, groupId) =>
+              navigateTo({ name: 'School', schoolId, ...(groupId ? { groupId } : {}) })
+            }
           />
         );
 

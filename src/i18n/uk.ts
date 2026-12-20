@@ -27,6 +27,7 @@ export const uk: Translations = {
       forgotPassword: 'Забули пароль?',
       noAccount: 'Уперше тут?',
       createAccount: 'Створити акаунт',
+      offline: 'Немає зв’язку із сервером. Спробуйте, коли з’явиться інтернет.',
       notVerified: 'Адресу {email} ще не підтверджено. Введіть код із нашого листа — або надішліть новий.',
     },
     register: {
@@ -804,7 +805,7 @@ export const uk: Translations = {
       many: '{count} слів на повторення',
     },
     startReview: 'Повторити',
-    dueLabel: 'на повторення',
+    dueLabel: 'усього на повторення',
     allReviewed: 'усе повторено',
     masteryLabel: 'опанування',
     bySkill: 'За навичками',
@@ -871,6 +872,12 @@ export const uk: Translations = {
     needsNetworkToast: 'Це завдання відкриється, коли буде мережа',
   },
   myWords: {
+    practice: 'Тренувати слова',
+    practiceDue: {
+      one: 'Тренувати · {count} чекає',
+      few: 'Тренувати · {count} чекають',
+      many: 'Тренувати · {count} чекають',
+    },
     deck: 'Колода: {title}',
     noDeck: 'Лише в «Моїх словах»',
     title: 'Мої слова',

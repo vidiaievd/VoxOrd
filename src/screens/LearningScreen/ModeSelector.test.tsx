@@ -35,6 +35,7 @@ const deck = (over: Partial<Deck>): Deck => ({
   sortOrder: 0,
   schedule: 'server',
   nextDueAt: null,
+  isMyWords: false,
   ...over,
 });
 

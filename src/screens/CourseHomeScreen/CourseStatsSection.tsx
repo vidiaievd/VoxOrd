@@ -18,7 +18,8 @@ interface TilesProps {
   /**
    * Due words resolved against the learner's imported local decks (`useCourseReviewSets`), not
    * the raw `/srs/stats/me` total: the tile never promises a session that turns out empty.
-   * Not scoped to this course (open question 14.2).
+   * Not scoped to this course (open question 14.2): the review it opens is the one session over
+   * every set, so the label says «in all» (platform plan 91, 1.8-175, owner 20.12).
    */
   totalDue: number;
   mastery: CourseMastery;

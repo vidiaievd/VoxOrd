@@ -1,6 +1,7 @@
 import { getDatabase } from '../db/database';
 import { DeckUserStatus } from '../db/types';
 import { LEARNED_STABILITY_DAYS, SQL } from '../srs/dueness';
+import { MY_WORDS_DECK_PREFIX } from '../lib/myWordsDeck';
 
 export interface Deck {
   id: number;
@@ -26,6 +27,11 @@ export interface Deck {
   schedule: 'server' | 'local';
   /** A server set's next due card (epoch ms) when none is due now; null otherwise. */
   nextDueAt: number | null;
+  /**
+   * The set of the learner's «My words» (`personal:<language>`). Practice does not list it among
+   * the word sets: its own «My words» row stands for it (platform plan 91, 1.8-180).
+   */
+  isMyWords: boolean;
  }
 
 /** Server counts of one platform set, from `srs_card_replica`. */
@@ -104,6 +110,7 @@ class DeckRepository {
       sortOrder:    row.sortOrder    as number,
       schedule:     row.platformListId ? 'server' : 'local',
       nextDueAt:    null,
+      isMyWords:    String(row.platformListId ?? '').startsWith(MY_WORDS_DECK_PREFIX),
       };
       if (deck.schedule === 'local') return deck;
       return { ...deck, ...(server.get(deck.id) ?? emptyServerCounts) };

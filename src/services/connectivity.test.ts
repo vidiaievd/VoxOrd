@@ -131,6 +131,28 @@ describe('ConnectivityStore', () => {
     expect(probe).toHaveBeenCalledTimes(3);
   });
 
+  it('recheck probes an offline verdict on a live link and waits for it (1.8-177)', async () => {
+    const { store, probe, flush } = make([false, true]);
+    store.onNet({ isConnected: true });
+    await flush();
+    expect(store.getState()).toBe('offline');
+    await expect(store.recheck()).resolves.toBe('online');
+    expect(probe).toHaveBeenCalledTimes(2);
+  });
+
+  it('recheck does not probe without a link, nor when not offline', async () => {
+    const down = make();
+    down.store.onNet({ isConnected: false });
+    await expect(down.store.recheck()).resolves.toBe('offline');
+    expect(down.probe).not.toHaveBeenCalled();
+
+    const up = make([true]);
+    up.store.onNet({ isConnected: true });
+    await up.flush();
+    await expect(up.store.recheck()).resolves.toBe('online');
+    expect(up.probe).toHaveBeenCalledTimes(1);
+  });
+
   it('another server is unknown until probed', async () => {
     const { store, flush } = make([true, false]);
     store.onNet({ isConnected: true });

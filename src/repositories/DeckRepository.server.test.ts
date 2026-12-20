@@ -85,6 +85,13 @@ describe('deckRepository.getAll — platform sets by the server schedule', () =>
     expect(own).toMatchObject({ schedule: 'local', totalWords: 1, repeatWords: 1 });
   });
 
+  it('marks the «My words» set by its list id, and only it (1.8-180)', async () => {
+    mockDb.exec(`INSERT INTO decks (id, title, icon, languageCode, platformListId)
+      VALUES (3, 'Мої слова', 'book', 'nb', 'personal:nb');`);
+    const decks = await deckRepository.getAll('pia');
+    expect(decks.filter(d => d.isMyWords).map(d => d.id)).toEqual([3]);
+  });
+
   it('without a learner, a platform set counts as never studied', async () => {
     const course = (await deckRepository.getAll(null)).find(d => d.id === 1)!;
     expect(course).toMatchObject({ repeatWords: 0, newWords: 5, learnedWords: 0 });

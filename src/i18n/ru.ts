@@ -27,6 +27,7 @@ export const ru: Translations = {
       forgotPassword: 'Забыли пароль?',
       noAccount: 'Впервые здесь?',
       createAccount: 'Создать аккаунт',
+      offline: 'Нет связи с сервером. Попробуйте, когда появится интернет.',
       notVerified: 'Адрес {email} ещё не подтверждён. Введите код из нашего письма — или отправьте новый.',
     },
     register: {
@@ -804,7 +805,7 @@ export const ru: Translations = {
       many: '{count} слов на повторение',
     },
     startReview: 'Повторить',
-    dueLabel: 'на повторение',
+    dueLabel: 'всего на повторение',
     allReviewed: 'всё повторено',
     masteryLabel: 'освоение',
     bySkill: 'По навыкам',
@@ -871,6 +872,12 @@ export const ru: Translations = {
     needsNetworkToast: 'Это задание откроется, когда будет сеть',
   },
   myWords: {
+    practice: 'Тренировать слова',
+    practiceDue: {
+      one: 'Тренировать · {count} ждёт',
+      few: 'Тренировать · {count} ждут',
+      many: 'Тренировать · {count} ждут',
+    },
     deck: 'Колода: {title}',
     noDeck: 'Только в «Моих словах»',
     title: 'Мои слова',

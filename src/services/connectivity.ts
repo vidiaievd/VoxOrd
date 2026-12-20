@@ -110,6 +110,17 @@ export class ConnectivityStore {
     return true;
   }
 
+  /**
+   * Before a learner's own action that needs the server (sign in, register, a code): an `offline`
+   * verdict on a live link is checked again and waited for, so the tap is not refused on a verdict
+   * up to 10 s old — the first «Sign in» after Wi-Fi came back failed that way (platform plan 91,
+   * 1.8-177). No link at all stays `offline` without a probe.
+   */
+  async recheck(): Promise<Connectivity> {
+    if (this.state === 'offline' && this.linkUp !== false) await this.probeNow();
+    return this.state;
+  }
+
   /** The app now talks to another server (developer settings): nothing is known about it yet. */
   serverChanged(): void {
     this.set('unknown');

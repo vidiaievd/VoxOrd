@@ -13,6 +13,7 @@ import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { authService, VerifyCodeError, type VerifyCodeRefusal } from '../../api/auth';
 import { isServerOutOfReach } from '../../api/isNetworkError';
+import { connectivity } from '../../services/connectivity';
 import { normalizeCode, RESEND_PAUSE_SECONDS } from '../../lib/registration';
 import { makeFormStyles } from './formStyles';
 
@@ -57,6 +58,7 @@ export function VerifyEmailForm({ email, justSent, onChangeEmail, onSignIn }: Pr
     setIsVerifying(true);
     setProblem(null);
     try {
+      await connectivity.recheck();
       await authService.verifyEmailCode(email, value);
       // authStore flips to 'signedIn'; the navigator leaves this screen.
     } catch (e) {
@@ -82,6 +84,7 @@ export function VerifyEmailForm({ email, justSent, onChangeEmail, onSignIn }: Pr
     setResent(false);
     setProblem(null);
     try {
+      await connectivity.recheck();
       await authService.resendVerification(email);
       setResent(true);
       setCode('');

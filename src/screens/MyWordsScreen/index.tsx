@@ -29,9 +29,16 @@ import { removeMyWord, syncMyWords } from '../../lib/myWordsSync';
 import { readMyWordsCopy } from '../../lib/myWordsCopy';
 import { isServerOutOfReach } from '../../api/isNetworkError';
 import { wordCaptureQueueStore, type QueuedWord } from '../../store/wordCaptureQueueStore';
+import { loadDecks } from '../../lib/decks';
+import type { Deck } from '../../repositories/DeckRepository';
 
 interface MyWordsScreenProps {
   onBack: () => void;
+  /**
+   * Opens a «My words» set's page — its modes and «Повторити · N». Practice lists the set no
+   * more beside this screen's row, so the way to it is here (platform plan 91, 1.8-180).
+   */
+  onOpenDeck?: (deck: Deck) => void;
 }
 
 type Load =
@@ -45,7 +52,7 @@ type Load =
  * in line with the server — the local «My words» deck and the review cards — so a word
  * translated here is in review the next time review is opened.
  */
-export function MyWordsScreen({ onBack }: MyWordsScreenProps) {
+export function MyWordsScreen({ onBack, onOpenDeck }: MyWordsScreenProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const translationLanguage = useTranslationLanguage();
@@ -78,15 +85,23 @@ export function MyWordsScreen({ onBack }: MyWordsScreenProps) {
     }
   }, [translationLanguage]);
 
+  const [decks, setDecks] = useState<Deck[]>([]);
+  const reloadDecks = useCallback(async () => {
+    const all = await loadDecks().catch(() => [] as Deck[]);
+    setDecks(all.filter(deck => deck.isMyWords && deck.totalWords > 0));
+  }, []);
+
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    // The set is read after the sync, which builds it from the server's list.
+    void reload().then(reloadDecks);
+  }, [reload, reloadDecks]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     await reload();
+    await reloadDecks();
     setRefreshing(false);
-  }, [reload]);
+  }, [reload, reloadDecks]);
 
   const handleDelete = useCallback(
     (word: PersonalWord) => {
@@ -218,6 +233,21 @@ export function MyWordsScreen({ onBack }: MyWordsScreenProps) {
                 </Text>
               </View>
             )}
+
+            {onOpenDeck &&
+              decks.map(deck => (
+                <Button
+                  key={deck.id}
+                  variant="secondary"
+                  label={
+                    (deck.repeatWords > 0
+                      ? t('myWords.practiceDue', { count: deck.repeatWords })
+                      : t('myWords.practice')) +
+                    (decks.length > 1 ? ` · ${deck.languageCode.toUpperCase()}` : '')
+                  }
+                  onPress={() => onOpenDeck(deck)}
+                />
+              ))}
 
             {queued.length > 0 && (
               <>

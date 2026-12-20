@@ -33,6 +33,8 @@ export interface Translations {
       noAccount: string;
       createAccount: string;
       notVerified: string; // '{email}'
+      /** Sign-in got no answer from the server (1.8-177). */
+      offline: string;
     };
     /** Creating a learner's account in the app (plan 97, step 14). */
     register: {
@@ -852,6 +854,9 @@ export interface Translations {
 
   /** «My words» — words the student adds from a text (plan 75). */
   myWords: {
+    /** The way to the «My words» set's page (1.8-180). */
+    practice: string;
+    practiceDue: PluralForms; // '{count} due'
     deck: string;
     noDeck: string;
     title: string;

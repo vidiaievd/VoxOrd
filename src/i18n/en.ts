@@ -27,6 +27,7 @@ export const en: Translations = {
       forgotPassword: 'Forgot your password?',
       noAccount: 'New here?',
       createAccount: 'Create an account',
+      offline: 'No connection to the server. Try again when you are online.',
       notVerified: '{email} is not confirmed yet. Enter the code from our letter — or send a new one.',
     },
     register: {
@@ -796,7 +797,7 @@ export const en: Translations = {
       many: '{count} reviews due',
     },
     startReview: 'Review now',
-    dueLabel: 'to review',
+    dueLabel: 'to review in all',
     allReviewed: 'all reviewed',
     masteryLabel: 'mastery',
     bySkill: 'By skill',
@@ -863,6 +864,12 @@ export const en: Translations = {
     needsNetworkToast: 'This exercise opens once you are online',
   },
   myWords: {
+    practice: 'Practise the words',
+    practiceDue: {
+      one: 'Practise · {count} due',
+      few: 'Practise · {count} due',
+      many: 'Practise · {count} due',
+    },
     deck: 'Deck: {title}',
     noDeck: 'Only in my words',
     title: 'My words',
