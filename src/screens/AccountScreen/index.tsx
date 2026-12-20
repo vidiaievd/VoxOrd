@@ -14,6 +14,7 @@ import { getMyDisplayName } from '../../api/ownProfile';
 import { useSwrResource } from '../../hooks/useSwrResource';
 import { biometryAvailable, setBiometricSignIn } from '../../api/biometric';
 import { useAuth } from '../../hooks/useAuth';
+import { useConnectivity } from '../../hooks/useConnectivity';
 import { usePendingSync } from '../../hooks/usePendingSync';
 import { useTranslation } from '../../i18n';
 import { useModal } from '../../providers/ModalProvider';
@@ -40,7 +41,11 @@ export function AccountScreen({
 }) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const { status, user, offline } = useAuth();
+  const { status, user, offline: restoredOffline } = useAuth();
+  // `useAuth().offline` only says the session was restored without the network at start; the
+  // network can also go after that (1.8-176), so the current reachability counts as well.
+  const connectivity = useConnectivity();
+  const offline = restoredOffline || connectivity === 'offline';
   const pending = usePendingSync();
   const { show } = useModal();
   const userId = status === 'signedIn' && user ? user.id : null;
