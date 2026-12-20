@@ -1,4 +1,6 @@
 import { getDatabase }  from '../db/database';
+import { translationJoin } from '../db/translationSql';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
 import { TABLE }        from '../db/types';
 import { QuizQuestion } from '../hooks/useQuiz';
 
@@ -50,7 +52,7 @@ function pickOptions(
 class QuizRepository {
   async getQuestionsForDeck(
     deckId:           number,
-    uiLang:           string   = 'ru',
+    translationLang:           string   = currentTranslationLanguage(),
     overrideWordIds?: number[],
   ): Promise<QuizQuestion[]> {
     const db = getDatabase();
@@ -74,14 +76,14 @@ class QuizRepository {
          COALESCE(wms.strength, -1.0) AS strength
        FROM ${TABLE.WORDS}        w
        JOIN ${TABLE.DECK_WORDS}   dw  ON dw.wordId = w.id AND dw.deckId = ?
-       JOIN ${TABLE.TRANSLATIONS} t   ON t.wordId  = w.id AND t.languageCode = ?
+       ${translationJoin()}
        LEFT JOIN ${TABLE.WORD_MODE_STRENGTH} wms
          ON wms.wordId = w.id AND wms.deckId = ? AND wms.exerciseType = 'quiz'
        WHERE 1 = 1
        ${wordFilter}
        ORDER BY strength ASC, RANDOM()
        LIMIT ?;`,
-      [deckId, uiLang, deckId, limit],
+      [deckId, translationLang, deckId, limit],
     );
 
     const pool = (poolResult.rows ?? []).map(row => ({
@@ -99,14 +101,14 @@ class QuizRepository {
     // case once Deep Session started running on them, so the rest of the user's
     // dictionary now tops the deck up instead.
     const deckPool = overrideWordIds
-      ? await this.loadDistractorPool(deckId, uiLang)
+      ? await this.loadDistractorPool(deckId, translationLang)
       : pool;
 
     const distractorPool = deckPool.length >= OPTIONS_COUNT
       ? deckPool
       : [
           ...deckPool,
-          ...await this.loadGlobalDistractors(uiLang, deckPool.map(p => p.wordId)),
+          ...await this.loadGlobalDistractors(translationLang, deckPool.map(p => p.wordId)),
         ];
 
     const questions: QuizQuestion[] = [];
@@ -132,7 +134,7 @@ class QuizRepository {
   // Load full deck word pool for use as distractors
   private async loadDistractorPool(
     deckId: number,
-    uiLang: string,
+    translationLang: string,
   ): Promise<PoolEntry[]> {
     const db = getDatabase();
 
@@ -142,9 +144,9 @@ class QuizRepository {
          t.translation
        FROM ${TABLE.WORDS}        w
        JOIN ${TABLE.DECK_WORDS}   dw ON dw.wordId = w.id AND dw.deckId = ?
-       JOIN ${TABLE.TRANSLATIONS} t  ON t.wordId  = w.id AND t.languageCode = ?
+       ${translationJoin()}
        ORDER BY RANDOM();`,
-      [deckId, uiLang],
+      [deckId, translationLang],
     );
 
     return (result.rows ?? []).map(row => ({
@@ -159,7 +161,7 @@ class QuizRepository {
    * set would, which is the price of the exercise running at all.
    */
   private async loadGlobalDistractors(
-    uiLang:         string,
+    translationLang:         string,
     excludeWordIds: number[],
   ): Promise<PoolEntry[]> {
     const db = getDatabase();
@@ -173,12 +175,12 @@ class QuizRepository {
          w.id          AS wordId,
          t.translation
        FROM ${TABLE.WORDS}        w
-       JOIN ${TABLE.TRANSLATIONS} t ON t.wordId = w.id AND t.languageCode = ?
+       ${translationJoin()}
        WHERE 1 = 1
        ${exclusion}
        ORDER BY RANDOM()
        LIMIT ?;`,
-      [uiLang, GLOBAL_DISTRACTOR_LIMIT],
+      [translationLang, GLOBAL_DISTRACTOR_LIMIT],
     );
 
     return (result.rows ?? []).map(row => ({

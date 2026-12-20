@@ -63,7 +63,8 @@ export function useQuiz(
       setIsLoading(true);
       const [sid, questions] = await Promise.all([
         sessionRepository.create('quick', deckId),
-        quizRepository.getQuestionsForDeck(deckId, 'ru', overrideWordIds),
+        // `undefined`: the learner's translation language, read as the set loads (1.8-173).
+        quizRepository.getQuestionsForDeck(deckId, undefined, overrideWordIds),
       ]);
       if (!cancelled) {
         queueRef.current = [...questions];

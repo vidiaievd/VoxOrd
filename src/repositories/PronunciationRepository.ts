@@ -1,4 +1,6 @@
 import { getDatabase } from '../db/database';
+import { exampleTranslationJoin, translationJoin } from '../db/translationSql';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
 
 export interface PronunciationItem {
   type:        'word' | 'phrase';
@@ -20,7 +22,10 @@ export function normalizeForSpeech(text: string): string {
 class PronunciationRepository {
   // ─── Words ────────────────────────────────────────────────────────────────
 
-  async getWordsForDeck(deckId: number): Promise<PronunciationItem[]> {
+  async getWordsForDeck(
+    deckId: number,
+    translationLang: string = currentTranslationLanguage(),
+  ): Promise<PronunciationItem[]> {
     const db     = getDatabase();
     const result = await db.execute(
       `SELECT
@@ -29,10 +34,10 @@ class PronunciationRepository {
          t.translation
        FROM words w
        JOIN deck_words  dw ON dw.wordId  = w.id
-       JOIN translations t ON t.wordId   = w.id AND t.languageCode = 'ru'
+       ${translationJoin()}
        WHERE dw.deckId = ?
        ORDER BY RANDOM();`,
-      [deckId],
+      [translationLang, deckId],
     );
 
     return (result.rows ?? []).map(row => ({
@@ -46,7 +51,10 @@ class PronunciationRepository {
 
   // ─── Phrases (from word_examples) ─────────────────────────────────────────
 
-  async getPhrasesForDeck(deckId: number): Promise<PronunciationItem[]> {
+  async getPhrasesForDeck(
+    deckId: number,
+    translationLang: string = currentTranslationLanguage(),
+  ): Promise<PronunciationItem[]> {
     const db     = getDatabase();
     const result = await db.execute(
       `SELECT
@@ -57,14 +65,13 @@ class PronunciationRepository {
        FROM word_examples we
        JOIN words w ON w.id = we.wordId
        JOIN deck_words dw ON dw.wordId = w.id
-       LEFT JOIN word_example_translations wet
-         ON wet.exampleId = we.id AND wet.languageCode = 'ru'
+       ${exampleTranslationJoin('we', 'wet')}
        WHERE dw.deckId = ?
          AND we.sentenceLanguage = 'no'
          AND wet.translation IS NOT NULL
        ORDER BY RANDOM()
        LIMIT 20;`,
-      [deckId],
+      [translationLang, deckId],
     );
 
     return (result.rows ?? []).map(row => ({

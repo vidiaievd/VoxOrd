@@ -1,4 +1,6 @@
 import { getDatabase } from './database';
+import { translationJoin } from './translationSql';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
 import { TABLE } from './types';
 import { readCard } from '../srs/cardRow';
 import { bucketOf, SQL, type ProgressBucket } from '../srs/dueness';
@@ -40,7 +42,7 @@ export interface Word {
 export async function getNextWord(
   deckId: number,
   excludeIds: readonly number[] = [],
-  uiLang: string = 'ru',
+  translationLang: string = currentTranslationLanguage(),
 ): Promise<Word | null> {
   const db = getDatabase();
   const now = Date.now();
@@ -61,7 +63,7 @@ export async function getNextWord(
        wp.fsrsLearningSteps, wp.fsrsLastReviewedAt, wp.fsrsProfileId
      FROM ${TABLE.WORDS} w
      JOIN ${TABLE.DECK_WORDS}    dw ON dw.wordId = w.id AND dw.deckId = ?
-     JOIN ${TABLE.TRANSLATIONS}  t  ON t.wordId  = w.id AND t.languageCode = ?
+     ${translationJoin()}
      LEFT JOIN ${TABLE.WORD_PROGRESS} wp
        ON wp.wordId = w.id AND wp.deckId = ?
      WHERE ${excludeIds.length > 0 ? `w.id NOT IN (${placeholders})` : '1 = 1'}
@@ -71,7 +73,7 @@ export async function getNextWord(
        wp.fsrsDueAt ASC,
        COALESCE(wp.reviewCount, 0) ASC
      LIMIT 1;`,
-    [deckId, uiLang, deckId, ...excludeIds, now],
+    [deckId, translationLang, deckId, ...excludeIds, now],
   );
 
   const row = result.rows?.[0];

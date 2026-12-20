@@ -1,4 +1,6 @@
 import { getDatabase } from '../db/database';
+import { translationJoin } from '../db/translationSql';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
 import { TABLE } from '../db/types';
 import { SpellingQuestion } from '../hooks/useSpelling';
 
@@ -30,7 +32,7 @@ function buildHint(word: string): string {
 class SpellingRepository {
   async getQuestionsForDeck(
     deckId: number,
-    uiLang: string = 'ru',
+    translationLang: string = currentTranslationLanguage(),
     overrideWordIds?: number[],
   ): Promise<SpellingQuestion[]> {
     const db = getDatabase();
@@ -50,14 +52,14 @@ class SpellingRepository {
          COALESCE(wms.strength, -1.0) AS strength
        FROM ${TABLE.WORDS}        w
        JOIN ${TABLE.DECK_WORDS}   dw  ON dw.wordId = w.id AND dw.deckId = ?
-       JOIN ${TABLE.TRANSLATIONS} t   ON t.wordId  = w.id AND t.languageCode = ?
+       ${translationJoin()}
        LEFT JOIN word_mode_strength wms
          ON wms.wordId = w.id AND wms.deckId = ? AND wms.exerciseType = 'spelling'
        WHERE (w.partOfSpeech IS NULL OR w.partOfSpeech != ?)
        ${wordFilter}
        ORDER BY strength ASC, RANDOM()
        LIMIT ?;`,
-      [deckId, uiLang, deckId, EXCLUDED_PART_OF_SPEECH, limit],
+      [deckId, translationLang, deckId, EXCLUDED_PART_OF_SPEECH, limit],
     );
 
     return (result.rows ?? []).map(row => ({

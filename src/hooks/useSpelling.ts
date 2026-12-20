@@ -111,7 +111,7 @@ export function useSpelling(
       setIsLoading(true);
       const [sid, questions] = await Promise.all([
         sessionRepository.create('quick', deckId),
-        spellingRepository.getQuestionsForDeck(deckId, 'ru', overrideWordIds),
+        spellingRepository.getQuestionsForDeck(deckId, undefined, overrideWordIds),
       ]);
       if (!cancelled) {
         queueRef.current = [...questions];

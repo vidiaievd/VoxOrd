@@ -107,7 +107,7 @@ export function useListening(
       setIsLoading(true);
       const [sid, questions] = await Promise.all([
         sessionRepository.create('quick', deckId),
-        listeningRepository.getQuestionsForDeck(deckId, 'ru', overrideWordIds),
+        listeningRepository.getQuestionsForDeck(deckId, undefined, overrideWordIds),
       ]);
       if (!cancelled) {
         queueRef.current = [...questions];

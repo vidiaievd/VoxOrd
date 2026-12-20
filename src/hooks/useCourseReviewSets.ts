@@ -6,7 +6,7 @@ import {
   type DeckReviewSet,
 } from '../lib/courseReviewLoader';
 import { deckRepository, type Deck } from '../repositories/DeckRepository';
-import { useSettings } from './useSettings';
+import { useTranslationLanguage } from './useAccountPrefs';
 
 /**
  * Loads the server due queue, resolves it against the imported course decks and
@@ -28,7 +28,7 @@ export interface CourseReviewSetsState {
 }
 
 export function useCourseReviewSets(): CourseReviewSetsState {
-  const settings = useSettings();
+  const translationLanguage = useTranslationLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -45,10 +45,10 @@ export function useCourseReviewSets(): CourseReviewSetsState {
       setError(false);
       setOffline(false);
       try {
-        // The course seeds are language-specific: asking for the wrong language
-        // legitimately returns immersionMode with no translation.
+        // The cards' fronts (word, NEW previews, list names to import) come in the
+        // learner's word-translation language, not the interface's (1.8-174).
         const [result, allDecks] = await Promise.all([
-          loadCourseReviewSets({ language: settings.uiLanguage }),
+          loadCourseReviewSets({ language: translationLanguage }),
           deckRepository.getAll(),
         ]);
         if (cancelled) return;
@@ -65,7 +65,7 @@ export function useCourseReviewSets(): CourseReviewSetsState {
     return () => {
       cancelled = true;
     };
-  }, [settings.uiLanguage, nonce]);
+  }, [translationLanguage, nonce]);
 
   return { loading, error, offline, overview, decks, reload };
 }

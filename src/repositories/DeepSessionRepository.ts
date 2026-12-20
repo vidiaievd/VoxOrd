@@ -1,11 +1,13 @@
 import { getDatabase } from '../db/database';
+import { translationJoin } from '../db/translationSql';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
 import { TABLE } from '../db/types';
 import { DeepSessionWord } from '../hooks/useDeepSession';
 
 class DeepSessionRepository {
   async loadWordsForDeck(
     deckId: number,
-    uiLang: string = 'ru',
+    translationLang: string = currentTranslationLanguage(),
   ): Promise<DeepSessionWord[]> {
     const db = getDatabase();
 
@@ -16,10 +18,10 @@ class DeepSessionRepository {
          t.translation
        FROM ${TABLE.WORDS}        w
        JOIN ${TABLE.DECK_WORDS}   dw ON dw.wordId = w.id AND dw.deckId = ?
-       JOIN ${TABLE.TRANSLATIONS} t  ON t.wordId  = w.id AND t.languageCode = ?
+       ${translationJoin()}
        ORDER BY RANDOM()
        LIMIT 20;`,
-      [deckId, uiLang],
+      [deckId, translationLang],
     );
 
     return (result.rows ?? []).map(r => ({
@@ -31,7 +33,7 @@ class DeepSessionRepository {
 
   async loadWordsByIds(
     wordIds: number[],
-    uiLang: string = 'ru',
+    translationLang: string = currentTranslationLanguage(),
   ): Promise<DeepSessionWord[]> {
     if (wordIds.length === 0) return [];
 
@@ -43,10 +45,10 @@ class DeepSessionRepository {
          w.word,
          t.translation
        FROM ${TABLE.WORDS}        w
-       JOIN ${TABLE.TRANSLATIONS} t ON t.wordId = w.id AND t.languageCode = ?
+       ${translationJoin()}
        WHERE w.id IN (${wordIds.join(',')})
        ORDER BY RANDOM();`,
-      [uiLang],
+      [translationLang],
     );
 
     return (result.rows ?? []).map(r => ({

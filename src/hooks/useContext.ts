@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { getDatabase } from '../db/database';
 import { TABLE } from '../db/types';
+import { exampleTranslationJoin } from '../db/translationSql';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
 import { sessionRepository } from '../repositories/SessionRepository';
 import type { ExerciseTracking } from './exerciseTracking';
 
@@ -37,7 +39,7 @@ const GAP_MARKER = '___';
 
 async function loadQuestions(
   deckId: number,
-  uiLang: string = 'ru',
+  translationLang: string = currentTranslationLanguage(),
 ): Promise<ContextQuestion[]> {
   const db = getDatabase();
 
@@ -51,11 +53,10 @@ async function loadQuestions(
      FROM ${TABLE.WORDS}        w
      JOIN ${TABLE.DECK_WORDS}   dw ON dw.wordId  = w.id AND dw.deckId = ?
      JOIN ${TABLE.WORD_EXAMPLES} e  ON e.wordId  = w.id AND e.isContextSentence = 1
-     LEFT JOIN ${TABLE.WORD_EXAMPLE_TRANSLATIONS} et
-       ON et.exampleId = e.id AND et.languageCode = ?
+     ${exampleTranslationJoin('e', 'et')}
      ORDER BY RANDOM()
      LIMIT ?;`,
-    [deckId, uiLang, QUESTION_COUNT],
+    [deckId, translationLang, QUESTION_COUNT],
   );
 
   if ((result.rows ?? []).length === 0) return [];
