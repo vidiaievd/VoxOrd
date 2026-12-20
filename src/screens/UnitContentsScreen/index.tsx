@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { RefreshControl, SectionList, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNetInfo } from '@react-native-community/netinfo';
+import { useConnectivity } from '../../hooks/useConnectivity';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { spacing } from '../../theme/spacing';
@@ -62,7 +62,7 @@ export function UnitContentsScreen({
   // The course home gives the unit its number, the next unit and the parent label; it is
   // cached from the screen the learner came through.
   const home = useCourseHome(courseId).data;
-  const net = useNetInfo();
+  const net = useConnectivity();
   useRefreshOnForeground(refresh);
   useRefreshOnSync(refresh, stale);
   const listRef = useRef<SectionList<UnitContentsItem, UnitSection>>(null);
@@ -112,7 +112,7 @@ export function UnitContentsScreen({
     if (!screen) return undefined;
     // Offline, a material the downloader accounts for and has not fetched cannot open. With no
     // account (after a restart) the material may still be cached, so it is left to try.
-    const missing = net.isConnected === false && download.items[item.id] !== undefined && download.items[item.id] !== 'done';
+    const missing = net === 'offline' && download.items[item.id] !== undefined && download.items[item.id] !== 'done';
     return missing ? () => toast.show(t('unitContents.itemNotSaved')) : () => onOpen(screen);
   };
 

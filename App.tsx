@@ -5,6 +5,7 @@ import { watchDeviceLocales } from './src/i18n/deviceLocales';
 import { apiSettingsStore } from './src/store/apiSettingsStore';
 import { authService } from './src/api/auth';
 import { sessionSync } from './src/services/sessionSync';
+import { startConnectivity } from './src/services/connectivity';
 import { installLocalAttempts } from './src/offline/engine';
 import { biometricStore } from './src/store/biometricStore';
 import { assistantThreadStore } from './src/store/assistantThreadStore';
@@ -47,6 +48,8 @@ export default function App() {
         // «As on the phone» follows a language changed in the phone's settings meanwhile.
         watchDeviceLocales();
         await apiSettingsStore.load();
+        // Whether the server can be reached — read by screens before they send anything.
+        startConnectivity();
 
         // Platform session restore is deliberately NOT awaited: it performs a
         // network call, and word learning is offline-first — a slow or

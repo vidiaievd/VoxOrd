@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useNetInfo } from '@react-native-community/netinfo';
+import { useConnectivity } from '../../hooks/useConnectivity';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -56,14 +56,14 @@ export function CourseHomeScreen({
   // so the counter never promises a session that turns out empty.
   const { overview: reviewOverview } = useCourseReviewSets();
   const myCourses = useMyCourses();
-  const net = useNetInfo();
+  const net = useConnectivity();
   useRefreshOnForeground(refresh);
   useRefreshOnSync(refresh, stale);
 
   // Offline, a unit whose contents were never kept cannot open: say so instead of showing a
   // load error on the next screen.
   const pressUnit = async (unitId: string) => {
-    if (net.isConnected === false) {
+    if (net === 'offline') {
       const key = unitContentsResource(unitId).key;
       const kept = getMemoryCache(key) !== undefined || (await readCacheSnapshot(key)) !== null;
       if (!kept) {

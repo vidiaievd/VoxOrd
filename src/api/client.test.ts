@@ -45,6 +45,28 @@ describe('apiClient', () => {
     });
   });
 
+  describe('reachability reports (connectivity service)', () => {
+    afterEach(() => apiClient.setReachabilityReporter(null));
+
+    it('reports any response, an error status included, as reached', async () => {
+      const reporter = { reached: jest.fn(), unreached: jest.fn() };
+      apiClient.setReachabilityReporter(reporter);
+      (globalThis.fetch as jest.Mock).mockResolvedValue(jsonResponse(500, { message: 'down' }));
+      await apiClient.request('/api/v1/things', { method: 'POST' }).catch(() => undefined);
+      expect(reporter.reached).toHaveBeenCalledTimes(1);
+      expect(reporter.unreached).not.toHaveBeenCalled();
+    });
+
+    it('reports a request with no response as unreached', async () => {
+      const reporter = { reached: jest.fn(), unreached: jest.fn() };
+      apiClient.setReachabilityReporter(reporter);
+      (globalThis.fetch as jest.Mock).mockRejectedValue(new TypeError('Network request failed'));
+      await apiClient.request('/api/v1/things', { method: 'POST' }).catch(() => undefined);
+      expect(reporter.unreached).toHaveBeenCalledTimes(1);
+      expect(reporter.reached).not.toHaveBeenCalled();
+    });
+  });
+
   it('maps network failures to a retriable ApiError with null status', async () => {
     (globalThis.fetch as jest.Mock).mockRejectedValue(new TypeError('Network request failed'));
 
