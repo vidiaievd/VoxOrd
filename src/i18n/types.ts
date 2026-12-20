@@ -1200,6 +1200,15 @@ export interface Translations {
      */
     notOnPhone: string;
     /** Leaving a set mid-way, by the arrow or the phone's Back. */
+    /**
+     * Offline, the rest of the set is nothing the phone can work and nothing was answered
+     * (platform plan 91, 1.8-170): the runner closes on this instead of its results.
+     */
+    offlineRest: {
+      title: string;
+      desc: string;
+      toUnit: string;
+    };
     leave: {
       title: string;
       message: string;

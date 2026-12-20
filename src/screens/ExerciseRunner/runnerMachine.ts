@@ -75,6 +75,12 @@ export interface RunnerState {
   /** Every item's verdict so far, in order — survives the per-item reset, used to post progress and show the set's results summary once 'complete'. */
   results: ItemResult[];
   /**
+   * Items passed by without opening because the phone could not work them offline (platform
+   * plan 91, 1.8-170) — in set order. Survives the per-item reset like `results`; a set that ends
+   * with none answered and some skipped closes on «needs the network», not on its results.
+   */
+  skipped: string[];
+  /**
    * Bumped on RETRY_ITEM (reset to 0 on every fresh item). Only used as part
    * of the body component's remount key — `display.id` alone doesn't change
    * on a same-item retry, so a body's local input state (e.g. MatchPairsBody's
@@ -134,10 +140,12 @@ export type RunnerAction =
    */
   | { type: 'BODY_SUBMITTED'; verdict: SubmitAttemptResponse; timeSpentSeconds: number }
   | { type: 'ADVANCE' }
+  /** Offline: the item about to load cannot be worked on the phone — pass it by unopened. */
+  | { type: 'SKIP' }
   | { type: 'RETRY_ITEM' };
 
 /** Fields reset every time we (re)enter a fresh item in the 'loading' phase. Excludes `results`, which accumulates across the whole set. */
-function freshItemFields(): Omit<RunnerState, 'exerciseIds' | 'idx' | 'phase' | 'results'> {
+function freshItemFields(): Omit<RunnerState, 'exerciseIds' | 'idx' | 'phase' | 'results' | 'skipped'> {
   return {
     display: null,
     answer: null,
@@ -162,6 +170,7 @@ export function initRunnerState(exerciseIds: string[], startIndex = 0): RunnerSt
     // An empty set is immediately complete; otherwise load the first item.
     phase: exerciseIds.length === 0 ? 'complete' : 'loading',
     results: [],
+    skipped: [],
     ...freshItemFields(),
   };
 }
@@ -273,6 +282,17 @@ export function runnerReducer(state: RunnerState, action: RunnerAction): RunnerS
         return { ...state, phase: 'complete', ...freshItemFields() };
       }
       return { ...state, idx: state.idx + 1, phase: 'loading', ...freshItemFields() };
+    }
+
+    case 'SKIP': {
+      // Only before the item opened: one on screen is left to its own Check.
+      if (state.phase !== 'loading') return state;
+      const exerciseId = currentExerciseId(state);
+      const skipped = exerciseId ? [...state.skipped, exerciseId] : state.skipped;
+      if (isLastExercise(state)) {
+        return { ...state, phase: 'complete', skipped, ...freshItemFields() };
+      }
+      return { ...state, idx: state.idx + 1, phase: 'loading', skipped, ...freshItemFields() };
     }
 
     case 'RETRY_ITEM': {
