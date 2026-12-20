@@ -36,6 +36,7 @@ const PROBE_ON_DEMAND_MS = 5_000;
 export class ConnectivityStore {
   private state: Connectivity = 'unknown';
   private lastDemandProbe = -Infinity;
+  private lastNet: NetSnapshot | null = null;
   private listeners = new Set<(state: Connectivity) => void>();
 
   constructor(private readonly deps: ConnectivityDeps) {}
@@ -51,9 +52,15 @@ export class ConnectivityStore {
 
   /** NetInfo's latest word on the link and on the probe of the gateway. */
   onNet(net: NetSnapshot): void {
+    const linkWasUp = this.lastNet?.isConnected === true;
+    this.lastNet = net;
     if (net.isConnected === false || net.isInternetReachable === false) this.set('offline');
     else if (net.isInternetReachable === true) this.set('online');
-    else this.set('unknown');
+    // Reachability not known yet. On a link that just came up nothing is known; on the same
+    // link it is a probe being run again (`NetInfo.refresh`, which reports `null` first) — the
+    // last verdict stands until the probe answers, else every re-probe would let requests out
+    // for its whole duration (live check 20.12, 1.8-169).
+    else if (!linkWasUp || this.state === 'unknown') this.set('unknown');
   }
 
   /** A response came from the server, whatever its status: it is reachable. */

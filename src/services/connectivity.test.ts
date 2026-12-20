@@ -85,4 +85,21 @@ describe('ConnectivityStore', () => {
     store.holdsBack();
     expect(refreshNet).toHaveBeenCalledTimes(2);
   });
+
+  it('a probe run again on the same link keeps the last verdict until it answers', () => {
+    const { store } = make();
+    store.onNet({ isConnected: true, isInternetReachable: false });
+    store.onNet({ isConnected: true, isInternetReachable: null });
+    expect(store.getState()).toBe('offline');
+    store.onNet({ isConnected: true, isInternetReachable: true });
+    store.onNet({ isConnected: true, isInternetReachable: null });
+    expect(store.getState()).toBe('online');
+  });
+
+  it('a link that just came up is unknown until probed', () => {
+    const { store } = make();
+    store.onNet({ isConnected: false, isInternetReachable: false });
+    store.onNet({ isConnected: true, isInternetReachable: null });
+    expect(store.getState()).toBe('unknown');
+  });
 });
