@@ -69,6 +69,7 @@ function makeDeps(overrides: Partial<CourseDownloadDeps> = {}) {
   const imported: string[] = [];
   const downloaded: string[] = [];
   const retained: Set<string>[] = [];
+  const cleared: number[] = [];
   let now = 1_000_000;
   let pinned: string[] = [];
   let unitItems: Record<string, string[]> = {};
@@ -106,6 +107,9 @@ function makeDeps(overrides: Partial<CourseDownloadDeps> = {}) {
       retainOnly: async ids => {
         retained.push(ids);
       },
+      clear: async () => {
+        cleared.push(now);
+      },
     },
     getRun: async key => runs.get(key) ?? null,
     setRun: async (key, run) => {
@@ -130,6 +134,7 @@ function makeDeps(overrides: Partial<CourseDownloadDeps> = {}) {
     imported,
     downloaded,
     retained,
+    cleared,
     opened: () => opened,
     reviewSets: () => reviewSets,
     advance: (ms: number) => (now += ms),
@@ -730,6 +735,74 @@ describe('CourseDownloader.keepReviewSet (platform plan 91, 1.8-169)', () => {
     await expect(new CourseDownloader(deps).keepReviewSet(['ex-5'])).resolves.toBeUndefined();
     expect(reviewSets()).toEqual([]);
     expect(downloaded).toEqual([]);
+  });
+});
+
+describe('CourseDownloader.clearMedia (platform plan 91, 1.8-171)', () => {
+  it('a walk soon after «Clear media» fetches the media again instead of waiting out the interval', async () => {
+    const { deps, downloaded, cleared, advance } = makeDeps();
+    const downloader = new CourseDownloader(deps);
+    await downloader.run();
+    expect(downloaded).toContain(NARRATION);
+
+    // Fresh: an ordinary walk fetches nothing.
+    advance(60_000);
+    downloaded.length = 0;
+    await downloader.run();
+    expect(downloaded).toEqual([]);
+
+    advance(60_000);
+    await downloader.clearMedia();
+    expect(cleared).toHaveLength(1);
+    advance(60_000);
+    await downloader.run();
+    expect(downloaded).toContain(NARRATION);
+
+    // Once fetched again, fresh as before.
+    advance(60_000);
+    downloaded.length = 0;
+    await downloader.run();
+    expect(downloaded).toEqual([]);
+  });
+
+  it('kept sets fetch their media again too, and the mark survives a restart', async () => {
+    mockApi.exercise.mockImplementation(async (id: string) => ({
+      id,
+      templateCode: 'short_answer',
+      content: { audio: { assetId: CLIP } },
+    }));
+    mockApi.answers.mockResolvedValue({
+      templateCode: 'short_answer',
+      content: {},
+      expectedAnswers: {},
+      answerCheckSettings: {},
+      instructions: null,
+    });
+    const { deps, downloaded, advance } = makeDeps();
+    const first = new CourseDownloader(deps);
+    await first.keepOpened(['ex-7']);
+    await first.keepReviewSet(['ex-5']);
+    advance(60_000);
+    await first.clearMedia();
+    advance(60_000);
+    downloaded.length = 0;
+
+    // A new downloader (the app restarted) reads when the media were cleared.
+    const again = new CourseDownloader(deps);
+    await again.keepOpened(['ex-7']);
+    await again.keepReviewSet(['ex-5']);
+    expect(downloaded.filter(id => id === CLIP)).toHaveLength(2);
+  });
+
+  it('without media allowed, a cleared set is not fetched again for its texts', async () => {
+    const { deps, advance } = makeDeps({ mediaAllowed: async () => false });
+    const downloader = new CourseDownloader(deps);
+    await downloader.keepOpened(['ex-7']);
+    await downloader.clearMedia();
+    advance(60_000);
+    mockApi.exercise.mockClear();
+    await downloader.keepOpened(['ex-7']);
+    expect(mockApi.exercise).not.toHaveBeenCalled();
   });
 });
 

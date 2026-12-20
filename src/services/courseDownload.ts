@@ -201,6 +201,8 @@ export interface CourseDownloadDeps {
   media: {
     download(id: string): Promise<boolean>;
     retainOnly(ids: Set<string>): Promise<void>;
+    /** Deletes every medium kept on the phone. */
+    clear(): Promise<void>;
     /** Bytes the given media take on the phone. */
     sizeOf(ids: Iterable<string>): Promise<number>;
   };
@@ -282,6 +284,8 @@ export class CourseDownloader {
   private unitItemsUser: string | null = null;
   /** Opened sets are kept one after another, so two runners do not overwrite each other's list. */
   private openedQueue: Promise<void> = Promise.resolve();
+  /** When the learner last cleared the media (`clearMedia`); null until read. */
+  private mediaClearedAt: number | null = null;
 
   constructor(private readonly deps: CourseDownloadDeps) {}
 
@@ -452,7 +456,7 @@ export class CourseDownloader {
     if (
       last !== undefined &&
       this.deps.now() - last.at < DOWNLOAD_INTERVAL_MS &&
-      (last.mediaDone || !mediaAllowed)
+      ((last.mediaDone && (await this.mediaKeptSince(last.at))) || !mediaAllowed)
     ) {
       // Fetched a moment ago: it only moves to the front of the list.
       await remember(last);
@@ -485,6 +489,28 @@ export class CourseDownloader {
     }
     if (this.deps.getUserId() !== userId) return;
     await remember({ ...set, mediaDone: true });
+  }
+
+  /**
+   * «Clear media» in the offline settings: every medium goes, and the walks and kept sets that
+   * fetched theirs before now no longer count them as on the phone — the next sync fetches them
+   * again (by the usual Wi-Fi / room rules) instead of waiting out `DOWNLOAD_INTERVAL_MS`.
+   * The mark is the phone's, not the learner's: the media are shared by every account on it.
+   */
+  async clearMedia(): Promise<void> {
+    await this.deps.media.clear();
+    const at = this.deps.now();
+    this.mediaClearedAt = at;
+    await this.deps.setRun(MEDIA_CLEARED_KEY, { at, mediaIds: [], mediaDone: false });
+    this.listeners.forEach(l => l());
+  }
+
+  /** Whether media fetched at `at` are still on the phone: no «Clear media» since. */
+  private async mediaKeptSince(at: number): Promise<boolean> {
+    if (this.mediaClearedAt === null) {
+      this.mediaClearedAt = (await this.deps.getRun(MEDIA_CLEARED_KEY))?.at ?? 0;
+    }
+    return at > this.mediaClearedAt;
   }
 
   /** Lets the course go back to the «units ahead» window; the next walk drops what is beyond. */
@@ -562,7 +588,12 @@ export class CourseDownloader {
         const runKey = `${userId}:${container.id}:${langs.ui}:${langs.translation}:${window.map(u => u.id).join(',')}`;
         const last = await this.deps.getRun(runKey);
         const fresh = last !== null && this.deps.now() - last.at < DOWNLOAD_INTERVAL_MS;
-        if (!force && last !== null && fresh && (last.mediaDone || !mediaAllowed)) {
+        if (
+          !force &&
+          last !== null &&
+          fresh &&
+          ((last.mediaDone && (await this.mediaKeptSince(last.at))) || !mediaAllowed)
+        ) {
           last.mediaIds.forEach(id => keep.add(id));
           // Nothing was walked, so there is no account of these units: the status speaks for them.
           for (const unit of window) {
@@ -842,6 +873,9 @@ function dealsWeakest(key: ExerciseKey): boolean {
   return mpFromPersisted(key.content, key.expectedAnswers).set.sampling === 'weakest';
 }
 
+/** Where the time of the last «Clear media» is kept (one for the phone). */
+const MEDIA_CLEARED_KEY = 'media-cleared';
+
 function finishedKey(userId: string): string {
   return `${userId}:finished`;
 }
@@ -948,6 +982,7 @@ export const courseDownloader = new CourseDownloader({
   media: {
     download: id => mediaCache.download(id),
     retainOnly: ids => mediaCache.retainOnly(ids),
+    clear: () => mediaCache.clear(),
     sizeOf: ids => mediaCache.bytesOf(ids),
   },
   getPinned: async userId => {

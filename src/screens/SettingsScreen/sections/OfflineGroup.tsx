@@ -145,7 +145,8 @@ export function OfflineGroup() {
             confirmLabel: t('settings.offlineMediaClear'),
             cancelLabel: t('common.cancel'),
             onConfirm: () => {
-              void mediaCache.clear().then(readMediaBytes);
+              // Through the downloader, so the next sync fetches them again (1.8-171).
+              void courseDownloader.clearMedia().then(readMediaBytes);
             },
           })
         }
