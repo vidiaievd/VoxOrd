@@ -18,10 +18,11 @@ import {
 import {
   DISPLAY_NAME_MAX,
   newDraftLanguage,
-  suggestedNativeLanguage,
   toggleGoal,
   toggleInterest,
+  withExplanationLanguage,
   withInterestNote,
+  withUiLocale,
   type DraftLanguage,
   type IntakeProblem,
   type StudentIntakeDraft,
@@ -52,13 +53,12 @@ export function AboutScreen({ draft, patch, problem }: { draft: StudentIntakeDra
   if (draft.uiLocale && !uiOptions.includes(draft.uiLocale)) uiOptions.push(draft.uiLocale);
 
   function setExplanationLanguage(code: string) {
-    // The native language follows the explanations until the learner sets it apart.
-    const followed = draft.nativeLanguage === suggestedNativeLanguage(draft.explanationLanguage);
-    patch({ explanationLanguage: code, ...(followed && { nativeLanguage: suggestedNativeLanguage(code) }) });
+    patch(withExplanationLanguage(draft, code));
   }
 
   function setUiLocale(code: string) {
-    patch({ uiLocale: code });
+    // The explanations (and through them the native language) follow until chosen apart.
+    patch(withUiLocale(draft, code));
     // The app speaks the chosen language at once — the rest of the questionnaire included.
     if (isUiLanguage(code)) settingsStore.set('uiLanguage', code);
   }
