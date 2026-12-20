@@ -92,6 +92,22 @@ function isMfaChallenge(res: LoginResponse): res is { mfaRequired: true; challen
   return (res as { mfaRequired?: boolean }).mfaRequired === true;
 }
 
+/**
+ * What a session asks of the learner's data on the phone (`services/accountData`, platform plan
+ * 91, 1.8-167): open the account's own before the app shows them anything, delete it when they
+ * sign out. `stored` — the session the phone kept; `signIn` — one just opened with a password or
+ * a code.
+ */
+export interface AccountDataPort {
+  activate(userId: string, reason: 'stored' | 'signIn'): Promise<void>;
+  erase(userId: string): Promise<void>;
+}
+
+const NO_ACCOUNT_DATA: AccountDataPort = {
+  activate: async () => undefined,
+  erase: async () => undefined,
+};
+
 function toAuthUser(accessToken: string): AuthUser | null {
   const payload = decodeJwtPayload(accessToken);
   if (!payload) return null;
@@ -109,8 +125,15 @@ class AuthService {
    */
   private refreshInFlight: Promise<RefreshOutcome> | null = null;
 
+  private accountData: AccountDataPort = NO_ACCOUNT_DATA;
+
   getAccessToken(): string | null {
     return this.accessToken;
+  }
+
+  /** The learner's data on the phone, opened and erased with the session. Set before `restore()`. */
+  setAccountData(port: AccountDataPort): void {
+    this.accountData = port;
   }
 
   /** Wires this service into the API client. Call once at app start-up. */
@@ -137,7 +160,7 @@ class AuthService {
       throw new MfaNotSupportedError();
     }
 
-    await this.applyTokens(res);
+    await this.applyTokens(res, 'signIn');
     return { deletionCancelled: res.deletionCancelled === true };
   }
 
@@ -179,7 +202,7 @@ class AuthService {
       const refusal = verifyCodeRefusal(e);
       throw refusal ? new VerifyCodeError(refusal) : e;
     }
-    await this.applyTokens(tokens);
+    await this.applyTokens(tokens, 'signIn');
   }
 
   /**
@@ -215,7 +238,10 @@ class AuthService {
     }
 
     const storedUser = await loadSessionUser();
-    if (storedUser) authStore.setSignedIn(storedUser, true);
+    if (storedUser) {
+      await this.accountData.activate(storedUser.id, 'stored');
+      authStore.setSignedIn(storedUser, true);
+    }
 
     const outcome = await this.refresh();
     if (outcome === 'unreachable') {
@@ -255,7 +281,12 @@ class AuthService {
     this.clearSession();
   }
 
+  /**
+   * The learner's own sign-out: the server's session ends, and the learner's data goes from the
+   * phone (OQ-167 (а′)) — work not sent yet stays, waiting for their next sign-in.
+   */
   async logout(): Promise<void> {
+    const { user } = authStore.getState();
     try {
       // Best-effort server-side revocation — a failure here (offline, expired
       // access token) must still clear the local session.
@@ -264,7 +295,15 @@ class AuthService {
       console.warn('[Auth] Logout request failed, clearing local session anyway:', e);
     }
     await this.forgetStoredSession();
+    // Off the learner's screens first, then their files: nothing is reading them by then.
     this.clearSession();
+    if (user) {
+      try {
+        await this.accountData.erase(user.id);
+      } catch (e) {
+        console.warn('[Auth] Failed to erase the learner\'s data from the phone:', e);
+      }
+    }
   }
 
   /** Refreshes tokens, collapsing concurrent callers onto one request. */
@@ -325,13 +364,13 @@ class AuthService {
     }
     if (!refreshToken) return 'failed';
 
+    let tokens: AuthTokensResponse;
     try {
-      const tokens = await apiClient.post<AuthTokensResponse>(
+      tokens = await apiClient.post<AuthTokensResponse>(
         REFRESH_PATH,
         { refreshToken },
         { skipAuth: true },
       );
-      return (await this.applyTokens(tokens)) ? 'refreshed' : 'failed';
     } catch (e) {
       if (isUnreachable(e)) {
         // No answer about the token — keep it in storage so a later attempt (or the next
@@ -345,16 +384,23 @@ class AuthService {
       await this.forgetStoredSession();
       return 'failed';
     }
+    // Outside the try: a failure to open the learner's data on the phone says nothing about the
+    // token, and must not cost them the session.
+    return (await this.applyTokens(tokens, 'stored')) ? 'refreshed' : 'failed';
   }
 
   /** True when the tokens gave a session; false when the access token was unusable. */
-  private async applyTokens(tokens: AuthTokensResponse): Promise<boolean> {
+  private async applyTokens(
+    tokens: AuthTokensResponse,
+    reason: 'stored' | 'signIn',
+  ): Promise<boolean> {
     this.accessToken = tokens.accessToken;
     await saveRefreshToken(tokens.refreshToken);
 
     const user = toAuthUser(tokens.accessToken);
     if (user) {
       await saveSessionUser(user);
+      await this.accountData.activate(user.id, reason);
       authStore.setSignedIn(user);
       return true;
     }
@@ -375,6 +421,7 @@ class AuthService {
     const user = await loadSessionUser();
     this.accessToken = null;
     if (user) {
+      await this.accountData.activate(user.id, 'stored');
       authStore.setSignedIn(user, true);
     } else {
       authStore.setSignedOut(true);

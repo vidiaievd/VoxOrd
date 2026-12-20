@@ -67,7 +67,11 @@ export function markPrecheckSpent(periodEnd: string | null, now: Date = new Date
   storage.setItem(KEY, mark).catch(() => undefined);
 }
 
-/** Tests only: a fresh run of the app. */
+/**
+ * Forgets the mark in memory, as a fresh run of the app would: in tests, and when the learner's
+ * data leaves the phone or another learner's is opened (platform plan 91, 1.8-167) — the mark is
+ * the learner's plan, not the phone's.
+ */
 export function resetPrecheckMonth(): void {
   mark = null;
   loading = null;

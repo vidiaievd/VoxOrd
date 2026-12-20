@@ -1,8 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, AppState } from 'react-native';
-import { getDatabase } from './src/db/database';
-import { runMigrations } from './src/db/migrationRunner';
-import { seedAppRows } from './src/db/seed';
 import { settingsStore } from './src/store/settingsStore';
 import { watchDeviceLocales } from './src/i18n/deviceLocales';
 import { apiSettingsStore } from './src/store/apiSettingsStore';
@@ -11,6 +8,9 @@ import { sessionSync } from './src/services/sessionSync';
 import { installLocalAttempts } from './src/offline/engine';
 import { biometricStore } from './src/store/biometricStore';
 import { assistantThreadStore } from './src/store/assistantThreadStore';
+import { accountData } from './src/services/accountData';
+import { courseDownloader } from './src/services/courseDownload';
+import { loadPrecheckMonth, resetPrecheckMonth } from './src/store/precheckMonthStore';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { AppProviders } from './src/providers/AppProviders';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
@@ -26,6 +26,14 @@ AppState.addEventListener('change', (state) => {
   if (state === 'active') refreshReminder().catch(() => undefined);
 });
 
+// The learner's data on the phone is their account's alone (platform plan 91, 1.8-167): what the
+// app keeps of them in memory goes whenever that data is opened for another account or erased.
+accountData.onReset(() => {
+  resetPrecheckMonth();
+  void loadPrecheckMonth();
+  courseDownloader.forget();
+});
+
 export default function App() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,10 +41,8 @@ export default function App() {
   useEffect(() => {
     (async () => {
       try {
-        const db = getDatabase();
-        await runMigrations(db);
-        await seedAppRows(db);
-
+        // The learner's database is opened — and brought to the current schema — by the
+        // session: `authService` hands it to `accountData` before the app shows them anything.
         await settingsStore.load();
         // «As on the phone» follows a language changed in the phone's settings meanwhile.
         watchDeviceLocales();
@@ -49,6 +55,7 @@ export default function App() {
         // Read before the session is: whether it is stored behind the fingerprint decides how
         // the next refresh is written.
         await biometricStore.load();
+        authService.setAccountData(accountData);
         authService.install();
         // Exercises answered without the server go to the phone's copy of the engine.
         installLocalAttempts();

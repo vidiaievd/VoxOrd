@@ -463,6 +463,26 @@ describe('CourseDownloader', () => {
       expect([...retained[0]]).toContain(LATER);
     });
 
+    it('forgets the learner whose data left the phone (platform plan 91, 1.8-167)', async () => {
+      const { deps } = makeDeps();
+      const downloader = new CourseDownloader(deps);
+      await downloader.downloadCourse('course-1');
+      await downloader.run(true);
+      expect(downloader.getStatus().lastFinishedAt).not.toBeNull();
+      expect(downloader.courseWalked('course-1')).toBe(true);
+      const listener = jest.fn();
+      downloader.subscribe(listener);
+
+      downloader.forget();
+
+      expect(downloader.isPinned('course-1')).toBe(false);
+      expect(downloader.getStatus().lastFinishedAt).toBeNull();
+      expect(downloader.getUnitProgress('unit-1')).toBeUndefined();
+      expect(downloader.courseWalked('course-1')).toBeNull();
+      expect(downloader.walkedItems('unit-1')).toBeUndefined();
+      expect(listener).toHaveBeenCalled();
+    });
+
     it('walks only the named course and prunes nothing', async () => {
       const { deps, stored, retained } = makeDeps({
         getMyCourses: async () => [{ container: { id: 'course-1' } }, { container: { id: 'course-2' } }] as never[],

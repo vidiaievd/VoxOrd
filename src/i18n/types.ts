@@ -586,6 +586,8 @@ export interface Translations {
     signOutConfirmMessage: string;
     signOutPendingMessage: string; // '{count}'
     signOutOfflineNote: string;
+    /** What signing out takes off the phone (platform plan 91, 1.8-167). */
+    signOutErasesNote: string;
     /** Downloading the courses for use without the network. */
     offline: string;
     offlineDownload: string;

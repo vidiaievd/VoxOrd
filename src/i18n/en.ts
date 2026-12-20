@@ -587,6 +587,7 @@ export const en: Translations = {
     signOutConfirmMessage: 'You will need to log in again to access your courses.',
     signOutPendingMessage: 'Not sent to the server yet: {count}. It stays on the phone and goes out when you sign back in to this account.',
     signOutOfflineNote: 'There is no connection to the server right now — signing back in needs the network.',
+    signOutErasesNote: 'Your courses and progress saved on this phone will be removed from it. Everything stays on the server and comes back when you sign in.',
     offline: 'Offline',
     offlineDownload: 'Download courses',
     offlineDownloading: 'Downloading…',

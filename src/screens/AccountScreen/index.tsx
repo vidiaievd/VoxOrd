@@ -62,12 +62,14 @@ export function AccountScreen({
     if (!moved) setBiometricOn(biometricStore.isEnabled());
   };
 
-  // Signing out keeps what is not sent yet — it waits for this learner — but offline there
-  // is no signing back in until the connection returns, and the learner should know both.
+  // Signing out keeps what is not sent yet — it waits for this learner — but takes the rest of
+  // their data off the phone (1.8-167), and offline there is no signing back in until the
+  // connection returns; the learner should know all three.
   const signOutMessage = [
     pending > 0
       ? t('settings.signOutPendingMessage', { count: pending })
       : t('settings.signOutConfirmMessage'),
+    t('settings.signOutErasesNote'),
     ...(offline ? [t('settings.signOutOfflineNote')] : []),
   ].join('\n\n');
 

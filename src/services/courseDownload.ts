@@ -322,6 +322,22 @@ export class CourseDownloader {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * Drops what this run of the app remembers of the learner — their courses were erased from the
+   * phone, or another learner's data was opened (platform plan 91, 1.8-167). The next
+   * `loadStatus()` reads the new learner's records. A walk still running checks the user before
+   * it records anything.
+   */
+  forget(): void {
+    this.status = { running: this.running !== null, lastFinishedAt: null, lastFailed: 0 };
+    this.unitProgress.clear();
+    this.pinned = new Set();
+    this.walkedCourses = null;
+    this.unitItems = null;
+    this.unitItemsUser = null;
+    this.listeners.forEach(l => l());
+  }
+
   /** The last walk's account of one unit, or undefined when none walked it since the start. */
   getUnitProgress(unitId: string): UnitProgress | undefined {
     return this.unitProgress.get(unitId);
