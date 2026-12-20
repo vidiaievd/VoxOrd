@@ -218,6 +218,9 @@ function Navigator() {
         case 'deep':
           navigateTo({ name: 'DeepSession', deck });
           break;
+        case 'review':
+          navigateTo({ name: 'ReviewSession', deck });
+          break;
         default:
           console.warn('[Nav] unknown mode:', modeId);
       }
@@ -423,7 +426,7 @@ function Navigator() {
 
       case 'ReviewSession':
         return (
-          <ReviewSessionScreen onBack={goBack} />
+          <ReviewSessionScreen deck={screen.deck} onBack={goBack} />
         );
 
       case 'MyWords':

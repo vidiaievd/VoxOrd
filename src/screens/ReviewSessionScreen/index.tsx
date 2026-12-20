@@ -11,6 +11,7 @@ import { useCourseReviewSession } from '../../hooks/useCourseReviewSession';
 import type { CourseReviewSet } from '../../lib/courseReviewSet';
 import { missingListWordsOffline } from '../../lib/courseReviewLoader';
 import type { DrillScope } from '../../repositories/drillScope';
+import type { Deck } from '../../repositories/DeckRepository';
 import { OfflineBanner } from '../../components/OfflineBanner';
 import { Button, Skeleton, Spinner } from '../../components/ui';
 import { PhaseTracker, SessionHeader } from '../../components/practice';
@@ -22,6 +23,8 @@ import { NothingDue } from './NothingDue';
 import { SessionSummary } from './SessionSummary';
 
 interface ReviewSessionScreenProps {
+  /** A word set's own review (Г): only its due words, drilled under it; nothing imported. */
+  deck?: Deck;
   onBack: () => void;
 }
 
@@ -41,11 +44,16 @@ interface ReviewSessionScreenProps {
  * summary then offers the next round while words are still waiting (platform
  * plan 91, 1.8-162, А–Б).
  */
-export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
+export function ReviewSessionScreen({ deck, onBack }: ReviewSessionScreenProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  // Online the lists due words sit in are put on the phone before the session (В).
-  const { loading, error, offline, overview, reload } = useCourseReviewSets({ importMissing: true });
+  // Online the lists due words sit in are put on the phone before the session (В) — not for
+  // one set's own review, which takes only words already in it (Г).
+  const { loading, error, offline, overview, reload } = useCourseReviewSets({
+    onlyDeckId: deck?.id,
+    importMissing: !deck,
+  });
+  const title = deck?.title ?? t('review.title');
   const [carryOnPastLimit, setCarryOnPastLimit] = useState(false);
   // The finished round's set, held while the queue is read again behind its summary;
   // `round` remounts the session for «Продовжити».
@@ -68,6 +76,7 @@ export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
     return (
       <RunningSession
         key={round}
+        title={title}
         set={finished}
         carryOnPastLimit={carryOnPastLimit}
         fromReplica={!!overview?.fromReplica}
@@ -85,7 +94,7 @@ export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
   const frame = (children: React.ReactNode) => (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <SessionHeader
-        title={t('review.title')}
+        title={title}
         leading="back"
         leadingLabel={t('common.back')}
         onLeading={onBack}
@@ -141,6 +150,7 @@ export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
   return (
     <RunningSession
       key={round}
+      title={title}
       set={set}
       carryOnPastLimit={carryOnPastLimit}
       fromReplica={!!overview?.fromReplica}
@@ -154,6 +164,7 @@ export function ReviewSessionScreen({ onBack }: ReviewSessionScreenProps) {
 }
 
 interface RunningSessionProps {
+  title: string;
   set: CourseReviewSet;
   /** The learner chose to keep going past today's quota; rides on every rating. */
   carryOnPastLimit: boolean;
@@ -175,6 +186,7 @@ interface RunningSessionProps {
  * empty session.
  */
 function RunningSession({
+  title,
   set,
   carryOnPastLimit,
   fromReplica,
@@ -248,7 +260,7 @@ function RunningSession({
   const frame = (children: React.ReactNode, opts: { close?: () => void; counter?: string } = {}) => (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <SessionHeader
-        title={t('review.title')}
+        title={title}
         leadingLabel={t('common.close')}
         onLeading={opts.close ?? leave}
         counter={opts.counter}
@@ -276,7 +288,7 @@ function RunningSession({
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
         <SessionHeader
-          title={t('review.title')}
+          title={title}
           leadingLabel={t('common.close')}
           onLeading={onBack}
         />

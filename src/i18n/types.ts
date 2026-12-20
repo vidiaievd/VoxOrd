@@ -2323,6 +2323,14 @@ export interface Translations {
     assessmentSub: string;
     section: string;
     soon: string;
+    /** A platform set's own review by the server's schedule (1.8-162, Г). */
+    reviewDue: PluralForms; // 'Review · {count} words'
+    reviewNone: string;
+    reviewNext: string; // 'Next — {when}'
+    reviewNextToday: string; // 'today at {time}'
+    reviewNextTomorrow: string; // 'tomorrow at {time}'
+    /** Under the deep session and the modes of a platform set. */
+    freePractice: string;
     learned: string;
     new: string;
     repeat: string;
