@@ -9,6 +9,7 @@ import { runMigrations } from '../db/migrationRunner';
 import { seedAppRows } from '../db/seed';
 import type { DB } from '../db/types';
 import { setCacheStorage } from '../lib/swrCache';
+import { clearHttpCache } from '../lib/httpCache';
 
 /* ─────────────────────────────────────────────────────────────────────────
  * The learner's data on this phone, one account at a time (platform plan 91, 1.8-167;
@@ -73,6 +74,8 @@ export interface AccountDataDeps {
   prepare(db: DB): Promise<void>;
   setCacheStorage(name: string | null): void;
   clearStorage(name: string): Promise<void>;
+  /** Empties the HTTP client's disk cache — answers to the last learner's requests (1.8-178). */
+  clearHttpCache(): Promise<void>;
 }
 
 export class AccountData {
@@ -167,6 +170,12 @@ export class AccountData {
   }
 
   private async clearAccountStorages(): Promise<void> {
+    // Every path that erases an account's data comes here, so the cached answers go with it.
+    try {
+      await this.deps.clearHttpCache();
+    } catch (e) {
+      console.warn('[AccountData] Failed to clear the HTTP cache:', e);
+    }
     for (const name of ACCOUNT_STORAGES) {
       try {
         await this.deps.clearStorage(name);
@@ -228,4 +237,5 @@ export const accountData = new AccountData({
   },
   setCacheStorage,
   clearStorage: name => createAsyncStorage(name).clear(),
+  clearHttpCache,
 });

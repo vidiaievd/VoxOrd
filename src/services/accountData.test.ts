@@ -48,6 +48,9 @@ function phone(registry: unknown = null) {
     clearStorage: async name => {
       log.push(`clear ${name}`);
     },
+    clearHttpCache: async () => {
+      log.push('clear http cache');
+    },
   };
   return {
     deps,
@@ -57,7 +60,8 @@ function phone(registry: unknown = null) {
   };
 }
 
-const clearsOfAccountStorages = ACCOUNT_STORAGES.map(name => `clear ${name}`);
+// The HTTP cache goes first, with every erase (1.8-178).
+const clearsOfAccountStorages = ['clear http cache', ...ACCOUNT_STORAGES.map(name => `clear ${name}`)];
 
 describe('accountData (platform plan 91, 1.8-167)', () => {
   it('gives the learner of the stored session the files of the builds before', async () => {
