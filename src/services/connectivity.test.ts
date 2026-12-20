@@ -1,11 +1,32 @@
-import { ConnectivityStore } from './connectivity';
+import { ConnectivityStore, PROBE_OFFLINE_INTERVAL_MS, PROBE_ONLINE_INTERVAL_MS } from './connectivity';
 
-function make() {
-  const refreshNet = jest.fn();
-  const store = new ConnectivityStore({ refreshNet });
+/** A store whose probes answer from `answers` and whose timers run by hand. */
+function make(answers: boolean[] = []) {
+  let now = 0;
+  const timers: Array<{ run: () => void; ms: number; cancelled: boolean }> = [];
+  const probe = jest.fn(async () => answers.shift() ?? false);
+  const store = new ConnectivityStore({
+    probe,
+    schedule: (run, ms) => {
+      const t = { run, ms, cancelled: false };
+      timers.push(t);
+      return () => {
+        t.cancelled = true;
+      };
+    },
+    now: () => now,
+  });
   const seen: string[] = [];
   store.subscribe(s => seen.push(s));
-  return { store, refreshNet, seen };
+  const pending = () => timers.filter(t => !t.cancelled);
+  const fire = async () => {
+    const t = pending()[0];
+    t.cancelled = true;
+    t.run();
+    await flush();
+  };
+  const flush = () => new Promise<void>(r => setImmediate(() => r()));
+  return { store, probe, seen, pending, fire, flush, setNow: (ms: number) => (now = ms) };
 }
 
 describe('ConnectivityStore', () => {
@@ -13,93 +34,110 @@ describe('ConnectivityStore', () => {
     expect(make().store.getState()).toBe('unknown');
   });
 
-  it('reads NetInfo: no link or a failed probe is offline, a passed probe online, else unknown', () => {
-    const { store } = make();
-    store.onNet({ isConnected: false, isInternetReachable: null });
+  it('no link is offline at once, without a probe', () => {
+    const { store, probe } = make();
+    store.onNet({ isConnected: false });
     expect(store.getState()).toBe('offline');
-    store.onNet({ isConnected: true, isInternetReachable: null });
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it('a link that comes up is unknown until the probe answers', async () => {
+    const { store, flush } = make([true]);
+    store.onNet({ isConnected: true });
     expect(store.getState()).toBe('unknown');
-    store.onNet({ isConnected: true, isInternetReachable: true });
+    await flush();
     expect(store.getState()).toBe('online');
-    // Mobile data up, the gateway out of reach (1.8-160).
-    store.onNet({ isConnected: true, isInternetReachable: false });
+  });
+
+  it('mobile data with no route to the server is offline (1.8-160)', async () => {
+    const { store, flush } = make([false]);
+    store.onNet({ isConnected: true });
+    await flush();
     expect(store.getState()).toBe('offline');
   });
 
-  it('a response from the server makes it online, even from offline', () => {
-    const { store } = make();
-    store.onNet({ isConnected: true, isInternetReachable: false });
+  it('NetInfo events on the same link do not move the verdict (live check 20.12)', async () => {
+    const { store, probe, flush, seen } = make([false]);
+    store.onNet({ isConnected: true });
+    await flush();
+    store.onNet({ isConnected: true });
+    store.onNet({ isConnected: true });
+    await flush();
+    expect(store.getState()).toBe('offline');
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(seen).toEqual(['offline']);
+  });
+
+  it('probes every 10 s while offline and every 60 s while online', async () => {
+    const { store, pending, fire, flush } = make([false, true]);
+    store.onNet({ isConnected: true });
+    await flush();
+    expect(pending().map(t => t.ms)).toEqual([PROBE_OFFLINE_INTERVAL_MS]);
+    await fire();
+    expect(store.getState()).toBe('online');
+    expect(pending().map(t => t.ms)).toEqual([PROBE_ONLINE_INTERVAL_MS]);
+  });
+
+  it('a link that goes down stops the probing', async () => {
+    const { store, pending, flush } = make([false]);
+    store.onNet({ isConnected: true });
+    await flush();
+    store.onNet({ isConnected: false });
+    expect(pending()).toEqual([]);
+    expect(store.getState()).toBe('offline');
+  });
+
+  it('a response from the server makes it online, even from offline', async () => {
+    const { store, flush } = make([false]);
+    store.onNet({ isConnected: true });
+    await flush();
     store.reportReached();
     expect(store.getState()).toBe('online');
   });
 
-  it('a failed request turns online into unknown and probes again, once', () => {
-    const { store, refreshNet } = make();
-    store.reportReached();
+  it('a failed request turns online into unknown and probes, once', async () => {
+    const { store, probe, flush } = make([true, true]);
+    store.onNet({ isConnected: true });
+    await flush();
     store.reportUnreached();
     expect(store.getState()).toBe('unknown');
     store.reportUnreached();
-    expect(refreshNet).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(store.getState()).toBe('online');
   });
 
   it('a failed request never makes it offline by itself', () => {
-    const { store, refreshNet } = make();
+    const { store, probe } = make();
     store.reportUnreached();
     expect(store.getState()).toBe('unknown');
-    store.onNet({ isConnected: false, isInternetReachable: null });
-    store.reportUnreached();
-    expect(store.getState()).toBe('offline');
-    expect(refreshNet).not.toHaveBeenCalled();
+    expect(probe).not.toHaveBeenCalled();
   });
 
-  it('tells listeners only of changes', () => {
-    const { store, seen } = make();
-    store.reportReached();
-    store.reportReached();
-    store.onNet({ isConnected: true, isInternetReachable: true });
-    store.onNet({ isConnected: false, isInternetReachable: false });
-    expect(seen).toEqual(['online', 'offline']);
+  it('holds requests back only offline, probing at most every 5 s', async () => {
+    const { store, probe, flush, setNow } = make([false, false, false]);
+    expect(store.holdsBack()).toBe(false);
+    store.onNet({ isConnected: true });
+    await flush();
+    expect(store.holdsBack()).toBe(true);
+    await flush();
+    setNow(1_000);
+    store.holdsBack();
+    await flush();
+    expect(probe).toHaveBeenCalledTimes(2);
+    setNow(6_000);
+    store.holdsBack();
+    await flush();
+    expect(probe).toHaveBeenCalledTimes(3);
   });
 
-  it('another server is unknown until probed', () => {
-    const { store, refreshNet } = make();
-    store.reportReached();
+  it('another server is unknown until probed', async () => {
+    const { store, flush } = make([true, false]);
+    store.onNet({ isConnected: true });
+    await flush();
     store.serverChanged();
     expect(store.getState()).toBe('unknown');
-    expect(refreshNet).toHaveBeenCalledTimes(1);
-  });
-
-  it('holds requests back only offline, asking for a probe at most every 5 s', () => {
-    let now = 0;
-    const refreshNet = jest.fn();
-    const store = new ConnectivityStore({ refreshNet, now: () => now });
-    expect(store.holdsBack()).toBe(false);
-    store.reportReached();
-    expect(store.holdsBack()).toBe(false);
-    store.onNet({ isConnected: false, isInternetReachable: null });
-    expect(store.holdsBack()).toBe(true);
-    now = 1_000;
-    expect(store.holdsBack()).toBe(true);
-    expect(refreshNet).toHaveBeenCalledTimes(1);
-    now = 6_000;
-    store.holdsBack();
-    expect(refreshNet).toHaveBeenCalledTimes(2);
-  });
-
-  it('a probe run again on the same link keeps the last verdict until it answers', () => {
-    const { store } = make();
-    store.onNet({ isConnected: true, isInternetReachable: false });
-    store.onNet({ isConnected: true, isInternetReachable: null });
+    await flush();
     expect(store.getState()).toBe('offline');
-    store.onNet({ isConnected: true, isInternetReachable: true });
-    store.onNet({ isConnected: true, isInternetReachable: null });
-    expect(store.getState()).toBe('online');
-  });
-
-  it('a link that just came up is unknown until probed', () => {
-    const { store } = make();
-    store.onNet({ isConnected: false, isInternetReachable: false });
-    store.onNet({ isConnected: true, isInternetReachable: null });
-    expect(store.getState()).toBe('unknown');
   });
 });
