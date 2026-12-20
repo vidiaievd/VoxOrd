@@ -604,6 +604,7 @@ export const uk: Translations = {
     offlineUnitsAhead: 'Юнітів наперед',
     offlineUnitsAll: 'увесь курс',
     offlineMediaOnCellular: 'Медіа мобільною мережею',
+    offlineReviewMedia: 'Медіа для повторення правил',
     offlineMediaClear: 'Очистити медіа',
     offlineMediaClearMessage: 'Аудіо й зображення завантажаться знову під час наступної синхронізації через Wi-Fi.',
     developer: 'Розробнику',

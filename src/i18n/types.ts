@@ -598,6 +598,8 @@ export interface Translations {
     offlineUnitsAhead: string;
     offlineUnitsAll: string;
     offlineMediaOnCellular: string;
+    /** Media of the due grammar rules' review sets on the phone (platform plan 91, 1.8-169). */
+    offlineReviewMedia: string;
     offlineMediaClear: string;
     offlineMediaClearMessage: string;
     developer: string;

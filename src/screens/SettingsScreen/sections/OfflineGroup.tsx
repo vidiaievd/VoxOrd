@@ -113,6 +113,16 @@ export function OfflineGroup() {
           if (cellular) downloadNow();
         }}
       />
+      {/* The due rules' review sets keep their clips too (1.8-169); off — a walk lets them go. */}
+      <SettingsRow
+        type="toggle"
+        icon="Headphones"
+        label={t('settings.offlineReviewMedia')}
+        value={settings.offlineReviewMedia}
+        onChange={async on => {
+          await settingsStore.set('offlineReviewMedia', on);
+        }}
+      />
       <SettingsRow
         type="navigate"
         icon="DownloadSimple"

@@ -72,7 +72,7 @@ export function GrammarReviewScreen({
           playable = playable.filter((_, i) => works[i]);
         } else {
           // Online: the set goes to the phone, so it plays offline next time (offline plan, B3.7).
-          void courseDownloader.keepTexts(review.reviewPool);
+          void courseDownloader.keepReviewSet(review.reviewPool);
         }
         if (live) setLoad({ status: 'loaded', review, playable, fromCopy });
       })

@@ -18,7 +18,7 @@ async function keepReviews(ruleIds: readonly string[]): Promise<void> {
   for (const ruleId of ruleIds) {
     try {
       const { review, fromCopy } = await getGrammarRuleReviewOrCopy(ruleId);
-      if (!fromCopy) await courseDownloader.keepTexts(review.reviewPool);
+      if (!fromCopy) await courseDownloader.keepReviewSet(review.reviewPool);
     } catch {
       // Not kept this time; the screen asks the server itself when opened online.
     }

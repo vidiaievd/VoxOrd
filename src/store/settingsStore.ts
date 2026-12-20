@@ -42,6 +42,11 @@ export interface AppSettings {
   offlineUnitsAhead: number;
   /** Course media may be downloaded over mobile data too, not only Wi-Fi. */
   offlineMediaOnCellular: boolean;
+  /**
+   * Media of the due grammar rules' review sets are downloaded (by the same Wi-Fi / room rules as
+   * the units') and kept — platform plan 91, 1.8-169. On by default: a few exercises' clips.
+   */
+  offlineReviewMedia: boolean;
   /** The size of a text in the reader. */
   readerFontSize: ReaderFontSize;
   prosodyMode: ProsodyMode;
@@ -70,6 +75,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   spellingHintMode: 'after_mistake',
   offlineUnitsAhead: 2,
   offlineMediaOnCellular: false,
+  offlineReviewMedia: true,
   readerFontSize: 17,
   prosodyMode: 'meaning',
   prosodyLens: 'stress',

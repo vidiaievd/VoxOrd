@@ -596,6 +596,7 @@ export const en: Translations = {
     offlineUnitsAhead: 'Units ahead',
     offlineUnitsAll: 'whole course',
     offlineMediaOnCellular: 'Media over mobile data',
+    offlineReviewMedia: 'Media for rule review',
     offlineMediaClear: 'Clear media',
     offlineMediaClearMessage: 'Audio and images are downloaded again at the next sync over Wi-Fi.',
     developer: 'Developer',
