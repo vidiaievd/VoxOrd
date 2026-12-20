@@ -33,13 +33,23 @@ function school(over: Partial<StudentSchool> & { courseId?: string | null } = {}
 describe('groupNotices', () => {
   it('announces a course a group opened that the learner has not opened', () => {
     expect(groupNotices([school()], new Set(), new Set())).toEqual([
-      { membershipId: 'm1', groupName: 'NO-A2', schoolName: 'Nordick', courseId: 'c1', courseName: 'Ny i Norge' },
+      {
+        membershipId: 'm1',
+        dismissKey: 'm1:g1',
+        schoolId: 's1',
+        groupId: 'g1',
+        groupName: 'NO-A2',
+        schoolName: 'Nordick',
+        courseId: 'c1',
+        courseName: 'Ny i Norge',
+      },
     ]);
   });
 
   it('says nothing once the course was opened, or the line was hidden', () => {
     expect(groupNotices([school()], new Set(['c1']), new Set())).toEqual([]);
     expect(groupNotices([school()], new Set(), new Set(['m1']))).toEqual([]);
+    expect(groupNotices([school()], new Set(), new Set(['m1:g1']))).toEqual([]);
   });
 
   it('falls back to the first material, and skips a group that opens nothing', () => {
@@ -49,11 +59,16 @@ describe('groupNotices', () => {
     expect(groupNotices([school({ courseId: null })], new Set(), new Set())).toEqual([]);
   });
 
-  it('ignores a school the learner left, and keeps one line per school', () => {
+  it('ignores a school the learner left', () => {
     expect(groupNotices([school({ status: 'left' })], new Set(), new Set())).toEqual([]);
+  });
+
+  it('one line per group of a school, hidden one by one; one course is told once (1.8-168)', () => {
     const two = school();
     two.groups.push({ ...two.groups[0], groupId: 'g2', mainCourse: { courseId: 'c2', courseName: 'B1' } });
-    expect(groupNotices([two], new Set(), new Set())).toHaveLength(1);
+    two.groups.push({ ...two.groups[0], groupId: 'g3' });
+    expect(groupNotices([two], new Set(), new Set()).map(n => n.groupId)).toEqual(['g1', 'g2']);
+    expect(groupNotices([two], new Set(), new Set(['m1:g1'])).map(n => n.groupId)).toEqual(['g2', 'g3']);
   });
 });
 
