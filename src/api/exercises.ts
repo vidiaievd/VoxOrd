@@ -235,6 +235,8 @@ export interface ExerciseAnswersResponse {
   expectedAnswers: unknown;
   answerCheckSettings: Record<string, unknown> | null;
   instructions: ExerciseInstruction[] | null;
+  /** The language the exercise's texts are written in (plan 100); null before the server sent it. */
+  sourceLanguage?: string | null;
 }
 
 /**

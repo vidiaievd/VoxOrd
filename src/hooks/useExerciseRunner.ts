@@ -37,6 +37,7 @@ import {
 import { useUiLanguage } from '../i18n';
 import { runnerErrorMessage as errorMessage } from '../screens/ExerciseRunner/errorMessage';
 import { exerciseDisplayResource } from '../lib/courseResources';
+import { withLearnerInstructions } from '../lib/instructions';
 import { canWorkOffline } from '../offline/engine';
 import { useConnectivity } from './useConnectivity';
 import { isLastWorkable, setProgress } from '../screens/ExerciseRunner/offlineSet';
@@ -174,7 +175,15 @@ async function reopenOn(exerciseId: string, templateCode: string): Promise<Reope
 }
 
 /** The load's action for what `reopenOn` found; a resumed attempt becomes the item's attempt. */
-function loaded(display: ExerciseDisplay, reopened: Reopened, attemptId: { current: string | null }) {
+function loaded(
+  shown: ExerciseDisplay,
+  reopened: Reopened,
+  attemptId: { current: string | null },
+  uiLanguage: string,
+) {
+  // The server orders instructions for the language it was asked in; a copy kept under another
+  // one, or before plan 100, is put in the learner's order here (Р4).
+  const display = withLearnerInstructions(shown, uiLanguage);
   if (reopened !== null && 'resumedAttemptId' in reopened) {
     attemptId.current = reopened.resumedAttemptId;
     return { type: 'LOAD_SUCCESS' as const, display, resumedDraft: reopened.resumedDraft };
@@ -289,7 +298,7 @@ export function useExerciseRunner(
         const reopened = await reopenOn(exerciseId, display.templateCode);
         if (cancelled || !mounted.current) return;
         answeringStartedAtRef.current = Date.now();
-        dispatch(loaded(display, reopened, attemptIdRef));
+        dispatch(loaded(display, reopened, attemptIdRef, uiLanguage));
       } catch (e) {
         if (cancelled || !mounted.current) return;
         // Under this language first, then a copy downloaded under another one (the learner
@@ -300,7 +309,7 @@ export function useExerciseRunner(
           const reopened = await reopenOn(exerciseId, cached.templateCode);
           if (cancelled || !mounted.current) return;
           answeringStartedAtRef.current = Date.now();
-          dispatch(loaded(cached, reopened, attemptIdRef));
+          dispatch(loaded(cached, reopened, attemptIdRef, uiLanguage));
           return;
         }
         dispatch({ type: 'LOAD_FAILURE', message: errorMessage(e) });

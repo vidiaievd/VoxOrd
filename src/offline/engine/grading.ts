@@ -24,6 +24,7 @@ import { TranslateValidator } from '../../enginePort/infrastructure/validation/v
 import { WordBankFillValidator } from '../../enginePort/infrastructure/validation/validators/word-bank-fill.validator';
 import { WordBankGapFillValidator } from '../../enginePort/infrastructure/validation/validators/word-bank-gap-fill.validator';
 import { WritingTaskValidator } from '../../enginePort/infrastructure/validation/validators/writing-task.validator';
+import { pickInstruction } from '../../lib/instructions';
 
 /**
  * The engine's graders, as its `SchemaBasedAnswerValidator` dispatches them, for every template
@@ -100,6 +101,8 @@ export interface ExerciseKey {
   expectedAnswers: unknown;
   answerCheckSettings: Record<string, unknown> | null;
   instructions: ExerciseInstruction[] | null;
+  /** The language the texts are written in (plan 100); absent on a copy kept before it. */
+  sourceLanguage?: string | null;
 }
 
 export function checkSettingsOf(key: ExerciseKey): Record<string, unknown> {
@@ -125,15 +128,11 @@ export function validate(
 
 /**
  * The instruction the engine is handed with the exercise: content-service picks it for the
- * attempt's language, then English, then the first there is (`get-exercise-envelope.handler`).
+ * attempt's language, then the exercise's own language, then English, then the first there is
+ * (`get-exercise-envelope.handler`, plan 100 Р4) — `pickInstruction` is the phone's copy.
  */
 function instructionFor(key: ExerciseKey, targetLanguage: string) {
-  const list = key.instructions ?? [];
-  const picked =
-    list.find(i => i.instructionLanguage === targetLanguage) ??
-    list.find(i => i.instructionLanguage === 'en') ??
-    list[0] ??
-    null;
+  const picked = pickInstruction(key.instructions, targetLanguage, key.sourceLanguage);
   return picked
     ? { language: picked.instructionLanguage, text: picked.instructionText, hint: picked.hintText }
     : null;

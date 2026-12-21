@@ -172,6 +172,7 @@ export function exerciseKeyResource(exerciseId: string): CourseResource<Exercise
         expectedAnswers: answers.expectedAnswers,
         answerCheckSettings: answers.answerCheckSettings,
         instructions: answers.instructions,
+        sourceLanguage: answers.sourceLanguage ?? null,
       };
     },
   };
