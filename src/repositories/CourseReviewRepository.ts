@@ -1,6 +1,6 @@
 import { getDatabase } from '../db/database';
 import { TABLE } from '../db/types';
-import type { LinkedWordRow } from '../lib/courseReviewSet';
+import type { LinkedWordRow, WordDeck } from '../lib/courseReviewSet';
 
 /**
  * Read-only lookups that bridge the server's SRS due queue to the local word
@@ -19,7 +19,8 @@ import type { LinkedWordRow } from '../lib/courseReviewSet';
  */
 class CourseReviewRepository {
   /**
-   * Every imported course word, with the deck it belongs to.
+   * Every imported course word, one row per deck it is linked to (a course
+   * list's and «My words» alike), with the deck's list id and language.
    *
    * Words are matched to due cards in memory rather than by pushing the card
    * ids into SQL: the due queue is small (server default 20, capped at 100)
@@ -28,70 +29,66 @@ class CourseReviewRepository {
   async getLinkedWords(): Promise<LinkedWordRow[]> {
     const db = getDatabase();
     const result = await db.execute(
-      `SELECT w.id AS wordId, dw.deckId, w.platformItemId
+      `SELECT w.id AS wordId, dw.deckId, w.platformItemId,
+              d.platformListId AS deckListId, d.languageCode AS deckLanguage
        FROM ${TABLE.WORDS} w
        JOIN ${TABLE.DECK_WORDS} dw ON dw.wordId = w.id
-       WHERE w.platformItemId IS NOT NULL;`,
+       JOIN ${TABLE.DECKS} d ON d.id = dw.deckId
+       WHERE w.platformItemId IS NOT NULL
+       ORDER BY dw.deckId, w.id;`,
     );
 
     return (result.rows ?? []).map((row) => ({
       wordId: row.wordId as number,
       deckId: row.deckId as number,
       platformItemId: row.platformItemId as string,
+      deckListId: (row.deckListId as string | null) ?? null,
+      deckLanguage: (row.deckLanguage as string | null) ?? '',
     }));
   }
 
   /**
-   * Other words from the same deck, used to pad a due set of 1-3 words up to
+   * Other words of the set's decks, used to pad a due set of 1-3 words up to
    * the four the multiple-choice modes need to build a question at all.
    *
    * Weakest first, so the filler is at least the most useful filler available.
-   * The caller drops any that collide with a due word (`buildReviewSet`), so a
+   * A word in two of the decks comes once, under the first deck listed. The
+   * caller drops any that collide with a due word (`buildReviewSet`), so a
    * generous limit is fine; `excludeWordIds` is only an optimisation.
    */
   async getPaddingCandidates(
-    deckId: number,
+    deckIds: number[],
     excludeWordIds: number[],
     limit: number,
-  ): Promise<number[]> {
-    if (limit <= 0) return [];
+  ): Promise<WordDeck[]> {
+    if (limit <= 0 || deckIds.length === 0) return [];
     const db = getDatabase();
 
-    // Word ids come from SQLite, never from user input, so interpolating the
-    // IN list is safe here — the same pattern the exercise repositories use for
-    // `overrideWordIds`.
+    // Ids come from SQLite, never from user input, so interpolating the IN
+    // lists is safe here — the same pattern the exercise repositories use.
     const exclusion =
       excludeWordIds.length > 0 ? `AND w.id NOT IN (${excludeWordIds.join(',')})` : '';
+    const deckOrder = deckIds.map((id, i) => `WHEN ${id} THEN ${i}`).join(' ');
 
     const result = await db.execute(
-      `SELECT w.id AS wordId
+      `SELECT w.id AS wordId,
+              MIN(CASE dw.deckId ${deckOrder} END) AS deckRank
        FROM ${TABLE.WORDS} w
-       JOIN ${TABLE.DECK_WORDS} dw ON dw.wordId = w.id AND dw.deckId = ?
+       JOIN ${TABLE.DECK_WORDS} dw ON dw.wordId = w.id AND dw.deckId IN (${deckIds.join(',')})
        LEFT JOIN ${TABLE.WORD_MODE_STRENGTH} wms
-         ON wms.wordId = w.id AND wms.deckId = ?
+         ON wms.wordId = w.id AND wms.deckId = dw.deckId
+       WHERE 1 = 1
        ${exclusion}
        GROUP BY w.id
        ORDER BY COALESCE(MIN(wms.strength), -1.0) ASC, RANDOM()
        LIMIT ?;`,
-      [deckId, deckId, limit],
+      [limit],
     );
 
-    return (result.rows ?? []).map((row) => row.wordId as number);
-  }
-
-  /** Deck titles for the decks a review session can be started from. */
-  async getDeckTitles(deckIds: number[]): Promise<Map<number, string>> {
-    if (deckIds.length === 0) return new Map();
-    const db = getDatabase();
-    const result = await db.execute(
-      `SELECT id, title FROM ${TABLE.DECKS} WHERE id IN (${deckIds.join(',')});`,
-    );
-
-    const titles = new Map<number, string>();
-    for (const row of result.rows ?? []) {
-      titles.set(row.id as number, row.title as string);
-    }
-    return titles;
+    return (result.rows ?? []).map((row) => ({
+      wordId: row.wordId as number,
+      deckId: deckIds[row.deckRank as number],
+    }));
   }
 }
 

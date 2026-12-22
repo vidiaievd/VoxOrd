@@ -1,8 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getGrammarRuleReview, type GrammarRuleReview } from '../../api/grammarReview';
-import { Button, NavHeader, Overline, PressableScale, ProgressTrack, Skeleton } from '../../components/ui';
+import type { GrammarRuleReview } from '../../api/grammarReview';
+import { getGrammarRuleReviewOrCopy } from '../../lib/grammarReviewCopy';
+import { canWorkOffline } from '../../offline/engine';
+import { courseDownloader } from '../../services/courseDownload';
+import { useConnectivity } from '../../hooks/useConnectivity';
+import { Button, NavHeader, Overline, PressableScale, ProgressTrack, Skeleton, useToast } from '../../components/ui';
 import { useGrammarRuleReader } from '../../hooks/useGrammarRuleReader';
 import { useUnitNumber } from '../../hooks/useUnitNumber';
 import { useTranslation } from '../../i18n';
@@ -22,7 +26,16 @@ interface GrammarReviewScreenProps {
 
 type Load =
   | { status: 'loading' }
-  | { status: 'loaded'; review: GrammarRuleReview }
+  | {
+      status: 'loaded';
+      review: GrammarRuleReview;
+      /**
+       * The exercises of the set that can be played now — all of them online; offline (or read
+       * from the phone's copy) only those the phone can work (1.8-169).
+       */
+      playable: string[];
+      fromCopy: boolean;
+    }
   | { status: 'error' };
 
 /**
@@ -45,21 +58,53 @@ export function GrammarReviewScreen({
   const unitNumber = useUnitNumber(courseId, unitId);
   const rule = useGrammarRuleReader(ruleId, courseId).data;
   const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const net = useConnectivity();
+  const toast = useToast();
 
   const fetchReview = useCallback(() => {
     let live = true;
     setLoad({ status: 'loading' });
-    getGrammarRuleReview(ruleId)
-      .then(review => live && setLoad({ status: 'loaded', review }))
+    getGrammarRuleReviewOrCopy(ruleId)
+      .then(async ({ review, fromCopy }) => {
+        let playable = review.reviewPool;
+        if (fromCopy) {
+          const works = await Promise.all(playable.map(canWorkOffline));
+          playable = playable.filter((_, i) => works[i]);
+        } else {
+          // Online: the set goes to the phone, so it plays offline next time (offline plan, B3.7).
+          void courseDownloader.keepReviewSet(review.reviewPool);
+        }
+        if (live) setLoad({ status: 'loaded', review, playable, fromCopy });
+      })
       .catch(() => live && setLoad({ status: 'error' }));
     return () => {
       live = false;
     };
   }, [ruleId]);
   useEffect(fetchReview, [fetchReview]);
+  // The network came back while a copy (or an error) is shown: read the server's set.
+  const wasNet = useRef(net);
+  useEffect(() => {
+    const cameOnline = net === 'online' && wasNet.current !== 'online';
+    wasNet.current = net;
+    if (cameOnline && load.status !== 'loading' && (load.status === 'error' || load.fromCopy)) fetchReview();
+  }, [net, fetchReview, load]);
 
   const review = load.status === 'loaded' ? load.review : null;
   const pool = review?.reviewPool ?? [];
+  const playable = load.status === 'loaded' ? load.playable : [];
+  // Offline, the review's set cannot be read or none of it is on the phone: the button stays
+  // inactive and a tap only explains — the runner is never opened on nothing (owner, 20.12).
+  const needsNetwork =
+    net === 'offline' && (load.status === 'error' || (pool.length > 0 && playable.length === 0));
+  const start = () => {
+    if (needsNetwork) {
+      toast.show(t('grammarReview.needsNetwork'));
+      return;
+    }
+    if (playable.length < pool.length) toast.show(t('grammarReview.someNeedNetwork'));
+    onStart(playable);
+  };
 
   const lastPractice = (() => {
     if (!review) return null;
@@ -133,7 +178,17 @@ export function GrammarReviewScreen({
           borderTopColor: colors.neutral800,
         }}
       >
-        {load.status === 'error' ? (
+        {needsNetwork ? (
+          <Button
+            block
+            size={48}
+            variant="secondary"
+            icon="CloudSlash"
+            label={t('grammarReview.needsNetworkButton')}
+            style={{ opacity: 0.6 }}
+            onPress={start}
+          />
+        ) : load.status === 'error' ? (
           <>
             <Text style={[typography.secondary, { color: colors.neutral400, textAlign: 'center' }]}>
               {t('grammarReview.loadError')}
@@ -151,12 +206,12 @@ export function GrammarReviewScreen({
             variant="primary"
             icon="Play"
             label={
-              pool.length > 0
-                ? t('grammarReview.cta', { count: pool.length, min: reviewMinutes(pool.length) })
+              playable.length > 0
+                ? t('grammarReview.cta', { count: playable.length, min: reviewMinutes(playable.length) })
                 : t('grammarRuleReader.goToPractice')
             }
             disabled={load.status === 'loading'}
-            onPress={() => onStart(pool)}
+            onPress={start}
           />
         )}
       </View>

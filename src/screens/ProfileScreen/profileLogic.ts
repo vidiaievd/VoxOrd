@@ -59,24 +59,35 @@ export function subscriptionCard(
 
 export interface SchoolRow {
   schoolId: string;
+  /** The group the row stands for; null for a placed school whose groups are not read. */
+  groupId: string | null;
   name: string;
   meta: string;
 }
 
-/** Block 4: one row per school the learner studies in; «Group X · Teacher» when placed. */
+/**
+ * Block 4: one row per group the learner studies in — «Group X · Teacher» — so a learner in
+ * several groups of one school sees and opens each (platform plan 91, 1.8-168; it was one row
+ * per school, its first group).
+ */
 export function schoolRows(
   schools: readonly StudentSchool[] | null,
   t: T,
 ): SchoolRow[] {
-  return (schools ?? []).filter(isPlaced).map(s => {
-    const group = s.groups[0];
-    const teacher = group?.teachers[0]?.name;
-    const label = s.groupName ?? '';
-    const meta = teacher
+  const metaOf = (label: string, teacher: string | undefined) =>
+    teacher
       ? t('profile.schoolMeta', { group: label, teacher })
       : label
       ? t('profile.schoolGroup', { group: label })
       : t('profile.schoolNoGroup');
-    return { schoolId: s.schoolId, name: s.schoolName, meta };
-  });
+  return (schools ?? []).filter(isPlaced).flatMap((s): SchoolRow[] =>
+    s.groups.length === 0
+      ? [{ schoolId: s.schoolId, groupId: null, name: s.schoolName, meta: metaOf(s.groupName ?? '', undefined) }]
+      : s.groups.map(g => ({
+          schoolId: s.schoolId,
+          groupId: g.groupId,
+          name: s.schoolName,
+          meta: metaOf(g.groupName ?? '', g.teachers[0]?.name),
+        })),
+  );
 }

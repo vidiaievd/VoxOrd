@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -13,10 +13,13 @@ import {
 } from '../../components/ui';
 import { StatStrip } from '../../components/practice';
 import { useDeepSessionCooldown } from '../../hooks/useDeepSessionCooldown';
-import { useTranslation } from '../../i18n';
+import { useTranslation, useUiLanguage } from '../../i18n';
 import { estimateMinutes } from '../../lib/practice';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Deck } from '../../repositories/DeckRepository';
+import { loadDeck } from '../../lib/decks';
+import { nextDue } from '../../lib/nextDue';
+import { formatDayMonth } from '../../utils/formatNotificationTime';
 
 export interface LearningMode {
   id: string;
@@ -54,12 +57,83 @@ interface ModeSelectorProps {
  * A word set's page (Practice 6g): its name and size, the three figures, the deep session,
  * self-assessment and the single modes. The set's word list is not offered — a set on the
  * phone does not remember which course unit it came from, so there is no list to open.
+ *
+ * A set of platform words (a course list, «My words») is scheduled by the server (platform
+ * plan 91, 1.8-162, Г): its figures are the server's, read from the phone's copy, and its first
+ * row is «Повторити · N» — the review session over this set's due words. The deep session and
+ * the modes stay as free practice and say that they change no schedule.
  */
-export function ModeSelector({ deck, onSelectMode, onBack }: ModeSelectorProps) {
+export function ModeSelector({ deck: given, onSelectMode, onBack }: ModeSelectorProps) {
   const { t } = useTranslation();
+  const uiLanguage = useUiLanguage();
   const { colors, typography } = useTheme();
   const toast = useToast();
+  // The deck came with the navigation; coming back from a session, its figures are old.
+  const [deck, setDeck] = useState(given);
+  useEffect(() => {
+    let live = true;
+    loadDeck(given.id)
+      .then(fresh => live && fresh && setDeck(fresh))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [given.id]);
   const cooldown = useDeepSessionCooldown(deck.id);
+  const serverScheduled = deck.schedule === 'server';
+
+  const nextWhen = (() => {
+    if (deck.nextDueAt === null) return null;
+    const next = nextDue(deck.nextDueAt, Date.now());
+    if (next.kind === 'today') return t('modes.reviewNextToday', { time: next.time });
+    if (next.kind === 'tomorrow') return t('modes.reviewNextTomorrow', { time: next.time });
+    return formatDayMonth(next.at, uiLanguage);
+  })();
+  const reviewRow = serverScheduled ? (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityState={{ disabled: deck.repeatWords === 0 }}
+      disabled={deck.repeatWords === 0}
+      onPress={() => onSelectMode('review', deck)}
+    >
+      <Card
+        variant={deck.repeatWords > 0 ? 'lit' : 'outline'}
+        padding={16}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 14,
+          borderColor: deck.repeatWords > 0 ? colors.accent700 : colors.neutral800,
+        }}
+      >
+        <Icon
+          name="Repeat"
+          size={26}
+          color={deck.repeatWords > 0 ? colors.accent300 : colors.neutral500}
+        />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text
+            style={[
+              typography.cardTitleMedium,
+              { color: deck.repeatWords > 0 ? colors.text : colors.neutral400 },
+            ]}
+          >
+            {deck.repeatWords > 0
+              ? t('modes.reviewDue', { count: deck.repeatWords })
+              : t('modes.reviewNone')}
+          </Text>
+          {deck.repeatWords === 0 && nextWhen ? (
+            <Text style={[typography.meta, { color: colors.neutral500 }]}>
+              {t('modes.reviewNext', { when: nextWhen })}
+            </Text>
+          ) : null}
+        </View>
+        {deck.repeatWords > 0 ? (
+          <Icon name="CaretRight" size={16} color={colors.accent300} />
+        ) : null}
+      </Card>
+    </PressableScale>
+  ) : null;
 
   const cooldownText = t('modes.deepCooldown', { time: cooldown.remainingLabel });
   const deepMinutes = estimateMinutes(deck.totalWords * 4);
@@ -142,10 +216,20 @@ export function ModeSelector({ deck, onSelectMode, onBack }: ModeSelectorProps) 
           ]}
         />
 
-        {cooldown.isOnCooldown ? (
+        {reviewRow}
+
+        {serverScheduled ? (
+          <Text style={[typography.meta, { color: colors.neutral500 }]}>
+            {t('modes.freePractice')}
+          </Text>
+        ) : null}
+
+        {cooldown.isOnCooldown || serverScheduled ? (
           <PressableScale
             accessibilityRole="button"
-            accessibilityLabel={`${t('modes.deep')}. ${cooldownText}`}
+            accessibilityLabel={`${t('modes.deep')}. ${
+              cooldown.isOnCooldown ? cooldownText : t('modes.deepSub', { min: deepMinutes })
+            }`}
             onPress={onDeep}
             style={{
               flexDirection: 'row',

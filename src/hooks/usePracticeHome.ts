@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listMyWordsOrCopy } from '../lib/myWordsCopy';
 import { wordCaptureQueueStore } from '../store/wordCaptureQueueStore';
-import { deckRepository, type Deck } from '../repositories/DeckRepository';
+import type { Deck } from '../repositories/DeckRepository';
+import { loadDecks } from '../lib/decks';
 import type { CourseReviewOverview } from '../lib/courseReviewLoader';
 import { useCourseReviewSets } from './useCourseReviewSets';
 import { useGrammarDue, type GrammarDue } from './useGrammarDue';
@@ -71,8 +72,7 @@ export function usePracticeHome(): PracticeHome {
 
   useEffect(() => {
     let live = true;
-    deckRepository
-      .getAll()
+    loadDecks()
       .then(all => live && setDecks({ status: 'loaded', data: orderDecks(all) }))
       .catch(() => live && setDecks({ status: 'error' }));
     return () => {

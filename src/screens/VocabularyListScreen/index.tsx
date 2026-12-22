@@ -8,7 +8,8 @@ import { useVocabularyImport } from '../../hooks/useVocabularyImport';
 import { useListMyWords } from '../../hooks/useListMyWords';
 import { useUnitNumber } from '../../hooks/useUnitNumber';
 import { vocabularyImportRepository } from '../../repositories/VocabularyImportRepository';
-import { deckRepository, type Deck } from '../../repositories/DeckRepository';
+import type { Deck } from '../../repositories/DeckRepository';
+import { loadDeck } from '../../lib/decks';
 import { speechLocale } from '../../lib/speechLocale';
 import { Button, NavHeader, Spinner, useToast } from '../../components/ui';
 import type { VocabularyItemDisplay } from '../../api/vocabulary';
@@ -66,7 +67,7 @@ export function VocabularyListScreen({
     try {
       if (!importer.alreadyImported) await importer.run(data, t('vocabulary.coursesGroup'));
       const deckId = await vocabularyImportRepository.findDeckIdForList(listId);
-      const deck = deckId === null ? undefined : (await deckRepository.getAll()).find(d => d.id === deckId);
+      const deck = deckId === null ? undefined : (await loadDeck(deckId)) ?? undefined;
       if (deck) onLearn(deck);
       else toast.show(t('vocabulary.cardsEmpty'));
     } catch {

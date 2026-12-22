@@ -1,13 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useNetInfo } from '@react-native-community/netinfo';
+import { useConnectivity } from '../../hooks/useConnectivity';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useModal } from '../../providers/ModalProvider';
 import { spacing } from '../../theme/spacing';
 import { useCourseHome } from '../../hooks/useCourseHome';
-import { useCourseReviewSets } from '../../hooks/useCourseReviewSets';
+import { useDueWords } from '../../hooks/useDueWords';
 import { useMyCourses } from '../../hooks/useMyCourses';
 import { useNextInCourse } from '../../hooks/useNextInCourse';
 import { useRefreshOnForeground } from '../../hooks/useRefreshOnForeground';
@@ -48,22 +48,18 @@ export function CourseHomeScreen({
   const toast = useToast();
   const modal = useModal();
   const { status, data, error, refreshing, stale, refresh } = useCourseHome(courseId);
-  // `data.srsDueCount` comes from the global, unfiltered `/srs/stats/me` stat
-  // (see the caveat in `src/api/courseHome.ts`) and can be nonzero while the
-  // "Повторить" screen has nothing runnable — it also counts EXERCISE cards
-  // and VOCABULARY_WORD cards whose list was never imported locally. Use the
-  // same resolved-against-local-decks count the review screen itself runs on,
-  // so the counter never promises a session that turns out empty.
-  const { overview: reviewOverview } = useCourseReviewSets();
+  // Every due word of every set, as Practice counts them — not the session's first hundred
+  // cards, and not `data.srsDueCount`, which counts exercise cards too.
+  const dueWords = useDueWords();
   const myCourses = useMyCourses();
-  const net = useNetInfo();
+  const net = useConnectivity();
   useRefreshOnForeground(refresh);
   useRefreshOnSync(refresh, stale);
 
   // Offline, a unit whose contents were never kept cannot open: say so instead of showing a
   // load error on the next screen.
   const pressUnit = async (unitId: string) => {
-    if (net.isConnected === false) {
+    if (net === 'offline') {
       const key = unitContentsResource(unitId).key;
       const kept = getMemoryCache(key) !== undefined || (await readCacheSnapshot(key)) !== null;
       if (!kept) {
@@ -73,6 +69,28 @@ export function CourseHomeScreen({
     }
     onUnitPress(unitId);
   };
+  // Offline, which units have no contents on the phone — shown inactive before a tap (1.8-169).
+  const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(new Set());
+  const unitIdsKey = (data?.units ?? []).map(u => u.id).join(',');
+  useEffect(() => {
+    if (net !== 'offline' || unitIdsKey === '') {
+      setUnsaved(new Set());
+      return;
+    }
+    let live = true;
+    const ids = unitIdsKey.split(',');
+    Promise.all(
+      ids.map(async id => {
+        const key = unitContentsResource(id).key;
+        return getMemoryCache(key) !== undefined || (await readCacheSnapshot(key)) !== null;
+      }),
+    ).then(kept => {
+      if (live) setUnsaved(new Set(ids.filter((_, i) => !kept[i])));
+    });
+    return () => {
+      live = false;
+    };
+  }, [net, unitIdsKey]);
   const next = useNextInCourse(data?.units ?? null);
   const [open, setOpen] = useState(skillsOpen.get(courseId) ?? true);
 
@@ -234,7 +252,7 @@ export function CourseHomeScreen({
           {units.length > 0 && (
             <>
               <CourseTiles
-                totalDue={reviewOverview?.totalDue ?? 0}
+                totalDue={dueWords}
                 mastery={data.mastery}
                 onReviewPress={onReviewPress}
                 onSkillsPress={toggleSkills}
@@ -253,6 +271,7 @@ export function CourseHomeScreen({
                     isNext={unit.id === next.unitId}
                     nextTitle={unit.id === next.unitId ? next.title : null}
                     onPress={() => void pressUnit(unit.id)}
+                    notSaved={unsaved.has(unit.id)}
                     onLockedPress={() => toast.show(t('courseHome.lockedReason'))}
                   />
                 ))}

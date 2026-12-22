@@ -204,6 +204,8 @@ const CASES: {
       'Practice',
     ],
     [{ name: 'ReviewSession' }, { name: 'Practice' }, 'Practice'],
+    // A word set's own review goes back to the set's page (1.8-162, Г).
+    [{ name: 'ReviewSession', deck }, { name: 'ModeSelector', deck }, 'Practice'],
   ],
   MyWords: [
     [{ name: 'MyWords' }, { name: 'Practice' }, 'Practice'],

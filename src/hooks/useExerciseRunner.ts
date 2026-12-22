@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   answerQuestion as answerQuestionRequest,
   checkRow as checkRowRequest,
@@ -37,6 +37,12 @@ import {
 import { useUiLanguage } from '../i18n';
 import { runnerErrorMessage as errorMessage } from '../screens/ExerciseRunner/errorMessage';
 import { exerciseDisplayResource } from '../lib/courseResources';
+import { withLearnerInstructions } from '../lib/instructions';
+import { canWorkOffline } from '../offline/engine';
+import { useConnectivity } from './useConnectivity';
+import { isLastWorkable, setProgress } from '../screens/ExerciseRunner/offlineSet';
+
+const NONE_BLOCKED: ReadonlySet<string> = new Set();
 
 
 
@@ -169,7 +175,15 @@ async function reopenOn(exerciseId: string, templateCode: string): Promise<Reope
 }
 
 /** The load's action for what `reopenOn` found; a resumed attempt becomes the item's attempt. */
-function loaded(display: ExerciseDisplay, reopened: Reopened, attemptId: { current: string | null }) {
+function loaded(
+  shown: ExerciseDisplay,
+  reopened: Reopened,
+  attemptId: { current: string | null },
+  uiLanguage: string,
+) {
+  // The server orders instructions for the language it was asked in; a copy kept under another
+  // one, or before plan 100, is put in the learner's order here (Р4).
+  const display = withLearnerInstructions(shown, uiLanguage);
   if (reopened !== null && 'resumedAttemptId' in reopened) {
     attemptId.current = reopened.resumedAttemptId;
     return { type: 'LOAD_SUCCESS' as const, display, resumedDraft: reopened.resumedDraft };
@@ -218,6 +232,32 @@ export function useExerciseRunner(
   // Serialises the lazy open, so two quick taps cannot start two attempts.
   const openingRef = useRef<Promise<string> | null>(null);
 
+  /*
+    Offline, the exercises of the set the phone cannot work (no judge here, or not downloaded)
+    are passed by unopened (platform plan 91, 1.8-170; owner, 20.12) — only in `offline`, never in
+    `unknown`. `null` while the phone is still finding out: the next item waits for the answer.
+  */
+  const net = useConnectivity();
+  const [blocked, setBlocked] = useState<ReadonlySet<string> | null>(() =>
+    net === 'offline' ? null : NONE_BLOCKED,
+  );
+  const setKey = exerciseIds.join(',');
+  useEffect(() => {
+    if (net !== 'offline') {
+      setBlocked(NONE_BLOCKED);
+      return;
+    }
+    let live = true;
+    setBlocked(null);
+    const ids = setKey === '' ? [] : setKey.split(',');
+    void Promise.all(ids.map(canWorkOffline)).then(works => {
+      if (live) setBlocked(new Set(ids.filter((_, i) => !works[i])));
+    });
+    return () => {
+      live = false;
+    };
+  }, [net, setKey]);
+
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -236,6 +276,11 @@ export function useExerciseRunner(
     if (state.phase !== 'loading') return;
     const exerciseId = currentExerciseId(state);
     if (!exerciseId) return;
+    if (blocked === null) return;
+    if (blocked.has(exerciseId)) {
+      dispatch({ type: 'SKIP' });
+      return;
+    }
     // A fresh item is a fresh attempt; the previous one is closed or abandoned.
     attemptIdRef.current = null;
     openingRef.current = null;
@@ -253,7 +298,7 @@ export function useExerciseRunner(
         const reopened = await reopenOn(exerciseId, display.templateCode);
         if (cancelled || !mounted.current) return;
         answeringStartedAtRef.current = Date.now();
-        dispatch(loaded(display, reopened, attemptIdRef));
+        dispatch(loaded(display, reopened, attemptIdRef, uiLanguage));
       } catch (e) {
         if (cancelled || !mounted.current) return;
         // Under this language first, then a copy downloaded under another one (the learner
@@ -264,7 +309,7 @@ export function useExerciseRunner(
           const reopened = await reopenOn(exerciseId, cached.templateCode);
           if (cancelled || !mounted.current) return;
           answeringStartedAtRef.current = Date.now();
-          dispatch(loaded(cached, reopened, attemptIdRef));
+          dispatch(loaded(cached, reopened, attemptIdRef, uiLanguage));
           return;
         }
         dispatch({ type: 'LOAD_FAILURE', message: errorMessage(e) });
@@ -276,7 +321,7 @@ export function useExerciseRunner(
     };
     // idx identifies the item; phase gating prevents re-fetching after success.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.phase, state.idx, uiLanguage]);
+  }, [state.phase, state.idx, uiLanguage, blocked]);
 
   const setAnswer = useCallback((answer: unknown, canSubmit: boolean) => {
     dispatch({ type: 'ANSWER_CHANGE', answer, canSubmit });
@@ -467,14 +512,14 @@ export function useExerciseRunner(
   }, []);
 
   const progress = useMemo(
-    () => ({ current: state.idx + 1, total: state.exerciseIds.length }),
-    [state.idx, state.exerciseIds.length],
+    () => setProgress(state.exerciseIds, state.idx, blocked ?? NONE_BLOCKED),
+    [state.idx, state.exerciseIds, blocked],
   );
 
   return {
     state,
     progress,
-    isLast: isLastExercise(state),
+    isLast: isLastExercise(state) || isLastWorkable(state.exerciseIds, state.idx, blocked ?? NONE_BLOCKED),
     setAnswer,
     answerQuestion,
     checkRow,

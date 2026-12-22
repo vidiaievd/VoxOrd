@@ -35,6 +35,13 @@ jest.mock('../lib/swrCache', () => ({
 
 jest.mock('../i18n', () => ({ useUiLanguage: () => 'en' }));
 
+let mockNet: 'online' | 'offline' | 'unknown' = 'online';
+jest.mock('./useConnectivity', () => ({ useConnectivity: () => mockNet }));
+const mockCanWorkOffline = jest.fn(async (_id: string) => true);
+jest.mock('../offline/engine', () => ({
+  canWorkOffline: (id: string) => mockCanWorkOffline(id),
+}));
+
 let controller!: ExerciseRunnerController;
 function Harness() {
   controller = useExerciseRunner(['ex-1'], 0);
@@ -226,5 +233,54 @@ describe('useExerciseRunner — free-form work in progress opens on its draft (p
     mockTemplateCode = 'error_correction';
     await mountLoaded();
     expect(mockFindOpenAttempt).not.toHaveBeenCalled();
+  });
+});
+
+describe('useExerciseRunner — offline, what the phone cannot work is passed by (plan 91, 1.8-170)', () => {
+  let set!: ExerciseRunnerController;
+  function SetHarness({ ids }: { ids: string[] }) {
+    set = useExerciseRunner(ids, 0);
+    return null;
+  }
+  async function mountSet(ids: string[]) {
+    await act(async () => {
+      ReactTestRenderer.create(<SetHarness ids={ids} />);
+    });
+  }
+
+  beforeEach(() => {
+    mockTemplateCode = 'fill_in_blank';
+    mockRecentAttempts.mockReset().mockResolvedValue([]);
+    mockCanWorkOffline.mockReset().mockImplementation(async (id: string) => !id.startsWith('net-'));
+  });
+  afterEach(() => {
+    mockNet = 'online';
+  });
+
+  it('skips an exercise the phone cannot work and counts only the workable ones', async () => {
+    mockNet = 'offline';
+    await mountSet(['net-1', 'ex-2', 'net-3', 'ex-4']);
+    expect(set.state.phase).toBe('answering');
+    expect(set.state.idx).toBe(1);
+    expect(set.state.skipped).toEqual(['net-1']);
+    expect(set.progress).toEqual({ current: 1, total: 2 });
+    expect(set.isLast).toBe(false);
+  });
+
+  it('a set with nothing workable ends with nothing answered', async () => {
+    mockNet = 'offline';
+    await mountSet(['net-1', 'net-2']);
+    expect(set.state.phase).toBe('complete');
+    expect(set.state.results).toEqual([]);
+    expect(set.state.skipped).toEqual(['net-1', 'net-2']);
+  });
+
+  it('online or unknown, nothing is asked and nothing skipped', async () => {
+    mockNet = 'unknown';
+    await mountSet(['net-1', 'ex-2']);
+    expect(set.state.idx).toBe(0);
+    expect(set.state.phase).toBe('answering');
+    expect(set.state.skipped).toEqual([]);
+    expect(mockCanWorkOffline).not.toHaveBeenCalled();
   });
 });

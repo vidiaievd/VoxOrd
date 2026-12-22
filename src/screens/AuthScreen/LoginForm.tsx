@@ -13,6 +13,8 @@ import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { authService, MfaNotSupportedError } from '../../api/auth';
 import { ApiError } from '../../api/client';
+import { isServerOutOfReach } from '../../api/isNetworkError';
+import { connectivity } from '../../services/connectivity';
 import { useModal } from '../../providers/ModalProvider';
 import { biometryAvailable, setBiometricSignIn } from '../../api/biometric';
 import { biometricStore } from '../../store/biometricStore';
@@ -49,6 +51,8 @@ export function LoginForm({ initialEmail = '', notice, onCreateAccount, onNeedsV
     setIsSubmitting(true);
     setError(null);
     try {
+      // A verdict «offline» from before Wi-Fi came back is checked again first (1.8-177).
+      await connectivity.recheck();
       const { deletionCancelled } = await authService.login(email.trim(), password);
       // The toast lives above the navigator, so it is still on screen once this form is gone.
       if (deletionCancelled) toast.show(t('account.deletionCancelled'));
@@ -74,6 +78,9 @@ export function LoginForm({ initialEmail = '', notice, onCreateAccount, onNeedsV
         setError(t('courses.loginMfaNotSupported'));
       } else if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED' && onNeedsVerification) {
         onNeedsVerification(email.trim());
+      } else if (isServerOutOfReach(e)) {
+        // Not the client's own «Offline, not sent: <path>» (1.8-177).
+        setError(t('auth.signIn.offline'));
       } else if (e instanceof ApiError) {
         setError(e.message);
       } else {

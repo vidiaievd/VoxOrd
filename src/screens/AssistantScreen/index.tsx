@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNetInfo } from '@react-native-community/netinfo';
+import { useConnectivity } from '../../hooks/useConnectivity';
 import { MESSAGE_MAX, type AssistContext } from '../../api/assistant';
 import type { CourseHomePayload } from '../../api/types';
 import { AddWordSheet } from '../../components/modal/sheets/AddWordSheet';
@@ -54,8 +54,8 @@ export function AssistantScreen({ route, onBack, onNavigate }: AssistantScreenPr
   const { learningLanguage } = useSettings();
   const uiLanguage = useUiLanguage();
   const { offline: sessionOffline } = useAuth();
-  const net = useNetInfo();
-  const offline = sessionOffline || net.isConnected === false;
+  const net = useConnectivity();
+  const offline = sessionOffline || net === 'offline';
 
   const routeContext = route.context ?? FREE;
   const [context, setContext] = useState<AssistContext>(routeContext);

@@ -151,6 +151,30 @@ export function suggestedNativeLanguage(explanationLanguage: string): string {
 }
 
 /**
+ * A new explanation language; the native language follows it until the learner sets that apart.
+ */
+export function withExplanationLanguage(
+  draft: Pick<StudentIntakeDraft, 'explanationLanguage' | 'nativeLanguage'>,
+  code: string,
+): Partial<StudentIntakeDraft> {
+  const followed = draft.nativeLanguage === suggestedNativeLanguage(draft.explanationLanguage);
+  return { explanationLanguage: code, ...(followed && { nativeLanguage: suggestedNativeLanguage(code) }) };
+}
+
+/**
+ * A new interface language; the explanations follow it until the learner chooses them apart, as
+ * the native language follows the explanations (plan 91, 1.8-166: a learner who registered on an
+ * English phone and switched the interface to Ukrainian got rehearsal remarks in English).
+ */
+export function withUiLocale(
+  draft: Pick<StudentIntakeDraft, 'uiLocale' | 'explanationLanguage' | 'nativeLanguage'>,
+  code: string,
+): Partial<StudentIntakeDraft> {
+  const followed = !draft.explanationLanguage || draft.explanationLanguage === draft.uiLocale;
+  return { uiLocale: code, ...(followed && withExplanationLanguage(draft, code)) };
+}
+
+/**
  * The draft a saved questionnaire (or an empty one) starts the screens from. `defaults.uiLocale` is
  * the language the learner sees the app in: until the questionnaire is first completed it is the
  * one offered — the profile's value then is only what registration left (often `en` by default),

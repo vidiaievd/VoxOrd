@@ -46,7 +46,7 @@ interface ProfileScreenProps {
   onOpenSettings: () => void;
   onOpenAccount: () => void;
   onOpenSubscription: () => void;
-  onOpenSchool: (schoolId: string) => void;
+  onOpenSchool: (schoolId: string, groupId: string | null) => void;
 }
 
 const CREDITS_FEATURE = 'ai.review_direct';
@@ -269,9 +269,9 @@ export function ProfileScreen({
             <Card padding={0}>
               {rows.map((row, i) => (
                 <Pressable
-                  key={row.schoolId}
+                  key={`${row.schoolId}:${row.groupId ?? ''}`}
                   accessibilityRole="button"
-                  onPress={() => onOpenSchool(row.schoolId)}
+                  onPress={() => onOpenSchool(row.schoolId, row.groupId)}
                   style={[styles.schoolRow, i > 0 && styles.schoolDivider]}
                 >
                   <View style={styles.logo}>

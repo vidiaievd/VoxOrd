@@ -4,7 +4,7 @@ import {
   useCourseReviewSession,
   type UseCourseReviewSessionResult,
 } from './useCourseReviewSession';
-import type { DeckReviewSet } from '../lib/courseReviewLoader';
+import type { CourseReviewSet } from '../lib/courseReviewSet';
 
 /**
  * The session's summary views (`byPhase`, `hasAnswers`) read the same evidence the ratings
@@ -34,17 +34,18 @@ const due = (wordId: number) => ({
   cardId: `card-${wordId}`,
   wordId,
   deckId: 1,
+  languageCode: 'nb',
   state: 'REVIEW' as const,
   word: `word${wordId}`,
 });
 
 // Four words so listening and quiz are planned; word 9 is padding.
-const set: DeckReviewSet = {
-  deckId: 1,
-  deckTitle: 'Leksjon 17',
+const set: CourseReviewSet = {
   due: [due(1), due(2), due(3)],
   padWordIds: [9],
   wordIds: [1, 2, 3, 9],
+  wordDecks: [1, 2, 3, 9].map(wordId => ({ wordId, deckId: 1 })),
+  languageCode: 'nb',
 };
 
 async function renderSession() {

@@ -102,7 +102,15 @@ describe('schoolRows', () => {
   });
   it('lists placed schools with group and teacher', () => {
     expect(schoolRows([school({})], t)).toEqual([
-      { schoolId: 's1', name: 'Nordick', meta: 'Group A2 · Kari' },
+      { schoolId: 's1', groupId: 'g1', name: 'Nordick', meta: 'Group A2 · Kari' },
+    ]);
+  });
+  it('one row per group of a school (1.8-168)', () => {
+    const two = school({});
+    two.groups.push({ groupId: 'g2', groupName: 'B1', teachers: [], mainCourse: null, materials: [] });
+    expect(schoolRows([two], t)).toEqual([
+      { schoolId: 's1', groupId: 'g1', name: 'Nordick', meta: 'Group A2 · Kari' },
+      { schoolId: 's1', groupId: 'g2', name: 'Nordick', meta: 'Group B1' },
     ]);
   });
   it('drops unplaced and ended ones; falls back without a teacher', () => {

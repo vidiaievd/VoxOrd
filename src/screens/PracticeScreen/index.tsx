@@ -81,7 +81,12 @@ export function PracticeScreen({
   });
 
   const overview = home.overview;
-  const decks = home.decks ?? [];
+  // «My words» has its own row below; its set is not listed again among the sets (1.8-180).
+  const allSets = home.decks ?? [];
+  const decks = allSets.filter(deck => !deck.isMyWords);
+  const myWordsDue = allSets
+    .filter(deck => deck.isMyWords)
+    .reduce((sum, deck) => sum + deck.repeatWords, 0);
   const shownDecks = allDecks ? decks : decks.slice(0, DECKS_COLLAPSED);
   const grammar = home.grammar?.rows ?? [];
   const mistakes = home.mistakes?.rows ?? [];
@@ -114,7 +119,9 @@ export function PracticeScreen({
           // breakdown but not in the number (Practice §10.2). Exercises with mistakes have their
           // own section below — counting them here read as the due exercise cards (1.8-77).
           sources={{
-            courseWords: split?.words ?? overview?.totalDue ?? null,
+            // The server's word count only (1.8-179): the words of the sets on the phone are a
+            // part of it, and beside the big number they read as a sum that does not add up.
+            courseWords: split?.words ?? null,
             rules: home.grammar?.total ?? null,
             exercises: split?.exercises ?? null,
           }}
@@ -196,7 +203,7 @@ export function PracticeScreen({
           </View>
         ) : null}
 
-        <MyWordsCard summary={home.myWords} onPress={onOpenMyWords} />
+        <MyWordsCard summary={home.myWords} due={myWordsDue} onPress={onOpenMyWords} />
         <SoundSessionCard onPress={onOpenSoundSession} />
       </ScrollView>
     </SafeAreaView>

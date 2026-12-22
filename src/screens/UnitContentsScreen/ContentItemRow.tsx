@@ -8,6 +8,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { Tag, type TagVariant } from '../../components/ui/Tag';
 import type { UnitContentsItem } from '../../api/types';
 import { contentIcon } from './contentIcon';
+import type { OfflineBlock } from '../../lib/offlineAvailability';
 
 interface ContentItemRowProps {
   item: UnitContentsItem;
@@ -19,6 +20,11 @@ interface ContentItemRowProps {
   download?: 'fetching' | 'failed';
   /** Handed in on the phone, still waiting for the network (platform plan 91, 1.8-85). */
   queued?: boolean;
+  /**
+   * Offline, the material cannot open (`lib/offlineAvailability`): the row is dimmed with a
+   * crossed cloud and its meta says why; `onPress` then only explains with a toast.
+   */
+  offline?: OfflineBlock | null;
 }
 
 const TAG_BY_STATUS: Record<UnitContentsItem['status'], TagVariant> = {
@@ -53,13 +59,20 @@ function useMeta(item: UnitContentsItem): string {
   }
 }
 
-export function ContentItemRow({ item, onPress, onLockedPress, download, queued }: ContentItemRowProps) {
+export function ContentItemRow({ item, onPress, onLockedPress, download, queued, offline }: ContentItemRowProps) {
   const { colors, typography } = useTheme();
   const { t } = useTranslation();
   const locked = item.status === 'locked';
   const active = item.status === 'in_progress';
   const kind = useMeta(item);
-  const meta = queued ? t('unitContents.queuedForSync') : kind;
+  const meta = queued
+    ? t('unitContents.queuedForSync')
+    : offline === 'needsNetwork'
+      ? t('unitContents.needsNetwork')
+      : offline === 'notSaved'
+        ? t('unitContents.notOnPhone')
+        : kind;
+  const inactive = locked || Boolean(offline);
 
   const statusLabel = {
     completed: t('unitContents.statusCompleted'),
@@ -74,8 +87,8 @@ export function ContentItemRow({ item, onPress, onLockedPress, download, queued 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={queued ? `${title}, ${statusLabel}, ${meta}` : `${title}, ${statusLabel}`}
-      accessibilityState={{ disabled: locked && !onLockedPress }}
+      accessibilityLabel={queued || offline ? `${title}, ${statusLabel}, ${meta}` : `${title}, ${statusLabel}`}
+      accessibilityState={{ disabled: (locked && !onLockedPress) || Boolean(offline) }}
       disabled={!handler}
       onPress={handler}
       style={({ pressed }) => ({
@@ -88,7 +101,7 @@ export function ContentItemRow({ item, onPress, onLockedPress, download, queued 
         borderWidth: 1,
         borderColor: active ? colors.accent700 : 'transparent',
         backgroundColor: pressed ? colors.neutral900 : colors.surface,
-        opacity: locked ? 0.6 : 1,
+        opacity: inactive ? 0.6 : 1,
       })}
     >
       <Icon name={contentIcon(item)} size={20} color={colors.neutral300} />
@@ -103,7 +116,7 @@ export function ContentItemRow({ item, onPress, onLockedPress, download, queued 
         )}
       </View>
       {download === 'fetching' && <Spinner size={16} color={colors.neutral400} />}
-      {download === 'failed' && <Icon name="CloudSlash" size={16} color={colors.neutral500} />}
+      {(download === 'failed' || offline) && <Icon name="CloudSlash" size={16} color={colors.neutral500} />}
       <Tag label={statusLabel} variant={TAG_BY_STATUS[item.status]} />
     </Pressable>
   );

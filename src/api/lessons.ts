@@ -6,6 +6,8 @@ const LESSON_READER_PATH = (id: string) => `/api/v1/lessons/${id}/reader`;
 export interface LessonReaderQuery {
   studentNativeLanguage: string;
   studentCurrentLevel: DifficultyLevel;
+  /** Language of the glossary's translations; the server falls back to `studentNativeLanguage`. */
+  glossaryLanguage?: string;
 }
 
 /**
@@ -103,6 +105,7 @@ export async function getLessonReaderContent(
     query: {
       studentNativeLanguage: query.studentNativeLanguage,
       studentCurrentLevel: query.studentCurrentLevel,
+      ...(query.glossaryLanguage ? { glossaryLanguage: query.glossaryLanguage } : {}),
     },
   });
 }

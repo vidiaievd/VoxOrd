@@ -149,6 +149,12 @@ export interface CourseRun {
  */
 export const OPENED_SETS_KEPT = 3;
 
+/**
+ * Review sets of due grammar rules the phone keeps (platform plan 91, 1.8-169): the due list
+ * shows at most three rules, so the last three sets are held, the oldest goes for a newer one.
+ */
+export const REVIEW_SETS_KEPT = 3;
+
 /** Requests in flight for an opened set: the runner is asking for its own item meanwhile. */
 const OPENED_CONCURRENCY = 2;
 
@@ -195,6 +201,8 @@ export interface CourseDownloadDeps {
   media: {
     download(id: string): Promise<boolean>;
     retainOnly(ids: Set<string>): Promise<void>;
+    /** Deletes every medium kept on the phone. */
+    clear(): Promise<void>;
     /** Bytes the given media take on the phone. */
     sizeOf(ids: Iterable<string>): Promise<number>;
   };
@@ -209,12 +217,20 @@ export interface CourseDownloadDeps {
   /** The sets the runner opened online, newest first (`OPENED_SETS_KEPT` at most). */
   getOpened(userId: string): Promise<OpenedSet[]>;
   setOpened(userId: string, sets: OpenedSet[]): Promise<void>;
+  /** The review sets of due grammar rules, newest first (`REVIEW_SETS_KEPT` at most). */
+  getReviewSets(userId: string): Promise<OpenedSet[]>;
+  setReviewSets(userId: string, sets: OpenedSet[]): Promise<void>;
+  /** «Media for rule review»: the review sets' media are downloaded and kept. */
+  reviewMedia(): boolean;
   now(): number;
   /** Awaited before each request of a walk or of an opened set — its pace (1.8-90). None: no wait. */
   pace?(): Promise<void>;
   /** Awaited before an automatic walk starts: the first screen's reads go first (1.8-90). */
   settle?(): Promise<void>;
 }
+
+/** The two lists of exercise sets kept beside the course windows. */
+type SetList = 'opened' | 'review';
 
 /** Stops the whole walk: without the network every next request would fail the same way. */
 class OfflineAbort extends Error {}
@@ -268,6 +284,8 @@ export class CourseDownloader {
   private unitItemsUser: string | null = null;
   /** Opened sets are kept one after another, so two runners do not overwrite each other's list. */
   private openedQueue: Promise<void> = Promise.resolve();
+  /** When the learner last cleared the media (`clearMedia`); null until read. */
+  private mediaClearedAt: number | null = null;
 
   constructor(private readonly deps: CourseDownloadDeps) {}
 
@@ -322,6 +340,22 @@ export class CourseDownloader {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * Drops what this run of the app remembers of the learner — their courses were erased from the
+   * phone, or another learner's data was opened (platform plan 91, 1.8-167). The next
+   * `loadStatus()` reads the new learner's records. A walk still running checks the user before
+   * it records anything.
+   */
+  forget(): void {
+    this.status = { running: this.running !== null, lastFinishedAt: null, lastFailed: 0 };
+    this.unitProgress.clear();
+    this.pinned = new Set();
+    this.walkedCourses = null;
+    this.unitItems = null;
+    this.unitItemsUser = null;
+    this.listeners.forEach(l => l());
+  }
+
   /** The last walk's account of one unit, or undefined when none walked it since the start. */
   getUnitProgress(unitId: string): UnitProgress | undefined {
     return this.unitProgress.get(unitId);
@@ -364,33 +398,65 @@ export class CourseDownloader {
    * opened. Offline it does nothing (the first request fails); it never throws.
    */
   keepOpened(exerciseIds: readonly string[]): Promise<void> {
+    return this.keepSet('opened', exerciseIds);
+  }
+
+  /**
+   * Keeps a due grammar rule's review set on the phone (platform plan 91, 1.8-169) — every
+   * exercise's screen and key, as `keepOpened` does, in a list of its own (`REVIEW_SETS_KEPT`), so
+   * sets the learner never opened do not use up «opened recently». Its media go by the walk's rule
+   * (Wi-Fi or allowed mobile data, room left) unless «Media for rule review» is off, and every walk
+   * keeps them beside the course windows. Offline it does nothing; it never throws.
+   */
+  keepReviewSet(exerciseIds: readonly string[]): Promise<void> {
+    return this.keepSet('review', exerciseIds);
+  }
+
+  private keepSet(list: SetList, exerciseIds: readonly string[]): Promise<void> {
     const ids = [...new Set(exerciseIds)];
     if (ids.length === 0) return this.openedQueue;
     this.openedQueue = this.openedQueue
-      .then(() => this.keepOpenedNow(ids))
-      .catch(e => console.warn('[CourseDownload] Opened set not kept:', e));
+      .then(() => this.keepSetNow(list, ids))
+      .catch(e => console.warn('[CourseDownload] Set not kept:', e));
     return this.openedQueue;
   }
 
-  private async keepOpenedNow(ids: string[]): Promise<void> {
+  private setList(list: SetList) {
+    return list === 'opened'
+      ? {
+          get: (userId: string) => this.deps.getOpened(userId),
+          put: (userId: string, sets: OpenedSet[]) => this.deps.setOpened(userId, sets),
+          kept: OPENED_SETS_KEPT,
+          media: true,
+        }
+      : {
+          get: (userId: string) => this.deps.getReviewSets(userId),
+          put: (userId: string, sets: OpenedSet[]) => this.deps.setReviewSets(userId, sets),
+          kept: REVIEW_SETS_KEPT,
+          media: this.deps.reviewMedia(),
+        };
+  }
+
+  private async keepSetNow(list: SetList, ids: string[]): Promise<void> {
     const userId = this.deps.getUserId();
     if (!userId) return;
+    const sets = this.setList(list);
     const uiLanguage = this.deps.getUiLanguage();
     const same = (set: OpenedSet) =>
       set.uiLanguage === uiLanguage &&
       set.exerciseIds.length === ids.length &&
       set.exerciseIds.every((id, i) => id === ids[i]);
     const remember = async (set: OpenedSet) => {
-      const others = (await this.deps.getOpened(userId)).filter(s => !same(s));
-      await this.deps.setOpened(userId, [set, ...others].slice(0, OPENED_SETS_KEPT));
+      const others = (await sets.get(userId)).filter(s => !same(s));
+      await sets.put(userId, [set, ...others].slice(0, sets.kept));
     };
 
-    const mediaAllowed = await this.deps.mediaAllowed().catch(() => false);
-    const last = (await this.deps.getOpened(userId)).find(same);
+    const mediaAllowed = sets.media && (await this.deps.mediaAllowed().catch(() => false));
+    const last = (await sets.get(userId)).find(same);
     if (
       last !== undefined &&
       this.deps.now() - last.at < DOWNLOAD_INTERVAL_MS &&
-      (last.mediaDone || !mediaAllowed)
+      ((last.mediaDone && (await this.mediaKeptSince(last.at))) || !mediaAllowed)
     ) {
       // Fetched a moment ago: it only moves to the front of the list.
       await remember(last);
@@ -423,6 +489,28 @@ export class CourseDownloader {
     }
     if (this.deps.getUserId() !== userId) return;
     await remember({ ...set, mediaDone: true });
+  }
+
+  /**
+   * «Clear media» in the offline settings: every medium goes, and the walks and kept sets that
+   * fetched theirs before now no longer count them as on the phone — the next sync fetches them
+   * again (by the usual Wi-Fi / room rules) instead of waiting out `DOWNLOAD_INTERVAL_MS`.
+   * The mark is the phone's, not the learner's: the media are shared by every account on it.
+   */
+  async clearMedia(): Promise<void> {
+    await this.deps.media.clear();
+    const at = this.deps.now();
+    this.mediaClearedAt = at;
+    await this.deps.setRun(MEDIA_CLEARED_KEY, { at, mediaIds: [], mediaDone: false });
+    this.listeners.forEach(l => l());
+  }
+
+  /** Whether media fetched at `at` are still on the phone: no «Clear media» since. */
+  private async mediaKeptSince(at: number): Promise<boolean> {
+    if (this.mediaClearedAt === null) {
+      this.mediaClearedAt = (await this.deps.getRun(MEDIA_CLEARED_KEY))?.at ?? 0;
+    }
+    return at > this.mediaClearedAt;
   }
 
   /** Lets the course go back to the «units ahead» window; the next walk drops what is beyond. */
@@ -500,7 +588,12 @@ export class CourseDownloader {
         const runKey = `${userId}:${container.id}:${langs.ui}:${langs.translation}:${window.map(u => u.id).join(',')}`;
         const last = await this.deps.getRun(runKey);
         const fresh = last !== null && this.deps.now() - last.at < DOWNLOAD_INTERVAL_MS;
-        if (!force && last !== null && fresh && (last.mediaDone || !mediaAllowed)) {
+        if (
+          !force &&
+          last !== null &&
+          fresh &&
+          ((last.mediaDone && (await this.mediaKeptSince(last.at))) || !mediaAllowed)
+        ) {
           last.mediaIds.forEach(id => keep.add(id));
           // Nothing was walked, so there is no account of these units: the status speaks for them.
           for (const unit of window) {
@@ -541,6 +634,10 @@ export class CourseDownloader {
         if (keepComplete) {
           // The sets opened recently stay too, whatever window they lie outside (B3.7).
           for (const set of await this.deps.getOpened(userId)) set.mediaIds.forEach(id => keep.add(id));
+          // And the due rules' review sets, unless their media are switched off (1.8-169).
+          if (this.deps.reviewMedia()) {
+            for (const set of await this.deps.getReviewSets(userId)) set.mediaIds.forEach(id => keep.add(id));
+          }
           await this.deps.media.retainOnly(keep);
         }
         finished = true;
@@ -681,7 +778,9 @@ export class CourseDownloader {
     switch (item.contentType) {
       case 'lesson':
         return kept(
-          await this.fetch(lessonReaderResource(item.contentId, courseId, uiLanguage, containerOf)),
+          await this.fetch(
+            lessonReaderResource(item.contentId, courseId, uiLanguage, translation, containerOf),
+          ),
         );
       case 'grammar_rule':
         return kept(
@@ -774,6 +873,9 @@ function dealsWeakest(key: ExerciseKey): boolean {
   return mpFromPersisted(key.content, key.expectedAnswers).set.sampling === 'weakest';
 }
 
+/** Where the time of the last «Clear media» is kept (one for the phone). */
+const MEDIA_CLEARED_KEY = 'media-cleared';
+
 function finishedKey(userId: string): string {
   return `${userId}:finished`;
 }
@@ -806,6 +908,24 @@ async function afterFirstScreen(): Promise<void> {
   const left = appStartedAt + WALK_START_DELAY_MS - Date.now();
   if (left > 0) await sleep(left);
   await new Promise<void>(resolve => InteractionManager.runAfterInteractions(() => resolve()));
+}
+
+/** A kept list of exercise sets (opened recently, due rules' review), malformed rows left out. */
+async function readSets(key: string): Promise<OpenedSet[]> {
+  try {
+    const raw = await runStorage.getItem(key);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (s): s is OpenedSet =>
+        !!s &&
+        Array.isArray((s as OpenedSet).exerciseIds) &&
+        Array.isArray((s as OpenedSet).mediaIds) &&
+        typeof (s as OpenedSet).uiLanguage === 'string',
+    );
+  } catch {
+    return [];
+  }
 }
 
 export const courseDownloader = new CourseDownloader({
@@ -862,6 +982,7 @@ export const courseDownloader = new CourseDownloader({
   media: {
     download: id => mediaCache.download(id),
     retainOnly: ids => mediaCache.retainOnly(ids),
+    clear: () => mediaCache.clear(),
     sizeOf: ids => mediaCache.bytesOf(ids),
   },
   getPinned: async userId => {
@@ -919,22 +1040,7 @@ export const courseDownloader = new CourseDownloader({
       // Losing it costs one more walk, nothing else.
     }
   },
-  getOpened: async userId => {
-    try {
-      const raw = await runStorage.getItem(`${userId}:opened`);
-      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-      if (!Array.isArray(parsed)) return [];
-      return parsed.filter(
-        (s): s is OpenedSet =>
-          !!s &&
-          Array.isArray((s as OpenedSet).exerciseIds) &&
-          Array.isArray((s as OpenedSet).mediaIds) &&
-          typeof (s as OpenedSet).uiLanguage === 'string',
-      );
-    } catch {
-      return [];
-    }
-  },
+  getOpened: userId => readSets(`${userId}:opened`),
   setOpened: async (userId, sets) => {
     try {
       await runStorage.setItem(`${userId}:opened`, JSON.stringify(sets));
@@ -942,6 +1048,15 @@ export const courseDownloader = new CourseDownloader({
       // Losing it means the next walk may drop the sets' media; their texts stay.
     }
   },
+  getReviewSets: userId => readSets(`${userId}:review-sets`),
+  setReviewSets: async (userId, sets) => {
+    try {
+      await runStorage.setItem(`${userId}:review-sets`, JSON.stringify(sets));
+    } catch {
+      // Losing it means the next walk may drop the sets' media; their texts stay.
+    }
+  },
+  reviewMedia: () => settingsStore.getAll().offlineReviewMedia,
   now: () => Date.now(),
   pace: walkPace,
   settle: afterFirstScreen,

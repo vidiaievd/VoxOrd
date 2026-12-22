@@ -12,16 +12,25 @@ import { calendarDaysUntil, type Translate } from './dayLine';
 /** Block 3: one line per school whose group opened a course the learner has not opened yet. */
 export interface GroupNotice {
   membershipId: string;
+  /** What ✕ remembers — one group of the membership (1.8-168). */
+  dismissKey: string;
+  schoolId: string;
+  groupId: string;
   groupName: string;
   schoolName: string;
   courseId: string;
   courseName: string | null;
 }
 
+/** The key ✕ stores for one group's line; a bare membership id (hidden before 1.8-168) hides them all. */
+export const groupNoticeKey = (membershipId: string, groupId: string) => `${membershipId}:${groupId}`;
+
 /**
- * Per school, the first placed group that opens anything — its main course, else its first
- * material. Gone once the learner has opened that course on this phone (the phone has no
- * progress feed, so «opened» is what it knows) or hid the line.
+ * Per placed group, what it opens — its main course, else its first material: a learner in
+ * several groups of one school hears of each (platform plan 91, 1.8-168; it was the first group
+ * of a school only). Gone once the learner has opened that course on this phone (the phone has no
+ * progress feed, so «opened» is what it knows) or hid the line. Two groups opening one course
+ * make one line.
  */
 export function groupNotices(
   schools: readonly StudentSchool[] | null,
@@ -29,21 +38,25 @@ export function groupNotices(
   dismissedMemberships: ReadonlySet<string>,
 ): GroupNotice[] {
   const notices: GroupNotice[] = [];
+  const announced = new Set<string>();
   for (const school of schools ?? []) {
     if (!isPlaced(school) || dismissedMemberships.has(school.membershipId)) continue;
     for (const group of school.groups) {
       const course = group.mainCourse ?? group.materials[0] ?? null;
-      if (!course) continue;
-      if (!openedCourseIds.has(course.courseId)) {
-        notices.push({
-          membershipId: school.membershipId,
-          groupName: group.groupName ?? '',
-          schoolName: school.schoolName,
-          courseId: course.courseId,
-          courseName: course.courseName,
-        });
-      }
-      break;
+      if (!course || openedCourseIds.has(course.courseId) || announced.has(course.courseId)) continue;
+      const dismissKey = groupNoticeKey(school.membershipId, group.groupId);
+      if (dismissedMemberships.has(dismissKey)) continue;
+      announced.add(course.courseId);
+      notices.push({
+        membershipId: school.membershipId,
+        dismissKey,
+        schoolId: school.schoolId,
+        groupId: group.groupId,
+        groupName: group.groupName ?? '',
+        schoolName: school.schoolName,
+        courseId: course.courseId,
+        courseName: course.courseName,
+      });
     }
   }
   return notices;

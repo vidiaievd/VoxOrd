@@ -22,7 +22,7 @@ export function SpellingExercise({ deck, onBack, onSessionDone }: SpellingExerci
   return (
     <ModeShell title={t('modes.spelling')} counter={mode.counter} empty={mode.empty} onBack={onBack}>
       <SpellingPhase
-        deckId={deck.id}
+        scope={deck.id}
         languageCode={deck.languageCode}
         tracking={tracking}
         onDone={mode.onDone}

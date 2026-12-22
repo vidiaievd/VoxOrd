@@ -84,7 +84,7 @@ export function DeepSessionScreen({ deck, onBack, onSessionDone }: DeepSessionSc
     isLoading || state.phase === 'complete' || state.wordsForPhase.length === 0;
 
   const phaseProps = (mode: 'listening' | 'quiz' | 'spelling') => ({
-    deckId: deck.id,
+    scope: deck.id,
     languageCode: deck.languageCode,
     wordIds,
     tracking: personal.trackingFor(mode),

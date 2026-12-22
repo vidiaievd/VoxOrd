@@ -417,3 +417,24 @@ describe('asksBeforeLeaving', () => {
     expect(asksBeforeLeaving('complete')).toBe(false);
   });
 });
+
+describe('SKIP — offline, an item the phone cannot work (plan 91, 1.8-170)', () => {
+  it('passes the loading item by and loads the next', () => {
+    const s = runnerReducer(initRunnerState(['a', 'b']), { type: 'SKIP' });
+    expect(s.idx).toBe(1);
+    expect(s.phase).toBe('loading');
+    expect(s.skipped).toEqual(['a']);
+  });
+
+  it('closes the set on the last item, keeping the results', () => {
+    const s = runnerReducer(initRunnerState(['a'], 0), { type: 'SKIP' });
+    expect(s.phase).toBe('complete');
+    expect(s.skipped).toEqual(['a']);
+    expect(s.results).toEqual([]);
+  });
+
+  it('is ignored once the item has opened', () => {
+    const open = { ...initRunnerState(['a', 'b']), phase: 'answering' as const };
+    expect(runnerReducer(open, { type: 'SKIP' })).toBe(open);
+  });
+});

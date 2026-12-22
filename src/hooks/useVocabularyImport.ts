@@ -6,7 +6,7 @@ import {
   vocabularyImportRepository,
   type ImportResult,
 } from '../repositories/VocabularyImportRepository';
-import { useUiLanguage } from '../i18n';
+import { useTranslationLanguage } from './useAccountPrefs';
 
 export interface VocabularyImportState {
   /** Null until the local lookup finishes; true when this list is already a deck. */
@@ -23,7 +23,9 @@ export interface VocabularyImportState {
  * CEFR level — absent from the reader payload) is read here, from the server or the phone.
  */
 export function useVocabularyImport(listId: string): VocabularyImportState {
-  const uiLanguage = useUiLanguage();
+  // The reader is read in the word-translation language (`useVocabularyList`); the rows
+  // must be labelled with it, not with the interface's (1.8-174).
+  const translationLanguage = useTranslationLanguage();
   const [alreadyImported, setAlreadyImported] = useState<boolean | null>(null);
   const [status, setStatus] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -59,7 +61,7 @@ export function useVocabularyImport(listId: string): VocabularyImportState {
       try {
         // Offline the kept copy or the deck answers (platform plan 91, 1.8-158).
         const list = await loadListSummary(listId);
-        const plan = buildImportPlan(list, reader, uiLanguage);
+        const plan = buildImportPlan(list, reader, translationLanguage);
         const importResult = await vocabularyImportRepository.importList(plan, {
           coursesGroupTitle,
         });
@@ -73,7 +75,7 @@ export function useVocabularyImport(listId: string): VocabularyImportState {
         setStatus('error');
       }
     },
-    [listId, uiLanguage],
+    [listId, translationLanguage],
   );
 
   return { alreadyImported, status, result, error, run };

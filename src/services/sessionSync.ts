@@ -1,5 +1,4 @@
 import { AppState } from 'react-native';
-import NetInfo from '@react-native-community/netinfo';
 import { authService } from '../api/auth';
 import { authStore, type AuthState } from '../store/authStore';
 import { reviewQueueStore } from '../store/reviewQueueStore';
@@ -11,6 +10,7 @@ import { notificationsStore } from '../store/notificationsStore';
 import { accountPrefsStore } from '../store/accountPrefsStore';
 import { vocabularyReplica } from './vocabularyReplica';
 import { courseDownloader } from './courseDownload';
+import { connectivity } from './connectivity';
 
 /**
  * What the coordinator needs from the outside world — the device, the session and the
@@ -237,8 +237,12 @@ export class SessionSync {
 }
 
 export const sessionSync = new SessionSync({
+  // The server answering again (the probe of `/health` or any request) is what reconnects —
+  // not the link alone: mobile data can be up with no route to the server.
   onNetworkChange: listener =>
-    NetInfo.addEventListener(state => listener(state.isConnected === true)),
+    connectivity.subscribe(state => {
+      if (state !== 'unknown') listener(state === 'online');
+    }),
   onForeground: listener => {
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') listener();

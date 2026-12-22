@@ -53,7 +53,7 @@ function render(languageCode: string | undefined) {
     tree = renderer.create(
       <ThemeProvider>
         <SpellingPhase
-          deckId={1}
+          scope={1}
           languageCode={languageCode as string}
           wordIds={[1]}
           tracking={{ onAnswer: jest.fn() }}

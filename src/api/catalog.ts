@@ -58,6 +58,11 @@ export async function getCatalogCourse(containerId: string): Promise<CatalogCour
  * Self-study enrolment. learning-service lets a learner in on their own only to a
  * `public_free` course (a 403 otherwise) and answers 409 when they already hold it.
  */
-export async function enrollInCourse(containerId: string): Promise<Enrollment> {
-  return apiClient.post<Enrollment>(ENROLLMENTS_PATH, { containerId });
+/**
+ * Enrols the learner. `schoolId` — the school whose course it is (a group's course, tier
+ * `FREE_WITHIN_SCHOOL`): without it the server refuses one with 403 (platform plan 91, 1.8-168);
+ * on a public course the server ignores it.
+ */
+export async function enrollInCourse(containerId: string, schoolId?: string): Promise<Enrollment> {
+  return apiClient.post<Enrollment>(ENROLLMENTS_PATH, schoolId ? { containerId, schoolId } : { containerId });
 }

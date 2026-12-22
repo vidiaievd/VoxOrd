@@ -1,4 +1,7 @@
 import { getDatabase } from '../db/database';
+import { translationJoin } from '../db/translationSql';
+import { scopeDecksJoin, scopeWordsJoin, type DrillScope } from './drillScope';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
 import { TABLE } from '../db/types';
 import { ListeningQuestion } from '../hooks/useListening';
 
@@ -49,8 +52,8 @@ function pickOptions(
 
 class ListeningRepository {
   async getQuestionsForDeck(
-    deckId: number,
-    uiLang: string = 'ru',
+    scope: DrillScope,
+    translationLang: string = currentTranslationLanguage(),
     overrideWordIds?: number[],
   ): Promise<ListeningQuestion[]> {
     const db = getDatabase();
@@ -67,6 +70,7 @@ class ListeningRepository {
 
     const limit = overrideWordIds?.length ?? QUESTION_COUNT;
 
+    const drilled = scopeWordsJoin(scope);
     const poolResult = await db.execute(
       `SELECT DISTINCT
          w.id     AS wordId,
@@ -74,15 +78,15 @@ class ListeningRepository {
          t.translation,
          COALESCE(wms.strength, -1.0) AS strength
        FROM ${TABLE.WORDS}        w
-       JOIN ${TABLE.DECK_WORDS}   dw  ON dw.wordId = w.id AND dw.deckId = ?
-       JOIN ${TABLE.TRANSLATIONS} t   ON t.wordId  = w.id AND t.languageCode = ?
+       ${drilled.sql}
+       ${translationJoin()}
        LEFT JOIN word_mode_strength wms
-         ON wms.wordId = w.id AND wms.deckId = ? AND wms.exerciseType = 'listening'
+         ON wms.wordId = w.id AND wms.deckId = dw.deckId AND wms.exerciseType = 'listening'
        WHERE 1 = 1
        ${wordFilter}
        ORDER BY strength ASC, RANDOM()
        LIMIT ?;`,
-      [deckId, uiLang, deckId, limit],
+      [...drilled.params, translationLang, limit],
     );
 
     const pool = (poolResult.rows ?? []).map(row => ({
@@ -93,14 +97,14 @@ class ListeningRepository {
 
     if (pool.length === 0) return [];
 
-    // Distractors come from the deck first, so the options stay topical. A deck
+    // Distractors come from the scope's decks first, so the options stay topical. A deck
     // too small to fill four options used to bail out with an empty question
     // list — the exercise then opened and closed instantly, with nothing telling
     // the user a phase had been skipped. Two-word personal sets became a routine
     // case once Deep Session started running on them, so the rest of the user's
     // dictionary now tops the deck up instead.
     const deckPool = overrideWordIds
-      ? await this.loadDistractorPool(deckId, uiLang)
+      ? await this.loadDistractorPool(scope, translationLang)
       : pool;
 
     const distractorPool =
@@ -109,7 +113,7 @@ class ListeningRepository {
         : [
             ...deckPool,
             ...(await this.loadGlobalDistractors(
-              uiLang,
+              translationLang,
               deckPool.map(p => p.wordId),
             )),
           ];
@@ -135,20 +139,22 @@ class ListeningRepository {
   }
 
   private async loadDistractorPool(
-    deckId: number,
-    uiLang: string,
+    scope: DrillScope,
+    translationLang: string,
   ): Promise<PoolEntry[]> {
     const db = getDatabase();
+
+    const decks = scopeDecksJoin(scope);
 
     const result = await db.execute(
       `SELECT DISTINCT
          w.id          AS wordId,
          t.translation
        FROM ${TABLE.WORDS}        w
-       JOIN ${TABLE.DECK_WORDS}   dw ON dw.wordId = w.id AND dw.deckId = ?
-       JOIN ${TABLE.TRANSLATIONS} t  ON t.wordId  = w.id AND t.languageCode = ?
+       ${decks.sql}
+       ${translationJoin()}
        ORDER BY RANDOM();`,
-      [deckId, uiLang],
+      [...decks.params, translationLang],
     );
 
     return (result.rows ?? []).map(row => ({
@@ -163,7 +169,7 @@ class ListeningRepository {
    * set would, which is the price of the exercise running at all.
    */
   private async loadGlobalDistractors(
-    uiLang: string,
+    translationLang: string,
     excludeWordIds: number[],
   ): Promise<PoolEntry[]> {
     const db = getDatabase();
@@ -178,12 +184,12 @@ class ListeningRepository {
          w.id          AS wordId,
          t.translation
        FROM ${TABLE.WORDS}        w
-       JOIN ${TABLE.TRANSLATIONS} t ON t.wordId = w.id AND t.languageCode = ?
+       ${translationJoin()}
        WHERE 1 = 1
        ${exclusion}
        ORDER BY RANDOM()
        LIMIT ?;`,
-      [uiLang, GLOBAL_DISTRACTOR_LIMIT],
+      [translationLang, GLOBAL_DISTRACTOR_LIMIT],
     );
 
     return (result.rows ?? []).map(row => ({

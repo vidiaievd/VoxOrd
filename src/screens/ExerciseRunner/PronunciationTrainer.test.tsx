@@ -28,7 +28,7 @@ jest.mock('../../api/media', () => ({
 }));
 jest.mock('../../api/exercises', () => ({ isLocalAttempt: (id: string) => id.startsWith('local-') }));
 let mockConnected: boolean | null = true;
-jest.mock('@react-native-community/netinfo', () => ({ useNetInfo: () => ({ isConnected: mockConnected }) }));
+jest.mock('../../hooks/useConnectivity', () => ({ useConnectivity: () => (mockConnected ? 'online' : 'offline') }));
 jest.mock('react-native-sound', () => {
   function Sound() {}
   Sound.setCategory = () => undefined;

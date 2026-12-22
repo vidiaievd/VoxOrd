@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { lessonReaderResource, type LessonReaderData } from '../lib/courseResources';
 import { useUiLanguage } from '../i18n';
+import { useTranslationLanguage } from './useAccountPrefs';
 import { useSwrResource } from './useSwrResource';
 
 export type { LessonReaderData };
@@ -16,8 +17,9 @@ export interface LessonReaderState {
 
 /**
  * Resolves the course's CEFR level (from its container) alongside the app's
- * UI language as the student's native language, then fetches the reader
- * content for that (lesson, level, language) combination — mirrors what the
+ * UI language as the student's native language and the word-translation
+ * language for the glossary, then fetches the reader content for that
+ * (lesson, level, languages) combination — mirrors what the
  * web reader gets from a student profile, without adding a profile-service
  * dependency mobile doesn't have yet.
  *
@@ -30,9 +32,10 @@ export interface LessonReaderState {
  */
 export function useLessonReader(lessonId: string, courseId: string): LessonReaderState {
   const uiLanguage = useUiLanguage();
+  const translationLanguage = useTranslationLanguage();
   const resource = useMemo(
-    () => lessonReaderResource(lessonId, courseId, uiLanguage),
-    [lessonId, courseId, uiLanguage],
+    () => lessonReaderResource(lessonId, courseId, uiLanguage, translationLanguage),
+    [lessonId, courseId, uiLanguage, translationLanguage],
   );
   const { status, data, error, stale, refresh } = useSwrResource<LessonReaderData>(
     resource.key,

@@ -44,6 +44,7 @@ import {
   type CourseRun,
   MIN_FREE_BYTES,
   OPENED_SETS_KEPT,
+  REVIEW_SETS_KEPT,
   type OpenedSet,
 } from './courseDownload';
 
@@ -68,10 +69,12 @@ function makeDeps(overrides: Partial<CourseDownloadDeps> = {}) {
   const imported: string[] = [];
   const downloaded: string[] = [];
   const retained: Set<string>[] = [];
+  const cleared: number[] = [];
   let now = 1_000_000;
   let pinned: string[] = [];
   let unitItems: Record<string, string[]> = {};
   let opened: OpenedSet[] = [];
+  let reviewSets: OpenedSet[] = [];
   const deps: CourseDownloadDeps = {
     getUserId: () => 'user-1',
     getUiLanguage: () => 'ru',
@@ -104,6 +107,9 @@ function makeDeps(overrides: Partial<CourseDownloadDeps> = {}) {
       retainOnly: async ids => {
         retained.push(ids);
       },
+      clear: async () => {
+        cleared.push(now);
+      },
     },
     getRun: async key => runs.get(key) ?? null,
     setRun: async (key, run) => {
@@ -113,6 +119,11 @@ function makeDeps(overrides: Partial<CourseDownloadDeps> = {}) {
     setOpened: async (_user, sets) => {
       opened = sets;
     },
+    getReviewSets: async () => reviewSets.map(set => ({ ...set })),
+    setReviewSets: async (_user, sets) => {
+      reviewSets = sets;
+    },
+    reviewMedia: () => true,
     now: () => now,
     ...overrides,
   };
@@ -123,7 +134,9 @@ function makeDeps(overrides: Partial<CourseDownloadDeps> = {}) {
     imported,
     downloaded,
     retained,
+    cleared,
     opened: () => opened,
+    reviewSets: () => reviewSets,
     advance: (ms: number) => (now += ms),
   };
 }
@@ -463,6 +476,26 @@ describe('CourseDownloader', () => {
       expect([...retained[0]]).toContain(LATER);
     });
 
+    it('forgets the learner whose data left the phone (platform plan 91, 1.8-167)', async () => {
+      const { deps } = makeDeps();
+      const downloader = new CourseDownloader(deps);
+      await downloader.downloadCourse('course-1');
+      await downloader.run(true);
+      expect(downloader.getStatus().lastFinishedAt).not.toBeNull();
+      expect(downloader.courseWalked('course-1')).toBe(true);
+      const listener = jest.fn();
+      downloader.subscribe(listener);
+
+      downloader.forget();
+
+      expect(downloader.isPinned('course-1')).toBe(false);
+      expect(downloader.getStatus().lastFinishedAt).toBeNull();
+      expect(downloader.getUnitProgress('unit-1')).toBeUndefined();
+      expect(downloader.courseWalked('course-1')).toBeNull();
+      expect(downloader.walkedItems('unit-1')).toBeUndefined();
+      expect(listener).toHaveBeenCalled();
+    });
+
     it('walks only the named course and prunes nothing', async () => {
       const { deps, stored, retained } = makeDeps({
         getMyCourses: async () => [{ container: { id: 'course-1' } }, { container: { id: 'course-2' } }] as never[],
@@ -608,6 +641,168 @@ describe('CourseDownloader.keepOpened (offline plan, B3.7)', () => {
 
     expect(mockApi.exercise).not.toHaveBeenCalled();
     expect(opened()).toEqual([]);
+  });
+});
+
+describe('CourseDownloader.keepReviewSet (platform plan 91, 1.8-169)', () => {
+  const clipOf = (id: string) => `d0000000-0000-4000-8000-${id.replace(/\D/g, '').padStart(12, '0')}`;
+
+  beforeEach(() => {
+    mockApi.exercise.mockImplementation(async (id: string) => ({
+      id,
+      templateCode: 'short_answer',
+      content: { audio: { assetId: clipOf(id) } },
+    }));
+    mockApi.answers.mockImplementation(async (id: string) => ({
+      templateCode: 'short_answer',
+      content: {},
+      expectedAnswers: { [id]: 'svar' },
+      answerCheckSettings: {},
+      instructions: null,
+    }));
+  });
+
+  it('keeps the texts, keys and media of a rule\'s set in its own list, not in «opened recently»', async () => {
+    const { deps, stored, downloaded, opened, reviewSets } = makeDeps();
+    await new CourseDownloader(deps).keepReviewSet(['ex-5', 'ex-6']);
+
+    expect(stored.has('exercise-display:ex-5:ru')).toBe(true);
+    expect(stored.get(exerciseKeyCacheKey('ex-6'))).toMatchObject({ expectedAnswers: { 'ex-6': 'svar' } });
+    expect(downloaded.sort()).toEqual([clipOf('ex-5'), clipOf('ex-6')].sort());
+    expect(opened()).toEqual([]);
+    expect(reviewSets()).toEqual([expect.objectContaining({ exerciseIds: ['ex-5', 'ex-6'], mediaDone: true })]);
+  });
+
+  it('leaves media for Wi-Fi and on a nearly full phone, as the units do', async () => {
+    const wifi = makeDeps({ mediaAllowed: async () => false });
+    await new CourseDownloader(wifi.deps).keepReviewSet(['ex-5']);
+    expect(wifi.downloaded).toEqual([]);
+    expect(wifi.reviewSets()[0]).toMatchObject({ mediaIds: [clipOf('ex-5')], mediaDone: false });
+
+    const full = makeDeps({ freeBytes: async () => MIN_FREE_BYTES - 1 });
+    await new CourseDownloader(full.deps).keepReviewSet(['ex-5']);
+    expect(full.downloaded).toEqual([]);
+  });
+
+  it('a walk keeps the sets\' media beside the windows; the fourth set pushes out the first', async () => {
+    const { deps, retained, reviewSets } = makeDeps();
+    const downloader = new CourseDownloader(deps);
+    await downloader.keepReviewSet(['ex-51']);
+    await downloader.keepReviewSet(['ex-52']);
+    await downloader.keepReviewSet(['ex-53']);
+    await downloader.keepReviewSet(['ex-54']);
+    expect(REVIEW_SETS_KEPT).toBe(3);
+    expect(reviewSets().map(s => s.exerciseIds[0])).toEqual(['ex-54', 'ex-53', 'ex-52']);
+    await downloader.run(true);
+    const last = retained[retained.length - 1];
+    expect(last.has(clipOf('ex-51'))).toBe(false);
+    expect(last.has(clipOf('ex-52'))).toBe(true);
+    expect(last.has(clipOf('ex-54'))).toBe(true);
+    expect(last.has(NARRATION)).toBe(true);
+  });
+
+  it('with «Media for rule review» off, downloads none and a walk lets them go', async () => {
+    let on = true;
+    const { deps, downloaded, retained } = makeDeps({ reviewMedia: () => on });
+    const downloader = new CourseDownloader(deps);
+    await downloader.keepReviewSet(['ex-5']);
+    expect(downloaded).toEqual([clipOf('ex-5')]);
+
+    on = false;
+    downloaded.length = 0;
+    await downloader.keepReviewSet(['ex-6']);
+    expect(downloaded).toEqual([]);
+    await downloader.run(true);
+    const last = retained[retained.length - 1];
+    expect(last.has(clipOf('ex-5'))).toBe(false);
+    expect(last.has(clipOf('ex-6'))).toBe(false);
+  });
+
+  it('switched back on, a set kept without media fetches them the next time', async () => {
+    let on = false;
+    const { deps, downloaded } = makeDeps({ reviewMedia: () => on });
+    const downloader = new CourseDownloader(deps);
+    await downloader.keepReviewSet(['ex-5']);
+    expect(downloaded).toEqual([]);
+    on = true;
+    await downloader.keepReviewSet(['ex-5']);
+    expect(downloaded).toEqual([clipOf('ex-5')]);
+  });
+
+  it('does nothing offline and does not throw', async () => {
+    mockApi.exercise.mockRejectedValue(offline());
+    const { deps, reviewSets, downloaded } = makeDeps();
+    await expect(new CourseDownloader(deps).keepReviewSet(['ex-5'])).resolves.toBeUndefined();
+    expect(reviewSets()).toEqual([]);
+    expect(downloaded).toEqual([]);
+  });
+});
+
+describe('CourseDownloader.clearMedia (platform plan 91, 1.8-171)', () => {
+  it('a walk soon after «Clear media» fetches the media again instead of waiting out the interval', async () => {
+    const { deps, downloaded, cleared, advance } = makeDeps();
+    const downloader = new CourseDownloader(deps);
+    await downloader.run();
+    expect(downloaded).toContain(NARRATION);
+
+    // Fresh: an ordinary walk fetches nothing.
+    advance(60_000);
+    downloaded.length = 0;
+    await downloader.run();
+    expect(downloaded).toEqual([]);
+
+    advance(60_000);
+    await downloader.clearMedia();
+    expect(cleared).toHaveLength(1);
+    advance(60_000);
+    await downloader.run();
+    expect(downloaded).toContain(NARRATION);
+
+    // Once fetched again, fresh as before.
+    advance(60_000);
+    downloaded.length = 0;
+    await downloader.run();
+    expect(downloaded).toEqual([]);
+  });
+
+  it('kept sets fetch their media again too, and the mark survives a restart', async () => {
+    mockApi.exercise.mockImplementation(async (id: string) => ({
+      id,
+      templateCode: 'short_answer',
+      content: { audio: { assetId: CLIP } },
+    }));
+    mockApi.answers.mockResolvedValue({
+      templateCode: 'short_answer',
+      content: {},
+      expectedAnswers: {},
+      answerCheckSettings: {},
+      instructions: null,
+    });
+    const { deps, downloaded, advance } = makeDeps();
+    const first = new CourseDownloader(deps);
+    await first.keepOpened(['ex-7']);
+    await first.keepReviewSet(['ex-5']);
+    advance(60_000);
+    await first.clearMedia();
+    advance(60_000);
+    downloaded.length = 0;
+
+    // A new downloader (the app restarted) reads when the media were cleared.
+    const again = new CourseDownloader(deps);
+    await again.keepOpened(['ex-7']);
+    await again.keepReviewSet(['ex-5']);
+    expect(downloaded.filter(id => id === CLIP)).toHaveLength(2);
+  });
+
+  it('without media allowed, a cleared set is not fetched again for its texts', async () => {
+    const { deps, advance } = makeDeps({ mediaAllowed: async () => false });
+    const downloader = new CourseDownloader(deps);
+    await downloader.keepOpened(['ex-7']);
+    await downloader.clearMedia();
+    advance(60_000);
+    mockApi.exercise.mockClear();
+    await downloader.keepOpened(['ex-7']);
+    expect(mockApi.exercise).not.toHaveBeenCalled();
   });
 });
 

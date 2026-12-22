@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { leaveGroup } from '../../api/account';
@@ -10,7 +10,9 @@ import {
   SubScreenHero,
 } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
+import { useMyCourses } from '../../hooks/useMyCourses';
 import { useNextClass } from '../../hooks/useNextClass';
+import { ensureSchoolEnrollment } from '../../lib/schoolCourse';
 import { useSchools } from '../../hooks/useSchools';
 import { useTranslation } from '../../i18n';
 import { useModal } from '../../providers/ModalProvider';
@@ -50,6 +52,25 @@ export function SchoolScreen({
   const { nextClass } = useNextClass(school ? [school] : null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const myCourses = useMyCourses();
+  const opening = useRef(false);
+
+  // A group's course opens under the learner's enrolment in it, made under this school when
+  // there is none (1.8-168).
+  const openCourse = useCallback(
+    async (courseId: string) => {
+      if (!school || opening.current) return;
+      opening.current = true;
+      try {
+        const outcome = await ensureSchoolEnrollment(courseId, school.schoolId);
+        if (outcome === 'enrolled') await myCourses.refresh().catch(() => undefined);
+      } finally {
+        opening.current = false;
+      }
+      onOpenCourse(courseId);
+    },
+    [school, myCourses, onOpenCourse],
+  );
 
   const leave = useCallback(async () => {
     if (!user || !school || !group) return;
@@ -163,7 +184,7 @@ export function SchoolScreen({
                 type="navigate"
                 icon="GraduationCap"
                 label={c.title}
-                onPress={() => onOpenCourse(c.courseId)}
+                onPress={() => void openCourse(c.courseId)}
               />
             ))}
           </SettingsGroup>

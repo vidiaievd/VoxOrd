@@ -22,7 +22,7 @@ export function ListeningExercise({ deck, onBack, onSessionDone }: ListeningExer
   return (
     <ModeShell title={t('modes.listening')} counter={mode.counter} empty={mode.empty} onBack={onBack}>
       <ListeningPhase
-        deckId={deck.id}
+        scope={deck.id}
         languageCode={deck.languageCode}
         tracking={tracking}
         onDone={mode.onDone}

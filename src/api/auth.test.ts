@@ -752,4 +752,125 @@ describe('authService', () => {
       expect(authStore.getState().endedSession).toBeNull();
     });
   });
+
+  describe('the learner\'s data on the phone (platform plan 91, 1.8-167)', () => {
+    /** A stand-in for `accountData` that notes each call and the session state at that moment. */
+    function trackAccountData() {
+      const calls: string[] = [];
+      const port = {
+        activate: jest.fn(async (userId: string, reason: string) => {
+          calls.push(`activate ${userId} ${reason} while ${authStore.getState().status}`);
+        }),
+        erase: jest.fn(async (userId: string) => {
+          calls.push(`erase ${userId} while ${authStore.getState().status}`);
+        }),
+      };
+      authService.setAccountData(port);
+      return { calls, port };
+    }
+
+    afterEach(() => {
+      authService.setAccountData({ activate: async () => undefined, erase: async () => undefined });
+    });
+
+    it('opens the learner\'s data before a password sign-in shows the app', async () => {
+      const { calls } = trackAccountData();
+      globalThis.fetch = routeFetch({
+        '/auth/login': () => jsonResponse(200, tokensResponse()),
+      }) as unknown as typeof fetch;
+
+      await authService.login('a@b.c', 'pw');
+
+      expect(calls).toEqual(['activate user-1 signIn while restoring']);
+      expect(authStore.getState().status).toBe('signedIn');
+    });
+
+    it('opens the learner\'s data before the code from the letter shows the app', async () => {
+      const { calls } = trackAccountData();
+      globalThis.fetch = routeFetch({
+        '/auth/email/verify/code': () => jsonResponse(200, tokensResponse()),
+      }) as unknown as typeof fetch;
+
+      await authService.verifyEmailCode('a@b.c', '123456');
+
+      expect(calls).toEqual(['activate user-1 signIn while restoring']);
+    });
+
+    it('opens the stored learner\'s data before a cold start shows the app offline', async () => {
+      const { calls } = trackAccountData();
+      Keychain.__setStored({ username: 'platform', password: 'stored-refresh' });
+      storeSessionUser();
+      globalThis.fetch = networkDown();
+
+      await authService.restore();
+
+      expect(calls[0]).toBe('activate user-1 stored while restoring');
+      expect(authStore.getState()).toMatchObject({ status: 'signedIn', offline: true });
+    });
+
+    it('opens the data of a stored session that kept no user once the refresh names them', async () => {
+      const { calls } = trackAccountData();
+      Keychain.__setStored({ username: 'platform', password: 'stored-refresh' });
+      globalThis.fetch = routeFetch({
+        '/auth/refresh': () => jsonResponse(200, tokensResponse()),
+      }) as unknown as typeof fetch;
+
+      await authService.restore();
+
+      expect(calls).toEqual(['activate user-1 stored while restoring']);
+      expect(authStore.getState().status).toBe('signedIn');
+    });
+
+    it('keeps the token when the data cannot be opened — that says nothing about the session', async () => {
+      const { port } = trackAccountData();
+      port.activate.mockRejectedValueOnce(new Error('disk full'));
+      Keychain.__setStored({ username: 'platform', password: 'stored-refresh' });
+      globalThis.fetch = routeFetch({
+        '/auth/refresh': () => jsonResponse(200, tokensResponse()),
+      }) as unknown as typeof fetch;
+
+      await expect(authService.restore()).rejects.toThrow('disk full');
+
+      expect(Keychain.resetGenericPassword).not.toHaveBeenCalled();
+      expect(authStore.getState().status).not.toBe('signedIn');
+    });
+
+    it('erases the learner\'s data on sign-out, once the app has left their screens', async () => {
+      const { calls } = trackAccountData();
+      authStore.setSignedIn(STORED_USER);
+      globalThis.fetch = routeFetch({
+        '/auth/logout': () => jsonResponse(204, {}),
+      }) as unknown as typeof fetch;
+
+      await authService.logout();
+
+      expect(calls).toEqual(['erase user-1 while signedOut']);
+    });
+
+    it('signs out even when the data cannot be erased', async () => {
+      const { port } = trackAccountData();
+      port.erase.mockRejectedValueOnce(new Error('busy'));
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      authStore.setSignedIn(STORED_USER);
+      globalThis.fetch = networkDown();
+
+      await authService.logout();
+
+      expect(authStore.getState().status).toBe('signedOut');
+    });
+
+    it('keeps the data of a session the server ended — the same learner usually signs back in', async () => {
+      const { port } = trackAccountData();
+      Keychain.__setStored({ username: 'platform', password: 'revoked-refresh' });
+      authStore.setSignedIn(STORED_USER);
+      globalThis.fetch = routeFetch({
+        '/auth/refresh': () => jsonResponse(401, {}),
+        '/api/v1/enrollments': () => jsonResponse(401, {}),
+      }) as unknown as typeof fetch;
+
+      await expect(apiClient.get('/api/v1/enrollments')).rejects.toMatchObject({ status: 401 });
+
+      expect(port.erase).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -61,27 +61,38 @@ export function useListMyWords(
     if (!targetLanguage) return;
     let cancelled = false;
     // Offline the phone's copy answers, and words of this list added offline are marked too
-    // (1.8-158) — before, every bookmark read empty without a connection.
-    Promise.all([
-      listMyWordsOrCopy({ translationLanguage, targetLanguage }).catch(() => null),
-      wordCaptureQueueStore.queuedWords().catch(() => []),
-    ])
-      .then(([read, queued]) => {
+    // (1.8-158) — before, every bookmark read empty without a connection. The queue is the
+    // phone's own and marks its words at once: waiting for the server's list with it showed «0 in
+    // My words» for a word just queued until the request gave up (1.8-164).
+    const mine = new Set(items.map(i => i.itemId));
+    wordCaptureQueueStore
+      .queuedWords()
+      .catch(() => [])
+      .then(queued => {
         if (cancelled) return;
-        const mine = new Set(items.map(i => i.itemId));
         setEntries(prev => {
-          const next: Entries = new Map(prev);
-          for (const word of read?.words ?? []) {
-            if (mine.has(word.vocabularyItemId)) next.set(word.vocabularyItemId, word);
-          }
+          let next: Entries | null = null;
           for (const word of queued) {
             const id = word.vocabularyItemId;
-            if (id && mine.has(id) && !next.has(id)) next.set(id, null);
+            if (!id || !mine.has(id) || prev.has(id)) continue;
+            next ??= new Map(prev);
+            next.set(id, null);
+          }
+          return next ?? prev;
+        });
+      });
+    listMyWordsOrCopy({ translationLanguage, targetLanguage })
+      .catch(() => null)
+      .then(read => {
+        if (cancelled || !read) return;
+        setEntries(prev => {
+          const next: Entries = new Map(prev);
+          for (const word of read.words) {
+            if (mine.has(word.vocabularyItemId)) next.set(word.vocabularyItemId, word);
           }
           return next;
         });
-      })
-      .catch(() => undefined);
+      });
     return () => {
       cancelled = true;
     };

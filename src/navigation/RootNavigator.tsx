@@ -53,7 +53,7 @@ import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { useOnboardingGate } from '../hooks/useOnboardingGate';
 import { OfflineSessionBanner } from '../components/OfflineSessionBanner';
 import { useAuth } from '../hooks/useAuth';
-import { setLastCourseId } from '../store/lastCourseStore';
+import { rememberOpenedCourse } from './rememberOpenedCourse';
 import { useDueCount } from '../hooks/useDueCount';
 import { useKeepUnreadFresh, useUnreadCount } from '../hooks/useUnreadCount';
 import { setCurrentScreen } from '../lib/crashReport';
@@ -100,7 +100,10 @@ function Navigator() {
   // another tab lit.
   const activeTab = tabOf(screen);
 
-  const navigateTo = useCallback((s: Screen) => setScreen(s), []);
+  const navigateTo = useCallback((s: Screen) => {
+    rememberOpenedCourse(s);
+    setScreen(s);
+  }, []);
 
   /*
     A number per arrival, for a screen that must start afresh even when the screen before it
@@ -164,10 +167,9 @@ function Navigator() {
     setScreen({ name: 'ModeSelector', deck });
   }, []);
 
-  /** Open a course, and remember it as the one Today's «Continue» picks up. */
+  /** Open a course — `navigateTo` remembers it. */
   const openCourse = useCallback(
     (courseId: string) => {
-      setLastCourseId(courseId);
       goTo({ name: 'CourseHome', courseId });
     },
     [goTo],
@@ -217,6 +219,9 @@ function Navigator() {
           break;
         case 'deep':
           navigateTo({ name: 'DeepSession', deck });
+          break;
+        case 'review':
+          navigateTo({ name: 'ReviewSession', deck });
           break;
         default:
           console.warn('[Nav] unknown mode:', modeId);
@@ -423,11 +428,16 @@ function Navigator() {
 
       case 'ReviewSession':
         return (
-          <ReviewSessionScreen onBack={goBack} />
+          <ReviewSessionScreen deck={screen.deck} onBack={goBack} />
         );
 
       case 'MyWords':
-        return <MyWordsScreen onBack={goBack} />;
+        return (
+          <MyWordsScreen
+            onBack={goBack}
+            onOpenDeck={deck => navigateTo({ name: 'ModeSelector', deck })}
+          />
+        );
 
       case 'VocabularyList':
         return (
@@ -544,7 +554,9 @@ function Navigator() {
             onOpenSettings={() => navigateTo({ name: 'Settings' })}
             onOpenAccount={() => navigateTo({ name: 'Account' })}
             onOpenSubscription={() => navigateTo({ name: 'Subscription' })}
-            onOpenSchool={schoolId => navigateTo({ name: 'School', schoolId })}
+            onOpenSchool={(schoolId, groupId) =>
+              navigateTo({ name: 'School', schoolId, ...(groupId ? { groupId } : {}) })
+            }
           />
         );
 

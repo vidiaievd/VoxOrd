@@ -22,7 +22,7 @@ export function QuizExercise({ deck, onBack, onSessionDone }: QuizExerciseProps)
   return (
     <ModeShell title={t('modes.quiz')} counter={mode.counter} empty={mode.empty} onBack={onBack}>
       <QuizPhase
-        deckId={deck.id}
+        scope={deck.id}
         languageCode={deck.languageCode}
         tracking={tracking}
         onDone={mode.onDone}

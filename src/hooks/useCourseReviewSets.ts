@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isNetworkError } from '../api/isNetworkError';
-import {
-  loadCourseReviewSets,
-  type CourseReviewOverview,
-  type DeckReviewSet,
-} from '../lib/courseReviewLoader';
-import { deckRepository, type Deck } from '../repositories/DeckRepository';
-import { useSettings } from './useSettings';
+import { loadCourseReviewSets, type CourseReviewOverview } from '../lib/courseReviewLoader';
+import { useTranslationLanguage } from './useAccountPrefs';
+import { importVocabularyListById } from '../lib/importVocabularyList';
 
 /**
- * Loads the server due queue, resolves it against the imported course decks and
- * returns one runnable session per deck.
+ * Loads the server due queue, resolves it against the imported decks and
+ * returns the one review session to run (platform plan 91, 1.8-162, А).
  *
  * Not cached through `useSwrResource`: a due queue is the one thing that must
  * never be painted stale — showing yesterday's due words would have the user
@@ -22,18 +18,28 @@ export interface CourseReviewSetsState {
   error: boolean;
   offline: boolean;
   overview: CourseReviewOverview | null;
-  /** Deck rows for the sets, needed by the flashcard preview screen. */
-  decks: Map<number, Deck>;
   reload: () => void;
 }
 
-export function useCourseReviewSets(): CourseReviewSetsState {
-  const settings = useSettings();
+export interface CourseReviewSetsOptions {
+  /** Only this deck's words — a word set's own «Повторити» (Г). */
+  onlyDeckId?: number;
+  /**
+   * Online, import the lists due words sit in but the phone lacks before the session
+   * is built (В). Only the review session asks: counts elsewhere stay read-only.
+   */
+  importMissing?: boolean;
+}
+
+export function useCourseReviewSets(
+  options: CourseReviewSetsOptions = {},
+): CourseReviewSetsState {
+  const { onlyDeckId, importMissing = false } = options;
+  const translationLanguage = useTranslationLanguage();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [offline, setOffline] = useState(false);
   const [overview, setOverview] = useState<CourseReviewOverview | null>(null);
-  const [decks, setDecks] = useState<Map<number, Deck>>(new Map());
   const [nonce, setNonce] = useState(0);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
@@ -45,15 +51,17 @@ export function useCourseReviewSets(): CourseReviewSetsState {
       setError(false);
       setOffline(false);
       try {
-        // The course seeds are language-specific: asking for the wrong language
-        // legitimately returns immersionMode with no translation.
-        const [result, allDecks] = await Promise.all([
-          loadCourseReviewSets({ language: settings.uiLanguage }),
-          deckRepository.getAll(),
-        ]);
+        // The cards' fronts (word, NEW previews, list names to import) come in the
+        // learner's word-translation language, not the interface's (1.8-174).
+        const result = await loadCourseReviewSets({
+          language: translationLanguage,
+          onlyDeckId,
+          importList: importMissing
+            ? listId => importVocabularyListById(listId, translationLanguage)
+            : undefined,
+        });
         if (cancelled) return;
         setOverview(result);
-        setDecks(new Map(allDecks.map((deck) => [deck.id, deck])));
       } catch (e) {
         if (cancelled) return;
         setError(true);
@@ -65,12 +73,7 @@ export function useCourseReviewSets(): CourseReviewSetsState {
     return () => {
       cancelled = true;
     };
-  }, [settings.uiLanguage, nonce]);
+  }, [translationLanguage, onlyDeckId, importMissing, nonce]);
 
-  return { loading, error, offline, overview, decks, reload };
-}
-
-/** The session to offer first: the deck with the most words waiting. */
-export function primarySet(overview: CourseReviewOverview | null): DeckReviewSet | null {
-  return overview?.sets[0] ?? null;
+  return { loading, error, offline, overview, reload };
 }

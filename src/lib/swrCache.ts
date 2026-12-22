@@ -1,7 +1,5 @@
 import { createAsyncStorage } from '@react-native-async-storage/async-storage';
 
-const storage = createAsyncStorage('voxord_swr_cache');
-
 /**
  * Passive stale-while-revalidate cache for read-only course data (course
  * list, course home) — Phase 6. Two tiers:
@@ -15,8 +13,24 @@ const storage = createAsyncStorage('voxord_swr_cache');
  * expected to key entries so a stale value is never wrong-but-plausible
  * (e.g. include courseId, and a version/updatedAt where the payload can
  * change shape over time).
+ *
+ * The snapshots are the signed-in learner's — course homes with their progress, the courses
+ * the downloader keeps for offline — so they live in the account's own storage, which
+ * `account/accountData` names on sign-in and empties on sign-out (platform plan 91, 1.8-167).
+ * With no account named nothing is read or written; memory is emptied whenever the account
+ * changes.
  */
+type Storage = ReturnType<typeof createAsyncStorage>;
+
+let storage: Storage | null = null;
+
 const memoryCache = new Map<string, unknown>();
+
+/** Snapshots go to the storage `name` from now on; null — to none. Memory starts empty. */
+export function setCacheStorage(name: string | null): void {
+  storage = name === null ? null : createAsyncStorage(name);
+  memoryCache.clear();
+}
 
 export function getMemoryCache<T>(key: string): T | undefined {
   return memoryCache.get(key) as T | undefined;
@@ -27,8 +41,10 @@ export function setMemoryCache<T>(key: string, data: T): void {
 }
 
 export async function readCacheSnapshot<T>(key: string): Promise<T | null> {
+  const from = storage;
+  if (from === null) return null;
   try {
-    const raw = await storage.getItem(key);
+    const raw = await from.getItem(key);
     if (!raw) return null;
     return JSON.parse(raw) as T;
   } catch (e) {
@@ -38,8 +54,10 @@ export async function readCacheSnapshot<T>(key: string): Promise<T | null> {
 }
 
 export async function writeCacheSnapshot<T>(key: string, data: T): Promise<void> {
+  const to = storage;
+  if (to === null) return;
   try {
-    await storage.setItem(key, JSON.stringify(data));
+    await to.setItem(key, JSON.stringify(data));
   } catch (e) {
     console.warn(`[SwrCache] Failed to write snapshot for "${key}":`, e);
   }

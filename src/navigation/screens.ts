@@ -101,6 +101,8 @@ export type Screen =
       courseId?: string;
       /** Where the review was started from — Back and Done return there (Practice §4.1). */
       from?: 'Practice' | 'CourseHome' | 'Today';
+      /** A word set's own review (1.8-162, Г): only its words; Back returns to its page. */
+      deck?: Deck;
     }
   /** A rule's review: its summary and the pinned «Repeat» (Practice 6l). */
   | { name: 'GrammarReview'; ruleId: string; courseId: string; unitId: string }
@@ -208,6 +210,7 @@ export function backTarget(screen: Screen): Screen | null {
         courseId: screen.courseId,
       };
     case 'ReviewSession':
+      if (screen.deck) return { name: 'ModeSelector', deck: screen.deck };
       if (screen.from === 'Today') return { name: 'Today' };
       if (screen.courseId && screen.from === 'CourseHome') {
         return { name: 'CourseHome', courseId: screen.courseId };

@@ -6,6 +6,7 @@ import { useQuiz } from '../../hooks/useQuiz';
 import { useListening } from '../../hooks/useListening';
 import { useAutoAdvance } from '../../hooks/useAutoAdvance';
 import type { ExerciseTracking } from '../../hooks/exerciseTracking';
+import type { DrillScope } from '../../repositories/drillScope';
 import type { AnswerState } from '../ui/answerTone';
 import { Button } from '../ui/Button';
 import { ChoiceOption } from '../ui/ChoiceOption';
@@ -15,7 +16,8 @@ import { PhaseFooter } from './PhaseFooter';
 import { useSpeakWord } from './useSpeakWord';
 
 export interface ChoicePhaseProps {
-  deckId: number;
+  /** A deck, or the review session's words each with its deck (`DrillScope`). */
+  scope: DrillScope;
   languageCode: string;
   /** Omitted outside a larger session: the hook then takes the whole set's words. */
   wordIds?: number[];
@@ -166,7 +168,7 @@ export function useReportSession(
 
 /** «Pick the translation» (6d) over `useQuiz`. */
 export function QuizPhase({
-  deckId,
+  scope,
   languageCode,
   wordIds,
   tracking,
@@ -178,7 +180,7 @@ export function QuizPhase({
   const { colors } = useTheme();
   const { speak, canSpeak } = useSpeakWord(languageCode);
   const { state, isLoading, sessionId, selectOption, next } = useQuiz(
-    deckId,
+    scope,
     wordIds,
     onDone,
     tracking,
@@ -232,7 +234,7 @@ export function QuizPhase({
 
 /** «Listen and pick the meaning» over `useListening`, which speaks each word itself. */
 export function ListeningPhase({
-  deckId,
+  scope,
   wordIds,
   tracking,
   onDone,
@@ -242,7 +244,7 @@ export function ListeningPhase({
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const { state, isLoading, sessionId, speak, selectOption, next, installTts } = useListening(
-    deckId,
+    scope,
     wordIds,
     onDone,
     tracking,

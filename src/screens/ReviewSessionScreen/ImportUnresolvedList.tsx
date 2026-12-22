@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 import { Text, View } from 'react-native';
+import { ApiError } from '../../api/client';
 import { Button, Icon, Spinner } from '../../components/ui';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -26,7 +27,12 @@ interface ImportUnresolvedListProps {
 export function ImportUnresolvedList({ listId, waiting, onImported }: ImportUnresolvedListProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const { data } = useVocabularyList(listId);
+  const { status, data, error, refresh } = useVocabularyList(listId);
+  // Without the list there is no title to show and nothing to save: its id says nothing to a
+  // learner (1.8-186). Refused or gone (403 / 404) is final; anything else can be asked again.
+  const failed = !data && status === 'error';
+  const noAccess =
+    failed && error instanceof ApiError && (error.status === 403 || error.status === 404);
   const importer = useVocabularyImport(listId);
 
   useEffect(() => {
@@ -53,16 +59,27 @@ export function ImportUnresolvedList({ listId, waiting, onImported }: ImportUnre
       <Icon name="CloudArrowDown" size={20} color={colors.neutral300} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={1} style={[typography.body, { color: colors.text }]}>
-          {data?.title ?? listId}
+          {data?.title ?? t('reviewSession.unnamedList')}
         </Text>
         <Text style={[typography.meta, { color: colors.neutral500 }]}>
-          {importer.status === 'error'
-            ? t('vocabulary.loadError')
-            : t('reviewSession.unresolvedWaiting', { count: waiting })}
+          {noAccess
+            ? t('reviewSession.listNoAccess')
+            : failed || importer.status === 'error'
+              ? t('vocabulary.loadError')
+              : t('reviewSession.unresolvedWaiting', { count: waiting })}
         </Text>
       </View>
-      {importer.status === 'running' ? (
+      {noAccess ? null : importer.status === 'running' ? (
         <Spinner size={20} color={colors.accentBase} />
+      ) : failed ? (
+        <Button
+          variant="secondary"
+          size={36}
+          label={t('reviewSession.retryList')}
+          onPress={() => {
+            void refresh();
+          }}
+        />
       ) : (
         <Button
           variant="secondary"

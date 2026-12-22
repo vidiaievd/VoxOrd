@@ -6,7 +6,9 @@ import { useTranslation } from '../../../i18n';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { dismissNotice, getDismissedNotices } from '../../../store/groupNoticeStore';
 import { getOpenedCourseIds } from '../../../store/lastCourseStore';
-import { groupNotices } from '../blockLogic';
+import { groupNoticeKey, groupNotices } from '../blockLogic';
+import { ensureSchoolEnrollment } from '../../../lib/schoolCourse';
+import { useMyCourses } from '../../../hooks/useMyCourses';
 
 interface GroupAccessProps {
   schools: readonly StudentSchool[] | null;
@@ -15,32 +17,48 @@ interface GroupAccessProps {
 
 /**
  * Block 3 (the web's `GroupAccessNotice`): a group opened a course the learner has not
- * opened yet. One line per school; ✕ hides it for that membership for good.
+ * opened yet. One line per group (1.8-168); ✕ hides that group's line for good. The course opens
+ * under the learner's enrolment in it, made under the group's school when there is none.
  */
 export function GroupAccess({ schools, onOpenCourse }: GroupAccessProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
   const [known, setKnown] = useState<{ opened: Set<string>; dismissed: Set<string> } | null>(null);
 
-  const membershipIds = useMemo(() => (schools ?? []).map((s) => s.membershipId), [schools]);
+  const myCourses = useMyCourses();
+  // Bare membership ids: lines hidden before 1.8-168, one per school, still hide the school.
+  const dismissKeys = useMemo(
+    () =>
+      (schools ?? []).flatMap((s) => [
+        s.membershipId,
+        ...s.groups.map((g) => groupNoticeKey(s.membershipId, g.groupId)),
+      ]),
+    [schools],
+  );
   useEffect(() => {
     let live = true;
-    Promise.all([getOpenedCourseIds(), getDismissedNotices(membershipIds)]).then(
+    Promise.all([getOpenedCourseIds(), getDismissedNotices(dismissKeys)]).then(
       ([opened, dismissed]) => live && setKnown({ opened, dismissed }),
     );
     return () => {
       live = false;
     };
-  }, [membershipIds]);
+  }, [dismissKeys]);
 
   // Until both are read, say nothing rather than flash a notice that is about to go.
   if (!known) return null;
   const notices = groupNotices(schools, known.opened, known.dismissed);
   if (notices.length === 0) return null;
 
-  const hide = (membershipId: string) => {
-    void dismissNotice(membershipId);
-    setKnown((k) => (k ? { ...k, dismissed: new Set(k.dismissed).add(membershipId) } : k));
+  const hide = (key: string) => {
+    void dismissNotice(key);
+    setKnown((k) => (k ? { ...k, dismissed: new Set(k.dismissed).add(key) } : k));
+  };
+
+  const open = async (courseId: string, schoolId: string) => {
+    const outcome = await ensureSchoolEnrollment(courseId, schoolId);
+    if (outcome === 'enrolled') await myCourses.refresh().catch(() => undefined);
+    onOpenCourse(courseId);
   };
 
   return (
@@ -51,7 +69,7 @@ export function GroupAccess({ schools, onOpenCourse }: GroupAccessProps) {
           : t('today.groupAccessNoCourse', { group: n.groupName, school: n.schoolName });
         return (
           <View
-            key={n.membershipId}
+            key={n.dismissKey}
             style={{
               padding: 12,
               borderRadius: 8,
@@ -68,7 +86,7 @@ export function GroupAccess({ schools, onOpenCourse }: GroupAccessProps) {
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={`${t('today.openCourse')}: ${n.courseName ?? ''}`}
-                onPress={() => onOpenCourse(n.courseId)}
+                onPress={() => void open(n.courseId, n.schoolId)}
                 style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
               >
                 <Text style={[typography.secondary, { color: colors.accent300 }]}>
@@ -79,7 +97,7 @@ export function GroupAccess({ schools, onOpenCourse }: GroupAccessProps) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('today.dismiss')}
-              onPress={() => hide(n.membershipId)}
+              onPress={() => hide(n.dismissKey)}
               style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -12, marginRight: -12 }}
             >
               <Icon name="XCircle" size={18} color={colors.neutral500} />

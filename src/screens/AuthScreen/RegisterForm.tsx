@@ -15,6 +15,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { authService } from '../../api/auth';
 import { ApiError } from '../../api/client';
 import { isServerOutOfReach } from '../../api/isNetworkError';
+import { connectivity } from '../../services/connectivity';
 import { Icon } from '../../components/ui';
 import { webPageUrl } from '../../lib/legal';
 import { registerProblem, type RegisterProblem } from '../../lib/registration';
@@ -59,6 +60,7 @@ export function RegisterForm({ onRegistered, onSignIn }: Props) {
     setProblem(null);
     const address = email.trim();
     try {
+      await connectivity.recheck();
       await authService.register({ email: address, password, locale: language });
       onRegistered(address);
     } catch (e) {

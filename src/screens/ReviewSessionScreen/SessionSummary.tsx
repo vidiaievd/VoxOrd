@@ -27,7 +27,30 @@ interface SessionSummaryProps {
   ungradedCount: number;
   byPhase: PhaseScore[];
   elapsedMs: number;
+  /**
+   * Due words still waiting once the queue was read again (1.8-162, Б): above zero the
+   * summary offers «Ще N · Продовжити»; null while it is being read.
+   */
+  remaining?: number | null;
+  onContinue?: () => void;
+  /** Offline: due words whose list is not on the phone — they come with the network (В). */
+  missingOffline?: number;
   onDone: () => void;
+}
+
+/** A rated word back within this long is in a learning step, not a debt. */
+export const RETURNING_SOON_MS = 60 * 60 * 1000;
+
+/**
+ * Rated words that come back within the hour — FSRS learning steps (1.8-162, Б). They are
+ * said on their own line: «come back in a few minutes», not part of what is left.
+ */
+export function returningSoonCount(
+  submitted: Array<{ dueAt: number | null }>,
+  now: number,
+): number {
+  return submitted.filter(e => e.dueAt !== null && e.dueAt > now && e.dueAt - now <= RETURNING_SOON_MS)
+    .length;
 }
 
 /** Hard words first by severity — `AGAIN`, then `HARD` — in the order they were posted. */
@@ -75,6 +98,9 @@ export function SessionSummary({
   ungradedCount,
   byPhase,
   elapsedMs,
+  remaining = null,
+  onContinue,
+  missingOffline = 0,
   onDone,
 }: SessionSummaryProps) {
   const { t } = useTranslation();
@@ -88,6 +114,8 @@ export function SessionSummary({
     now,
   );
   const [hardWords, setHardWords] = useState<DeepSessionWord[]>([]);
+  const returning = returningSoonCount(submitted, now);
+  const canContinue = !!onContinue && remaining !== null && remaining > 0;
 
   const hardKey = hardIds.slice(0, HARD_WORDS_SHOWN).join(',');
   useEffect(() => {
@@ -193,6 +221,18 @@ export function SessionSummary({
           </View>
         ) : null}
 
+        {returning > 0 ? (
+          <Text style={[typography.secondary, { color: colors.neutral400 }]}>
+            {t('reviewSession.returningSoon', { count: returning })}
+          </Text>
+        ) : null}
+
+        {missingOffline > 0 ? (
+          <Text style={[typography.secondary, { color: colors.neutral400 }]}>
+            {t('reviewSession.missingListsOffline', { count: missingOffline })}
+          </Text>
+        ) : null}
+
         {ungradedCount > 0 ? (
           // Words that were never answered stay due on purpose — reporting them is honest,
           // and the alternative (a default rating) would corrupt the schedule.
@@ -229,7 +269,18 @@ export function SessionSummary({
           paddingBottom: 12 + insets.bottom,
         }}
       >
-        <Button block label={t('reviewSession.done')} onPress={onDone} />
+        {canContinue ? (
+          <View style={{ gap: 8 }}>
+            <Button
+              block
+              label={t('reviewSession.continueMore', { count: remaining })}
+              onPress={onContinue}
+            />
+            <Button block variant="ghost" label={t('reviewSession.done')} onPress={onDone} />
+          </View>
+        ) : (
+          <Button block label={t('reviewSession.done')} onPress={onDone} />
+        )}
       </View>
     </View>
   );

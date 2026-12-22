@@ -1,7 +1,7 @@
 // The factory must not reference out-of-scope variables (Jest hoists
 // jest.mock calls above them), so the mock fns are created inside it and
-// recovered below via the mocked `createAsyncStorage` — swrCache.ts's own
-// module-level `createAsyncStorage(...)` call returns this same fixed pair.
+// recovered below via the mocked `createAsyncStorage` — the storage swrCache.ts opens for the
+// account (`setCacheStorage`, below) is this same fixed pair.
 jest.mock('@react-native-async-storage/async-storage', () => {
   const getItem = jest.fn();
   const setItem = jest.fn();
@@ -14,8 +14,12 @@ import {
   setMemoryCache,
   readCacheSnapshot,
   readCachedAny,
+  setCacheStorage,
   writeCacheSnapshot,
 } from './swrCache';
+
+// A signed-in learner's cache; with none open, nothing is read or written (swrCache.account.test).
+setCacheStorage('voxord_swr_cache_user-1');
 
 const { getItem: mockGetItem, setItem: mockSetItem } = createAsyncStorage('unused') as unknown as {
   getItem: jest.Mock;

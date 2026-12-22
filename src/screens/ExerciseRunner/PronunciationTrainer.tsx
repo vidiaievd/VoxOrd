@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useNetInfo } from '@react-native-community/netinfo';
+import { useConnectivity } from '../../hooks/useConnectivity';
 import { ApiError } from '../../api/client';
 import { isLocalAttempt } from '../../api/exercises';
 import { deleteMediaAsset, fetchMediaAsset, uploadRecording } from '../../api/media';
@@ -144,8 +144,8 @@ export function PronunciationTrainer({
   const { t, language } = useTranslation();
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  const net = useNetInfo();
-  const online = net.isConnected !== false;
+  const net = useConnectivity();
+  const online = net !== 'offline';
   const local = isLocalAttempt(attemptId);
 
   const [load, setLoad] = useState<Load>({ state: 'loading' });

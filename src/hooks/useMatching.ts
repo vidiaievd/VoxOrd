@@ -1,4 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
+import { translationJoin } from '../db/translationSql';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
 import { getDatabase } from '../db/database';
 import { TABLE } from '../db/types';
 import { sessionRepository } from '../repositories/SessionRepository';
@@ -32,7 +34,7 @@ const MISTAKE_RESET_DELAY_MS = 800;
 
 async function loadPairs(
   deckId: number,
-  uiLang: string = 'ru',
+  translationLang: string = currentTranslationLanguage(),
 ): Promise<MatchingPair[]> {
   const db = getDatabase();
   const result = await db.execute(
@@ -42,10 +44,10 @@ async function loadPairs(
        t.translation
      FROM ${TABLE.WORDS}        w
      JOIN ${TABLE.DECK_WORDS}   dw ON dw.wordId = w.id AND dw.deckId = ?
-     JOIN ${TABLE.TRANSLATIONS} t  ON t.wordId  = w.id AND t.languageCode = ?
+     ${translationJoin()}
      ORDER BY RANDOM()
      LIMIT ?;`,
-    [deckId, uiLang, PAIR_COUNT],
+    [deckId, translationLang, PAIR_COUNT],
   );
 
   return (result.rows ?? []).map(row => ({

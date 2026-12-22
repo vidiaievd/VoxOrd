@@ -60,23 +60,39 @@ export function unitContentsResource(unitId: string): CourseResource<UnitContent
 
 /**
  * The reader asks for the course's CEFR level (from its container) alongside the UI language
- * as the student's native language — what the web reader gets from a student profile.
+ * as the student's native language — what the web reader gets from a student profile. The
+ * glossary comes in the learner's word-translation language, the same one the word card adds
+ * a word in (plan 91, 1.8-165): asked by the interface language, a learner reading words in
+ * Russian under a Ukrainian interface saw «translation unavailable» on every glossary word.
+ *
+ * The key stays the old one when both languages agree, so copies downloaded before keep
+ * opening; a different translation language adds its own suffix. Offline, a copy with the
+ * glossary in another language still beats none.
  */
 export function lessonReaderResource(
   lessonId: string,
   courseId: string,
   uiLanguage: string,
+  translationLanguage: string = uiLanguage,
   containerOf: ContainerSource = getContainer,
 ): CourseResource<LessonReaderData> {
-  const keyFor = (language: string) => `lesson-reader:${lessonId}:${courseId}:${language}`;
+  const plainKey = (language: string) => `lesson-reader:${lessonId}:${courseId}:${language}`;
+  const sameLanguage = translationLanguage === uiLanguage;
+  const key = sameLanguage
+    ? plainKey(uiLanguage)
+    : `${plainKey(uiLanguage)}:words-${translationLanguage}`;
   return {
-    key: keyFor(uiLanguage),
-    fallbackKeys: otherLanguageKeys(uiLanguage, keyFor),
+    key,
+    fallbackKeys: [
+      ...(sameLanguage ? [] : [plainKey(uiLanguage)]),
+      ...otherLanguageKeys(uiLanguage, plainKey),
+    ],
     load: async () => {
       const container = await containerOf(courseId);
       const content = await getLessonReaderContent(lessonId, {
         studentNativeLanguage: uiLanguage,
         studentCurrentLevel: container.difficultyLevel,
+        glossaryLanguage: translationLanguage,
       });
       return { ...content, targetLanguage: container.targetLanguage };
     },
@@ -156,6 +172,7 @@ export function exerciseKeyResource(exerciseId: string): CourseResource<Exercise
         expectedAnswers: answers.expectedAnswers,
         answerCheckSettings: answers.answerCheckSettings,
         instructions: answers.instructions,
+        sourceLanguage: answers.sourceLanguage ?? null,
       };
     },
   };

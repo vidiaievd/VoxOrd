@@ -67,6 +67,11 @@ const localAttempts: LocalAttempts = {
   recentAttempts: (exerciseId, limit) => localEngine.recentAttempts(exerciseId, limit),
 };
 
+/** Whether the phone can work this exercise without the server (template judged here, key kept). */
+export function canWorkOffline(exerciseId: string): Promise<boolean> {
+  return localEngine.canStart(exerciseId).catch(() => false);
+}
+
 /** Puts the phone's engine behind `api/exercises` — called once, at app start. */
 export function installLocalAttempts(): void {
   setLocalAttempts(localAttempts);

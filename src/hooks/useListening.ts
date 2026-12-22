@@ -5,6 +5,12 @@ import { sessionRepository } from '../repositories/SessionRepository';
 import { wordModeStrengthRepository } from '../repositories/WordModeStrengthRepository';
 import { listeningRepository } from '../repositories/ListeningRepository';
 import type { ExerciseTracking } from './exerciseTracking';
+import {
+  deckOfWord,
+  scopeKey,
+  sessionDeckId,
+  type DrillScope,
+} from '../repositories/drillScope';
 import { wordSetKey } from './wordSetKey';
 
 export interface ListeningQuestion {
@@ -43,7 +49,7 @@ const SPEECH_LANG = 'no-NO';
 const SPEECH_RATE = 0.5;
 
 export function useListening(
-  deckId: number,
+  scope: DrillScope,
   overrideWordIds?: number[],
   onComplete?: (correctCount: number) => void,
   tracking?: ExerciseTracking,
@@ -106,8 +112,8 @@ export function useListening(
     (async () => {
       setIsLoading(true);
       const [sid, questions] = await Promise.all([
-        sessionRepository.create('quick', deckId),
-        listeningRepository.getQuestionsForDeck(deckId, 'ru', overrideWordIds),
+        sessionRepository.create('quick', sessionDeckId(scope)),
+        listeningRepository.getQuestionsForDeck(scope, undefined, overrideWordIds),
       ]);
       if (!cancelled) {
         queueRef.current = [...questions];
@@ -124,7 +130,7 @@ export function useListening(
       cancelled = true;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deckId, wordSetKey(overrideWordIds)]);
+  }, [scopeKey(scope), wordSetKey(overrideWordIds)]);
 
   // Auto-play when question changes AND tts is ready — unchanged
   useEffect(() => {
@@ -167,7 +173,7 @@ export function useListening(
 
         wordModeStrengthRepository.recordAnswer(
           question.wordId,
-          deckId,
+          deckOfWord(scope, question.wordId),
           'listening',
           isCorrect,
         );
@@ -201,7 +207,7 @@ export function useListening(
         trackingRef.current?.onAnswer?.(wordId, { correct: isCorrect });
       }
     },
-    [deckId, sessionId],
+    [scope, sessionId],
   );
 
   const next = useCallback(() => {

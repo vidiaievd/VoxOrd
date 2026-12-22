@@ -9,6 +9,7 @@ jest.mock('./useSettings', () => ({ useSettings: jest.fn() }));
 jest.mock('../lib/myWordsCopy', () => ({ listMyWordsOrCopy: jest.fn() }));
 jest.mock('../store/wordCaptureQueueStore', () => ({ wordCaptureQueueStore: {} }));
 jest.mock('../repositories/DeckRepository', () => ({ deckRepository: {} }));
+jest.mock('../lib/decks', () => ({ loadDecks: jest.fn() }));
 
 const deck = (id: number, repeatWords: number) => ({ id, repeatWords }) as Deck;
 

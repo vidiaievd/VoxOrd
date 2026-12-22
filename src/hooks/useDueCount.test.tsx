@@ -3,7 +3,7 @@ import renderer, { act } from 'react-test-renderer';
 
 let mockSwr: {
   status: 'loading' | 'loaded' | 'error';
-  data: { dueNowCount: number } | null;
+  data: { dueNowCount: number; dueNowWordCount?: number } | null;
   error: Error | null;
   stale: boolean;
 };
@@ -74,6 +74,17 @@ describe('useDueCount', () => {
     expect(seen).toMatchObject({ count: 18, fromReplica: false, status: 'loaded' });
     expect(mockSwrKeys).toContain('srs-stats');
     expect(mockReplicaCount).not.toHaveBeenCalled();
+  });
+
+  it('online: the server splits its count into words and the rest (1.8-179)', async () => {
+    mockSwr.data = { dueNowCount: 170, dueNowWordCount: 120 };
+    await render();
+    expect(seen.split).toEqual({ words: 120, exercises: 50 });
+  });
+
+  it('online from an older server: no split', async () => {
+    await render();
+    expect(seen.split).toBeNull();
   });
 
   // Platform plan 91, 1.8-77: the copy followed the server only when the session came online.

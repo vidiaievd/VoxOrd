@@ -22,6 +22,11 @@ export interface SrsStats {
   relearningCount: number;
   suspendedCount: number;
   dueNowCount: number;
+  /**
+   * Of `dueNowCount`, the word cards; the rest are exercise and gap cards (platform plan 91,
+   * 1.8-179). Absent from a server before it.
+   */
+  dueNowWordCount?: number;
   reviewedTodayCount: number;
 }
 

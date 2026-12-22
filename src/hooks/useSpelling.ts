@@ -5,6 +5,12 @@ import { spellingRepository } from '../repositories/SpellingRepository';
 import { wordModeStrengthRepository } from '../repositories/WordModeStrengthRepository';
 import { settingsStore, SpellingHintMode } from '../store/settingsStore';
 import type { ExerciseTracking } from './exerciseTracking';
+import {
+  deckOfWord,
+  scopeKey,
+  sessionDeckId,
+  type DrillScope,
+} from '../repositories/drillScope';
 import { wordSetKey } from './wordSetKey';
 import type { AttemptResult } from '../lib/sessionGrader';
 import { classifyAnswer } from '../lib/answerMatching';
@@ -64,7 +70,7 @@ function resolveInitialHint(): boolean {
 }
 
 export function useSpelling(
-  deckId: number,
+  scope: DrillScope,
   overrideWordIds?: number[],
   onComplete?: (correctCount: number) => void,
   tracking?: ExerciseTracking,
@@ -110,8 +116,8 @@ export function useSpelling(
     (async () => {
       setIsLoading(true);
       const [sid, questions] = await Promise.all([
-        sessionRepository.create('quick', deckId),
-        spellingRepository.getQuestionsForDeck(deckId, 'ru', overrideWordIds),
+        sessionRepository.create('quick', sessionDeckId(scope)),
+        spellingRepository.getQuestionsForDeck(scope, undefined, overrideWordIds),
       ]);
       if (!cancelled) {
         queueRef.current = [...questions];
@@ -131,7 +137,7 @@ export function useSpelling(
       cancelled = true;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deckId, wordSetKey(overrideWordIds)]);
+  }, [scopeKey(scope), wordSetKey(overrideWordIds)]);
 
   const setInput = useCallback((value: string) => {
     setState(prev => {
@@ -185,7 +191,7 @@ export function useSpelling(
 
       wordModeStrengthRepository.recordAnswer(
         question.wordId,
-        deckId,
+        deckOfWord(scope, question.wordId),
         'spelling',
         isCorrect,
       );
@@ -239,7 +245,7 @@ export function useSpelling(
       const { wordId, result } = answered;
       trackingRef.current?.onAnswer?.(wordId, result);
     }
-  }, [deckId, sessionId]);
+  }, [scope, sessionId]);
 
   const skip = useCallback(() => {
     let skipped: number | null = null;
@@ -253,7 +259,7 @@ export function useSpelling(
       for (let i = 0; i < SKIP_PENALTY_MISTAKES; i++) {
         wordModeStrengthRepository.recordAnswer(
           question.wordId,
-          deckId,
+          deckOfWord(scope, question.wordId),
           'spelling',
           false,
         );
@@ -283,7 +289,7 @@ export function useSpelling(
     if (skipped !== null) {
       trackingRef.current?.onAnswer?.(skipped, { correct: false, gaveUp: true });
     }
-  }, [deckId, sessionId]);
+  }, [scope, sessionId]);
 
   const next = useCallback(() => {
     let shouldComplete = false;

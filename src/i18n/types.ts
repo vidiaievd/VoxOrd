@@ -33,6 +33,8 @@ export interface Translations {
       noAccount: string;
       createAccount: string;
       notVerified: string; // '{email}'
+      /** Sign-in got no answer from the server (1.8-177). */
+      offline: string;
     };
     /** Creating a learner's account in the app (plan 97, step 14). */
     register: {
@@ -586,6 +588,8 @@ export interface Translations {
     signOutConfirmMessage: string;
     signOutPendingMessage: string; // '{count}'
     signOutOfflineNote: string;
+    /** What signing out takes off the phone (platform plan 91, 1.8-167). */
+    signOutErasesNote: string;
     /** Downloading the courses for use without the network. */
     offline: string;
     offlineDownload: string;
@@ -596,6 +600,8 @@ export interface Translations {
     offlineUnitsAhead: string;
     offlineUnitsAll: string;
     offlineMediaOnCellular: string;
+    /** Media of the due grammar rules' review sets on the phone (platform plan 91, 1.8-169). */
+    offlineReviewMedia: string;
     offlineMediaClear: string;
     offlineMediaClearMessage: string;
     developer: string;
@@ -841,10 +847,16 @@ export interface Translations {
     lockedToast: string;
     outsideWindowToast: string;
     itemNotSaved: string;
+    needsNetwork: string;
+    notOnPhone: string;
+    needsNetworkToast: string;
   };
 
   /** «My words» — words the student adds from a text (plan 75). */
   myWords: {
+    /** The way to the «My words» set's page (1.8-180). */
+    practice: string;
+    practiceDue: PluralForms; // '{count} due'
     deck: string;
     noDeck: string;
     title: string;
@@ -1195,6 +1207,15 @@ export interface Translations {
      */
     notOnPhone: string;
     /** Leaving a set mid-way, by the arrow or the phone's Back. */
+    /**
+     * Offline, the rest of the set is nothing the phone can work and nothing was answered
+     * (platform plan 91, 1.8-170): the runner closes on this instead of its results.
+     */
+    offlineRest: {
+      title: string;
+      desc: string;
+      toUnit: string;
+    };
     leave: {
       title: string;
       message: string;
@@ -2285,12 +2306,21 @@ export interface Translations {
     phaseCorrect: string; // '{correct} of {total} correct'
     tomorrow: string;
     unresolvedWaiting: PluralForms; // '{count} words waiting'
+    unnamedList: string;
+    listNoAccess: string;
+    retryList: string;
     listen: string;
     tryAgain: string;
     ttsMissing: string;
     ttsMissingBody: string;
     ttsInstall: string;
     ttsError: string;
+    /** «Ще N · Продовжити» — the next round of the same review (1.8-162, Б). */
+    continueMore: PluralForms; // 'Continue · {count} more words'
+    /** Rated words in learning steps, due again within the hour. */
+    returningSoon: PluralForms; // '{count} words come back in a few minutes'
+    /** Due words whose list is not on the phone, offline (1.8-162, В). */
+    missingListsOffline: PluralForms;
   };
 
   modes: {
@@ -2301,6 +2331,14 @@ export interface Translations {
     assessmentSub: string;
     section: string;
     soon: string;
+    /** A platform set's own review by the server's schedule (1.8-162, Г). */
+    reviewDue: PluralForms; // 'Review · {count} words'
+    reviewNone: string;
+    reviewNext: string; // 'Next — {when}'
+    reviewNextToday: string; // 'today at {time}'
+    reviewNextTomorrow: string; // 'tomorrow at {time}'
+    /** Under the deep session and the modes of a platform set. */
+    freePractice: string;
     learned: string;
     new: string;
     repeat: string;
@@ -2331,6 +2369,9 @@ export interface Translations {
     neverPracticed: string;
     daysAgo: PluralForms; // '{count} days ago'
     loadError: string;
+    needsNetwork: string;
+    needsNetworkButton: string;
+    someNeedNetwork: string;
     emptyPool: string;
     mastery: string;
     masteryWas: string; // '{now}% · was {peak}%'

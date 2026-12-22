@@ -73,6 +73,21 @@ export type UnauthorizedHandler = () => Promise<boolean>;
  */
 export type AuthReadiness = () => Promise<void>;
 
+/**
+ * Told whether each request reached the server — a response of any status, or none (network
+ * error, timeout). Feeds the connectivity service (`services/connectivity`); absent by default.
+ */
+export interface ReachabilityReporter {
+  reached(): void;
+  unreached(): void;
+  /**
+   * True when the server is known to be out of reach: the request is not sent and fails at once
+   * as a network error, so a screen goes to what the phone keeps instead of waiting for the
+   * timeout (platform plan 91, 1.8-160 / 1.8-169).
+   */
+  holdsBack(): boolean;
+}
+
 /** What `stream` hands back once the response is complete. */
 export interface StreamResult {
   /** True when the server answered with `text/event-stream` — its text went to `onText`. */
@@ -102,6 +117,7 @@ class ApiClient {
   private authHeaderProvider: AuthHeaderProvider | null = null;
   private unauthorizedHandler: UnauthorizedHandler | null = null;
   private authReadiness: AuthReadiness | null = null;
+  private reachability: ReachabilityReporter | null = null;
 
   setAuthHeaderProvider(provider: AuthHeaderProvider | null): void {
     this.authHeaderProvider = provider;
@@ -113,6 +129,32 @@ class ApiClient {
 
   setAuthReadiness(readiness: AuthReadiness | null): void {
     this.authReadiness = readiness;
+  }
+
+  setReachabilityReporter(reporter: ReachabilityReporter | null): void {
+    this.reachability = reporter;
+  }
+
+  /** Throws the network error a held-back request fails with; nothing when it may go. */
+  private holdBack(path: string): void {
+    let held = false;
+    try {
+      held = this.reachability?.holdsBack() === true;
+    } catch (e) {
+      console.warn('[ApiClient] Reachability check failed:', e);
+    }
+    if (held) {
+      throw new ApiError({ message: `Offline, not sent: ${path}`, status: null, code: 'NETWORK_ERROR' });
+    }
+  }
+
+  private report(reached: boolean): void {
+    try {
+      if (reached) this.reachability?.reached();
+      else this.reachability?.unreached();
+    } catch (e) {
+      console.warn('[ApiClient] Reachability report failed:', e);
+    }
   }
 
   /**
@@ -200,6 +242,7 @@ class ApiClient {
       if (settling) await settling;
     }
     const { url, headers } = this.prepare(path, options, 'application/json');
+    this.holdBack(path);
 
     const controller = new AbortController();
     const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -215,6 +258,7 @@ class ApiClient {
       });
     } catch (e: any) {
       clearTimeout(timeoutId);
+      this.report(false);
       if (e?.name === 'AbortError') {
         throw new ApiError({
           message: `Request timed out after ${timeoutMs}ms: ${path}`,
@@ -230,6 +274,7 @@ class ApiClient {
     } finally {
       clearTimeout(timeoutId);
     }
+    this.report(true);
 
     if (response.status === 401 && !options.skipAuth && allowUnauthorizedRetry && this.unauthorizedHandler) {
       const shouldRetry = await this.unauthorizedHandler();
@@ -264,6 +309,7 @@ class ApiClient {
     const settling = this.ready(options);
     if (settling) await settling;
     const { url, headers } = this.prepare(path, options, 'text/event-stream, application/json');
+    this.holdBack(path);
     const idleMs = options.idleTimeoutMs ?? DEFAULT_TIMEOUT_MS;
 
     const { status, streamed, text } = await new Promise<{
@@ -313,17 +359,22 @@ class ApiClient {
       };
       xhr.onload = () => {
         if (idle) clearTimeout(idle);
+        this.report(true);
         flush();
         resolve({ status: xhr.status, streamed: isStream(), text: xhr.responseText ?? '' });
       };
-      xhr.onerror = () =>
+      xhr.onerror = () => {
+        this.report(false);
         fail(new ApiError({ message: `Network request failed: ${path}`, status: null, code: 'NETWORK_ERROR' }));
-      xhr.onabort = () =>
+      };
+      xhr.onabort = () => {
+        if (timedOut) this.report(false);
         fail(
           timedOut
             ? new ApiError({ message: `Request timed out after ${idleMs}ms: ${path}`, status: null, code: 'TIMEOUT' })
             : new ApiError({ message: `Request aborted: ${path}`, status: null, code: 'NETWORK_ERROR' }),
         );
+      };
       arm();
       xhr.send(options.body !== undefined ? JSON.stringify(options.body) : null);
     });

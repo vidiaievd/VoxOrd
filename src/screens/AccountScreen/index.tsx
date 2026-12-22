@@ -14,6 +14,7 @@ import { getMyDisplayName } from '../../api/ownProfile';
 import { useSwrResource } from '../../hooks/useSwrResource';
 import { biometryAvailable, setBiometricSignIn } from '../../api/biometric';
 import { useAuth } from '../../hooks/useAuth';
+import { useConnectivity } from '../../hooks/useConnectivity';
 import { usePendingSync } from '../../hooks/usePendingSync';
 import { useTranslation } from '../../i18n';
 import { useModal } from '../../providers/ModalProvider';
@@ -40,7 +41,11 @@ export function AccountScreen({
 }) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const { status, user, offline } = useAuth();
+  const { status, user, offline: restoredOffline } = useAuth();
+  // `useAuth().offline` only says the session was restored without the network at start; the
+  // network can also go after that (1.8-176), so the current reachability counts as well.
+  const connectivity = useConnectivity();
+  const offline = restoredOffline || connectivity === 'offline';
   const pending = usePendingSync();
   const { show } = useModal();
   const userId = status === 'signedIn' && user ? user.id : null;
@@ -62,12 +67,14 @@ export function AccountScreen({
     if (!moved) setBiometricOn(biometricStore.isEnabled());
   };
 
-  // Signing out keeps what is not sent yet — it waits for this learner — but offline there
-  // is no signing back in until the connection returns, and the learner should know both.
+  // Signing out keeps what is not sent yet — it waits for this learner — but takes the rest of
+  // their data off the phone (1.8-167), and offline there is no signing back in until the
+  // connection returns; the learner should know all three.
   const signOutMessage = [
     pending > 0
       ? t('settings.signOutPendingMessage', { count: pending })
       : t('settings.signOutConfirmMessage'),
+    t('settings.signOutErasesNote'),
     ...(offline ? [t('settings.signOutOfflineNote')] : []),
   ].join('\n\n');
 

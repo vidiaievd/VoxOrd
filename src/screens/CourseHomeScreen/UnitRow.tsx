@@ -16,10 +16,12 @@ interface UnitRowProps {
   onPress: () => void;
   /** A closed unit has no screen to open; the screen explains why instead. */
   onLockedPress: () => void;
+  /** Offline and its contents are not on the phone: dimmed, a crossed cloud (1.8-169). */
+  notSaved?: boolean;
 }
 
 /** One unit of the course (Courses spec §6.3): state is carried by the circle, not by a badge. */
-export function UnitRow({ unit, number, isNext, nextTitle, onPress, onLockedPress }: UnitRowProps) {
+export function UnitRow({ unit, number, isNext, nextTitle, onPress, onLockedPress, notSaved = false }: UnitRowProps) {
   const { colors, typography } = useTheme();
   const { t } = useTranslation();
 
@@ -30,6 +32,8 @@ export function UnitRow({ unit, number, isNext, nextTitle, onPress, onLockedPres
 
   const sub = locked
     ? t('courseHome.lockedReason')
+    : notSaved
+    ? t('unitContents.notOnPhone')
     : unit.status === 'active' && !started
     ? t('courseHome.unitMaterials', { count: unit.totalLessons })
     : highlighted && nextTitle
@@ -48,7 +52,7 @@ export function UnitRow({ unit, number, isNext, nextTitle, onPress, onLockedPres
       onPress={locked ? onLockedPress : onPress}
       accessibilityRole="button"
       accessibilityLabel={`${unit.title}. ${sub}`}
-      accessibilityState={{ disabled: locked }}
+      accessibilityState={{ disabled: locked || notSaved }}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -58,7 +62,7 @@ export function UnitRow({ unit, number, isNext, nextTitle, onPress, onLockedPres
         backgroundColor: locked ? 'transparent' : colors.surface,
         borderWidth: 1,
         borderColor: highlighted ? colors.accent700 : locked ? colors.neutral800 : 'transparent',
-        opacity: locked ? 0.75 : 1,
+        opacity: locked ? 0.75 : notSaved ? 0.6 : 1,
       }}
     >
       <View
@@ -90,7 +94,9 @@ export function UnitRow({ unit, number, isNext, nextTitle, onPress, onLockedPres
           {sub}
         </Text>
       </View>
-      {!locked && <Icon name="CaretRight" size={16} color={colors.neutral500} />}
+      {!locked && (
+        <Icon name={notSaved ? 'CloudSlash' : 'CaretRight'} size={16} color={colors.neutral500} />
+      )}
     </PressableScale>
   );
 }

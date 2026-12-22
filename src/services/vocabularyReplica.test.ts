@@ -185,6 +185,20 @@ describe('vocabularyReplica', () => {
     expect(queue).toMatchObject({ reviewedToday: 7, dailyLimit: 200 });
   });
 
+  it('gives every due word, past the hundred `/srs/due` stops at (1.8-185)', async () => {
+    const now = Date.now();
+    mockGetReplica.mockResolvedValue({
+      serverTime: new Date(now).toISOString(),
+      reviewedToday: 0,
+      dailyLimit: 200,
+      cards: Array.from({ length: 120 }, (_, i) => card(`w${i}`, now - HOUR)),
+    });
+
+    await vocabularyReplica.refresh();
+
+    expect((await vocabularyReplica.dueQueue(now))?.cards).toHaveLength(120);
+  });
+
   it('keeps the local numbers of a card whose review has not reached the server', async () => {
     const now = Date.now();
     mockGetReplica.mockResolvedValue({

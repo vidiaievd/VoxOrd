@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { Button, ProgressTrack, Spinner, useToast } from '../../components/ui';
+import { Icon } from '../../components/ui/Icon';
 import { SchoolStatusBanner } from '../../components/SchoolStatusBanner';
 import { SchoolGateChecking, SchoolPausedScreen, useSchoolGate, useSchoolRefusal } from './SchoolGate';
 import { useTranslation } from '../../i18n';
@@ -37,6 +38,7 @@ import { WorkOutcome } from './WorkOutcome';
 import { againAllowed, outcomeUnderVerdict, rewriteUnread } from './templates/handedIn';
 import { keepsDraft } from './templates/draft';
 import { asksBeforeLeaving } from './runnerMachine';
+import { endedOnNetwork } from './offlineSet';
 import type { Screen } from '../../navigation/screens';
 
 interface ExerciseRunnerScreenProps {
@@ -120,6 +122,16 @@ function ExerciseRunnerBody({
     retryAttempt,
   } = useExerciseRunner(exerciseIds, startIndex);
   useRecordMistakes(state, courseId, unitId);
+  // Offline, an exercise the phone cannot work was passed by (1.8-170): said once per set.
+  const skippedSome = state.skipped.length > 0;
+  const toldSkipped = useRef(false);
+  useEffect(() => {
+    if (!skippedSome || toldSkipped.current) return;
+    toldSkipped.current = true;
+    // Nothing answered and nothing left: the «needs the network» screen says it instead.
+    if (state.phase === 'complete' && state.results.length === 0) return;
+    toast.show(t('grammarReview.someNeedNetwork'));
+  }, [skippedSome, state.phase, state.results.length, toast, t]);
   // The set goes to the phone while online, so its other exercises play offline too — a unit
   // beyond the download window, «Practice», «Checked by AI» (offline plan, B3.7).
   const setKey = exerciseIds.join(',');
@@ -254,7 +266,21 @@ function ExerciseRunnerBody({
         </View>
       )}
 
-      {state.phase === 'complete' && (
+      {endedOnNetwork(state) && (
+        <View style={styles.centerFill}>
+          <Icon name="CloudSlash" size={32} color={colors.neutral400} />
+          <Text style={styles.emptyTitle}>{t('exerciseRunner.offlineRest.title')}</Text>
+          <Text style={styles.emptyDesc}>{t('exerciseRunner.offlineRest.desc')}</Text>
+          <Button
+            size={44}
+            label={t('exerciseRunner.offlineRest.toUnit')}
+            onPress={onComplete}
+            style={styles.centerButton}
+          />
+        </View>
+      )}
+
+      {state.phase === 'complete' && !endedOnNetwork(state) && (
         <View style={styles.centerFill}>
           <Text style={styles.emptyTitle}>
             {t('exerciseRunner.setComplete')}
