@@ -2306,6 +2306,9 @@ export interface Translations {
     phaseCorrect: string; // '{correct} of {total} correct'
     tomorrow: string;
     unresolvedWaiting: PluralForms; // '{count} words waiting'
+    unnamedList: string;
+    listNoAccess: string;
+    retryList: string;
     listen: string;
     tryAgain: string;
     ttsMissing: string;
