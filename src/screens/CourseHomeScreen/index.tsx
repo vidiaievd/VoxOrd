@@ -7,7 +7,7 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useModal } from '../../providers/ModalProvider';
 import { spacing } from '../../theme/spacing';
 import { useCourseHome } from '../../hooks/useCourseHome';
-import { useCourseReviewSets } from '../../hooks/useCourseReviewSets';
+import { useDueWords } from '../../hooks/useDueWords';
 import { useMyCourses } from '../../hooks/useMyCourses';
 import { useNextInCourse } from '../../hooks/useNextInCourse';
 import { useRefreshOnForeground } from '../../hooks/useRefreshOnForeground';
@@ -48,13 +48,9 @@ export function CourseHomeScreen({
   const toast = useToast();
   const modal = useModal();
   const { status, data, error, refreshing, stale, refresh } = useCourseHome(courseId);
-  // `data.srsDueCount` comes from the global, unfiltered `/srs/stats/me` stat
-  // (see the caveat in `src/api/courseHome.ts`) and can be nonzero while the
-  // "Повторить" screen has nothing runnable — it also counts EXERCISE cards
-  // and VOCABULARY_WORD cards whose list was never imported locally. Use the
-  // same resolved-against-local-decks count the review screen itself runs on,
-  // so the counter never promises a session that turns out empty.
-  const { overview: reviewOverview } = useCourseReviewSets();
+  // Every due word of every set, as Practice counts them — not the session's first hundred
+  // cards, and not `data.srsDueCount`, which counts exercise cards too.
+  const dueWords = useDueWords();
   const myCourses = useMyCourses();
   const net = useConnectivity();
   useRefreshOnForeground(refresh);
@@ -256,7 +252,7 @@ export function CourseHomeScreen({
           {units.length > 0 && (
             <>
               <CourseTiles
-                totalDue={reviewOverview?.totalDue ?? 0}
+                totalDue={dueWords}
                 mastery={data.mastery}
                 onReviewPress={onReviewPress}
                 onSkillsPress={toggleSkills}

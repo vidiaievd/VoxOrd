@@ -141,7 +141,10 @@ async function composeReviewSets(
   quota: { reviewedToday: number; dailyLimit: number; fromReplica: boolean },
 ): Promise<CourseReviewOverview> {
   const { resolved, unresolvedCardIds, unresolvedListIds, unresolvedCountByList } =
-    resolveDueWords(cards, linkedWords, { onlyDeckId: options.onlyDeckId });
+    resolveDueWords(cards, linkedWords, {
+      onlyDeckId: options.onlyDeckId,
+      countNameless: quota.fromReplica,
+    });
 
   const due = pickSessionWords(resolved, options.sessionSize);
   let set: CourseReviewSet | null = null;

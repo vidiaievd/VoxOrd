@@ -73,6 +73,35 @@ describe('loadCourseReviewSets', () => {
     expect(overview.set?.due.map(w => w.cardId)).toEqual(['c1', 'c2']);
   });
 
+  it('counts words of the copy whose list is not on the phone (1.8-185)', async () => {
+    mockGetDueCards.mockRejectedValue(
+      new ApiError({ message: 'offline', status: null, code: 'NETWORK_ERROR' }),
+    );
+    // The copy carries no front, so neither the word nor its list is known.
+    mockDueQueue.mockResolvedValue({
+      cards: [dueCard('c1', 'item-a', null), dueCard('c9', 'item-elsewhere', null)],
+      reviewedToday: 0,
+      dailyLimit: 200,
+    });
+
+    const overview = await loadCourseReviewSets({ language: 'uk' });
+
+    expect(overview.totalDue).toBe(1);
+    expect(missingListWordsOffline(overview)).toBe(1);
+  });
+
+  it('still leaves out a server card that came without its word', async () => {
+    mockGetDueCards.mockResolvedValue({
+      cards: [dueCard('c9', 'item-elsewhere', null)],
+      reviewedToday: 0,
+      dailyLimit: 200,
+    });
+
+    const overview = await loadCourseReviewSets({ language: 'uk' });
+
+    expect(overview.unresolvedCardIds).toEqual([]);
+  });
+
   it('builds one session over words of several decks and pads it from their decks (1.8-162, А)', async () => {
     mockGetDueCards.mockResolvedValue({
       cards: [

@@ -107,6 +107,11 @@ export interface ResolveOptions {
    * «Повторити» (Г). Due cards outside it are neither resolved nor unresolved.
    */
   onlyDeckId?: number;
+  /**
+   * The cards come from the phone's copy, which carries no word or list: one without a
+   * local word is still counted as unresolved (platform plan 91, 1.8-185).
+   */
+  countNameless?: boolean;
 }
 
 const isMyWords = (row: LinkedWordRow) =>
@@ -130,8 +135,9 @@ export function pickDeck(rows: LinkedWordRow[], listId?: string | null): LinkedW
  * Matches due cards against local rows. Only VOCABULARY_WORD cards are
  * considered. A card without content (a server-side lookup that failed, or a
  * card from the offline copy, which never carries any) is drillable when its
- * word is in a local deck; without one there is neither a word nor a list to
- * offer, and it is left out.
+ * word is in a local deck. Without one, a server card is left out — there is
+ * neither a word nor a list to offer — while a card of the copy is a word of a
+ * list the phone lacks, and is counted (`countNameless`).
  */
 export function resolveDueWords(
   cards: SrsCard[],
@@ -159,7 +165,7 @@ export function resolveDueWords(
     const rows = byItemId.get(card.contentId);
     if (!rows) {
       // A set's own session counts only its words; a card elsewhere is not «missing».
-      if (options.onlyDeckId !== undefined || !word) continue;
+      if (options.onlyDeckId !== undefined || (!word && !options.countNameless)) continue;
       unresolvedCardIds.push(card.id);
       if (card.front?.listId) {
         unresolvedListIds.add(card.front.listId);

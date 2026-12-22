@@ -29,9 +29,6 @@ import type { SrsEngine } from '../srs/engine.port';
 import { authStore } from '../store/authStore';
 import { reviewQueueStore } from '../store/reviewQueueStore';
 
-/** Cards a review session draws from the copy, as many as `/srs/due` gives online. */
-const DUE_LIMIT = 100;
-
 export interface ReplicaDueQueue {
   cards: SrsCard[];
   reviewedToday: number;
@@ -189,7 +186,9 @@ class VocabularyReplicaService {
 
     // The session drills words; exercises are opened one by one (`exerciseReview`).
     const words = (await srsReplicaRepository.getAll(userId)).filter(isWord);
-    const rows = dueRows(words, now, DUE_LIMIT);
+    // No cap, unlike `/srs/due`: the session takes its own twenty, and the words it cannot
+    // drill are counted for the screen in full.
+    const rows = dueRows(words, now, Infinity);
     return {
       cards: rows.map(row => toSrsCard(row, userId, this.engine, now)),
       ...quotaToday(quota, now),
