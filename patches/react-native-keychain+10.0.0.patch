@@ -1,0 +1,49 @@
+diff --git a/node_modules/react-native-keychain/android/src/main/java/com/oblador/keychain/resultHandler/ResultHandlerInteractiveBiometric.kt b/node_modules/react-native-keychain/android/src/main/java/com/oblador/keychain/resultHandler/ResultHandlerInteractiveBiometric.kt
+--- a/node_modules/react-native-keychain/android/src/main/java/com/oblador/keychain/resultHandler/ResultHandlerInteractiveBiometric.kt
++++ b/node_modules/react-native-keychain/android/src/main/java/com/oblador/keychain/resultHandler/ResultHandlerInteractiveBiometric.kt
+@@ -4,6 +4,9 @@
+ import android.util.Log
+ import androidx.biometric.BiometricPrompt
+ import androidx.fragment.app.FragmentActivity
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.LifecycleEventObserver
++import androidx.lifecycle.LifecycleOwner
+ import com.facebook.react.bridge.AssertionException
+ import com.facebook.react.bridge.ReactApplicationContext
+ import com.oblador.keychain.DeviceAvailability
+@@ -139,10 +142,34 @@
+ 
+   protected fun authenticateWithPrompt(activity: FragmentActivity): BiometricPrompt {
+     val prompt = BiometricPrompt(activity, executor, this)
+-    prompt.authenticate(this.promptInfo)
++    authenticateWhenShown(activity, prompt)
+     return prompt
+   }
+ 
++  /**
++   * BiometricPrompt drops a request made after the activity saved its state (the screen went
++   * dark or locked meanwhile) without calling back: the caller then waits for good, holding the
++   * keychain mutex. Ask once the activity is back on screen instead.
++   */
++  private fun authenticateWhenShown(activity: FragmentActivity, prompt: BiometricPrompt) {
++    if (!activity.supportFragmentManager.isStateSaved) {
++      prompt.authenticate(this.promptInfo)
++      return
++    }
++    Log.i(LOG_TAG, "activity not shown, the prompt waits for it")
++    activity.lifecycle.addObserver(object : LifecycleEventObserver {
++      override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
++        if (event == Lifecycle.Event.ON_RESUME) {
++          activity.lifecycle.removeObserver(this)
++          activity.window.decorView.post { authenticateWhenShown(activity, prompt) }
++        } else if (event == Lifecycle.Event.ON_DESTROY) {
++          activity.lifecycle.removeObserver(this)
++          onAuthenticationError(BiometricPrompt.ERROR_CANCELED, "Activity destroyed")
++        }
++      }
++    })
++  }
++
+   /** Block current NON-main thread and wait for user authentication results. */
+   override fun waitResult() {
+     if (Thread.currentThread() == Looper.getMainLooper().thread) {
