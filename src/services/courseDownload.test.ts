@@ -17,7 +17,11 @@ const mockApi = {
 };
 jest.mock('../api/courseHome', () => ({ getCourseHome: (id: string) => mockApi.courseHome(id) }));
 jest.mock('../api/unitContents', () => ({ getUnitContents: (id: string) => mockApi.unitContents(id) }));
-jest.mock('../api/lessons', () => ({ getLessonReaderContent: (id: string) => mockApi.lesson(id) }));
+jest.mock('../api/lessons', () => ({
+  getLessonReaderContent: (id: string) => mockApi.lesson(id),
+  getLessonGrammarExamples: async () => [],
+  getLessonExerciseIds: async () => [],
+}));
 jest.mock('../api/grammarRules', () => ({
   getGrammarRuleExplanation: (id: string) => mockApi.grammar(id),
 }));
@@ -197,6 +201,8 @@ describe('CourseDownloader', () => {
         'course-home:course-1',
         'unit-contents:unit-1',
         'unit-contents:unit-2',
+        'lesson-exercises:les-1',
+        'lesson-grammar:les-1:ru',
         'lesson-reader:les-1:course-1:ru',
         'grammar-rule-reader:gr-1:course-1:ru',
         'vocab-reader:vl-1:ru',

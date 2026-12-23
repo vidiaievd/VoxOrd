@@ -133,3 +133,29 @@ export function getLessonVariant(
 ): Promise<LessonVariantContent> {
   return apiClient.get<LessonVariantContent>(LESSON_VARIANT_PATH(lessonId, variantId));
 }
+
+/** One atom «grammar in this text» names, with the rules that teach it (platform plan 101). */
+export interface TextGrammarExample {
+  atomId: string;
+  title: string | null;
+  /** The catalogue or the course no longer has the atom. */
+  broken: boolean;
+  rules: { ruleId: string; title: string }[];
+}
+
+export function getLessonGrammarExamples(
+  lessonId: string,
+  locale: string,
+): Promise<TextGrammarExample[]> {
+  return apiClient.get<TextGrammarExample[]>(`/api/v1/lessons/${lessonId}/grammar-examples`, {
+    query: { locale },
+  });
+}
+
+/** The ids of the exercises written to a text — not its listening stages. */
+export async function getLessonExerciseIds(lessonId: string): Promise<string[]> {
+  const links = await apiClient.get<{ exerciseId: string }[]>(
+    `/api/v1/lessons/${lessonId}/exercises`,
+  );
+  return links.map(link => link.exerciseId);
+}

@@ -12,6 +12,7 @@ import { buildGlossaryIndex } from '../../utils/tokenizeGlossary';
 import { ParagraphView } from './ParagraphView';
 import { AudioLessonView } from './AudioLessonView';
 import { NarrationBar } from './NarrationBar';
+import { RelatedMaterial } from './RelatedMaterial';
 import { useNarration, useNarrationId } from '../../hooks/useNarration';
 import { wordCaptureQueueStore } from '../../store/wordCaptureQueueStore';
 import { settingsStore, READER_FONT_SIZES } from '../../store/settingsStore';
@@ -40,13 +41,21 @@ interface LessonReaderScreenProps {
    * then closes the reader instead.
    */
   onPractice?: () => void;
+  /** The exercises `onPractice` opens. */
+  practiceIds?: readonly string[];
   /**
    * The text was read before. Then the button stays pinned under the text, a way straight
    * on; a text not read yet has it only at its end, past the last paragraph — reaching it is
    * the reading.
    */
   alreadyRead?: boolean;
+  /** Opens a grammar rule the text names; Back comes back to the text. */
+  onOpenRule: (ruleId: string, unitId: string) => void;
+  /** Runs the exercises written to this text. */
+  onOpenExercises: (exerciseIds: string[]) => void;
 }
+
+const NO_IDS: readonly string[] = [];
 
 export function LessonReaderScreen({
   lessonId,
@@ -54,7 +63,10 @@ export function LessonReaderScreen({
   unitId,
   onBack,
   onPractice,
+  practiceIds = NO_IDS,
   alreadyRead = false,
+  onOpenRule,
+  onOpenExercises,
 }: LessonReaderScreenProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
@@ -148,6 +160,20 @@ export function LessonReaderScreen({
     if (ok) onBack();
   };
 
+  const related = (
+    <RelatedMaterial
+      lessonId={lessonId}
+      unitId={unitId}
+      courseId={courseId}
+      practiceIds={practiceIds}
+      onOpenRule={onOpenRule}
+      onOpenExercises={ids => {
+        markAsRead().catch(() => undefined);
+        onOpenExercises(ids);
+      }}
+    />
+  );
+
   const finishControls = (
     <View style={{ gap: 8 }}>
       {markStatus === 'error' && (
@@ -218,7 +244,7 @@ export function LessonReaderScreen({
       )}
 
       {status === 'loaded' && data && data.kind === 'audio' && (
-        <AudioLessonView lessonId={lessonId} data={data} onFinished={onBack} />
+        <AudioLessonView lessonId={lessonId} data={data} onFinished={onBack} related={related} />
       )}
 
       {status === 'loaded' && data && data.kind === 'text' && (
@@ -278,6 +304,7 @@ export function LessonReaderScreen({
                   {t('lessonReader.noContent')}
                 </Text>
               )}
+              {related}
               {!alreadyRead && <View style={{ marginTop: 14 }}>{finishControls}</View>}
             </ScrollView>
           </ReaderCaptureContext.Provider>

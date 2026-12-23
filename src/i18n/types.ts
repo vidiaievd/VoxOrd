@@ -1144,6 +1144,9 @@ export interface Translations {
     showTranslation: string;
     hideTranslation: string;
     listenToWord: string;
+    /** Before the grammar a text is there to show, each name a link to its rule. */
+    inThisText: string;
+    textExercises: { one: string; few: string; many: string };
   };
 
   grammarRuleReader: {

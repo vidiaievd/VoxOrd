@@ -14,6 +14,8 @@ import {
   exerciseKeyResource,
   probeHistoryResource,
   grammarRuleResource,
+  lessonExercisesResource,
+  lessonGrammarResource,
   lessonReaderResource,
   unitContentsResource,
   vocabularyListResource,
@@ -776,12 +778,16 @@ export class CourseDownloader {
       return value !== null;
     };
     switch (item.contentType) {
-      case 'lesson':
-        return kept(
-          await this.fetch(
-            lessonReaderResource(item.contentId, courseId, uiLanguage, translation, containerOf),
-          ),
+      case 'lesson': {
+        const reader = await this.fetch(
+          lessonReaderResource(item.contentId, courseId, uiLanguage, translation, containerOf),
         );
+        if (!kept(reader)) return false;
+        // What stands under the text; without it the text is still downloaded.
+        await this.fetch(lessonGrammarResource(item.contentId, uiLanguage));
+        await this.fetch(lessonExercisesResource(item.contentId));
+        return true;
+      }
       case 'grammar_rule':
         return kept(
           await this.fetch(grammarRuleResource(item.contentId, courseId, uiLanguage, containerOf)),

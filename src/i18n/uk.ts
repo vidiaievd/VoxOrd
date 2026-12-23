@@ -1147,6 +1147,12 @@ export const uk: Translations = {
     showTranslation: 'Показати переклад абзацу',
     hideTranslation: 'Сховати переклад абзацу',
     listenToWord: 'Прослухати слово',
+    inThisText: 'У цьому тексті:',
+    textExercises: {
+      one: 'Вправи до цього тексту · {count} завдання',
+      few: 'Вправи до цього тексту · {count} завдання',
+      many: 'Вправи до цього тексту · {count} завдань',
+    },
   },
   grammarRuleReader: {
     title: 'Граматичне правило',

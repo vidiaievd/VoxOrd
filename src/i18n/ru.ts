@@ -1147,6 +1147,12 @@ export const ru: Translations = {
     showTranslation: 'Показать перевод абзаца',
     hideTranslation: 'Скрыть перевод абзаца',
     listenToWord: 'Прослушать слово',
+    inThisText: 'В этом тексте:',
+    textExercises: {
+      one: 'Упражнения к этому тексту · {count} задание',
+      few: 'Упражнения к этому тексту · {count} задания',
+      many: 'Упражнения к этому тексту · {count} заданий',
+    },
   },
   grammarRuleReader: {
     title: 'Грамматическое правило',
