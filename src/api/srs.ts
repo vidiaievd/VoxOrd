@@ -276,5 +276,5 @@ export async function unsuspendCard(cardId: string): Promise<void> {
  * back as it is. 422 — the rule is not one this learner has reached; 503 — try again later.
  */
 export async function addReachedAtom(atomId: string, courseId: string): Promise<SrsCard> {
-  return apiClient.post<SrsCard>(`/api/v1/srs/atoms/${atomId}/add`, { courseId });
+  return apiClient.post<SrsCard>(`/api/v1/srs/atoms/${encodeURIComponent(atomId)}/add`, { courseId });
 }

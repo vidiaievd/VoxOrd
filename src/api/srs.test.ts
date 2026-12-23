@@ -1,4 +1,5 @@
 import {
+  addReachedAtom,
   getDueCards,
   getSrsStats,
   predictedByRating,
@@ -146,5 +147,16 @@ describe('predictedByRating', () => {
 
   it('returns an empty map for a card with no predictions (the review response)', () => {
     expect(predictedByRating(makeCard({ predicted: [] }))).toEqual({});
+  });
+});
+
+describe('addReachedAtom', () => {
+  it('encodes a catalogue key in the path (platform plan 101)', async () => {
+    await addReachedAtom('nb:passive.s-form', 'course-1');
+
+    expect(mockPost).toHaveBeenLastCalledWith(
+      '/api/v1/srs/atoms/nb%3Apassive.s-form/add',
+      { courseId: 'course-1' },
+    );
   });
 });

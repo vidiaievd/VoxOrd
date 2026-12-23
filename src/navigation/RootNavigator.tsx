@@ -462,6 +462,26 @@ function Navigator() {
             unitId={screen.unitId}
             onBack={goBack}
             alreadyRead={screen.alreadyRead === true}
+            practiceIds={screen.exerciseIds}
+            onOpenRule={(ruleId, unitId) =>
+              navigateTo({
+                name: 'GrammarRuleReader',
+                ruleId,
+                unitId,
+                courseId: screen.courseId,
+                returnTo: screen,
+              })
+            }
+            onOpenExercises={exerciseIds =>
+              navigateTo({
+                name: 'ExerciseRunner',
+                exerciseIds,
+                startIndex: 0,
+                unitId: screen.unitId,
+                courseId: screen.courseId,
+                sourceLessonId: lessonId,
+              })
+            }
             onPractice={
               practiceIds.length === 0
                 ? undefined

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { LessonReaderContent } from '../../api/lessons';
 import { useMarkLessonRead } from '../../hooks/useMarkLessonRead';
 import { groupListeningStages, nextAudioLessonStage, type AudioLessonStage } from './listening/listeningStages';
@@ -12,6 +12,8 @@ interface AudioLessonViewProps {
   lessonId: string;
   data: LessonReaderContent;
   onFinished: () => void;
+  /** What stands under the lesson, once its stages are done. */
+  related?: React.ReactNode;
 }
 
 /**
@@ -20,7 +22,7 @@ interface AudioLessonViewProps {
  * `data.mediaIds` (resolved via `AudioPlayer`/`useAudioPlayer`), not from a
  * markdown token — see the note on `LessonReaderContent.mediaIds`.
  */
-export function AudioLessonView({ lessonId, data, onFinished }: AudioLessonViewProps) {
+export function AudioLessonView({ lessonId, data, onFinished, related }: AudioLessonViewProps) {
   const [stage, setStage] = useState<AudioLessonStage>('listen');
   const { status: markStatus, error: markError, markAsRead } = useMarkLessonRead(lessonId);
 
@@ -75,11 +77,14 @@ export function AudioLessonView({ lessonId, data, onFinished }: AudioLessonViewP
       )}
 
       {stage === 'done' && (
-        <DoneStage
-          submitting={markStatus === 'submitting'}
-          error={markError?.message ?? null}
-          onContinue={handleFinish}
-        />
+        <>
+          <DoneStage
+            submitting={markStatus === 'submitting'}
+            error={markError?.message ?? null}
+            onContinue={handleFinish}
+          />
+          {related ? <View style={styles.related}>{related}</View> : null}
+        </>
       )}
     </ScrollView>
   );
@@ -88,5 +93,9 @@ export function AudioLessonView({ lessonId, data, onFinished }: AudioLessonViewP
 const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
+  },
+  related: {
+    paddingHorizontal: 20,
+    paddingBottom: 24,
   },
 });

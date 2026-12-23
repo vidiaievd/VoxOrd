@@ -1139,6 +1139,12 @@ export const en: Translations = {
     showTranslation: 'Show the paragraph translation',
     hideTranslation: 'Hide the paragraph translation',
     listenToWord: 'Listen to the word',
+    inThisText: 'In this text:',
+    textExercises: {
+      one: 'Exercises for this text · {count} task',
+      few: 'Exercises for this text · {count} tasks',
+      many: 'Exercises for this text · {count} tasks',
+    },
   },
   grammarRuleReader: {
     title: 'Grammar rule',

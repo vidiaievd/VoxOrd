@@ -4,7 +4,13 @@ import { getExerciseAnswers, getExerciseDisplay, getProbeHistory } from '../api/
 import type { ProbeHistorySnapshot } from '../offline/engine/engine';
 import { exerciseKeyCacheKey, type ExerciseKey } from '../offline/engine/grading';
 import { getGrammarRuleExplanation, type GrammarRuleExplanation } from '../api/grammarRules';
-import { getLessonReaderContent, type LessonReaderContent } from '../api/lessons';
+import {
+  getLessonExerciseIds,
+  getLessonGrammarExamples,
+  getLessonReaderContent,
+  type LessonReaderContent,
+  type TextGrammarExample,
+} from '../api/lessons';
 import type { Container, CourseHomePayload, ExerciseDisplay, UnitContentsResult } from '../api/types';
 import { getUnitContents } from '../api/unitContents';
 import {
@@ -97,6 +103,23 @@ export function lessonReaderResource(
       return { ...content, targetLanguage: container.targetLanguage };
     },
   };
+}
+
+/** «In this text: …» — the names are in the interface language. */
+export function lessonGrammarResource(
+  lessonId: string,
+  uiLanguage: string,
+): CourseResource<TextGrammarExample[]> {
+  const keyFor = (language: string) => `lesson-grammar:${lessonId}:${language}`;
+  return {
+    key: keyFor(uiLanguage),
+    fallbackKeys: otherLanguageKeys(uiLanguage, keyFor),
+    load: () => getLessonGrammarExamples(lessonId, uiLanguage),
+  };
+}
+
+export function lessonExercisesResource(lessonId: string): CourseResource<string[]> {
+  return { key: `lesson-exercises:${lessonId}`, load: () => getLessonExerciseIds(lessonId) };
 }
 
 export function grammarRuleResource(
