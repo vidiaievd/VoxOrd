@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, Image } from 'react-native';
 import { ColorScheme } from '../../theme/colors';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useModal } from '../../providers/ModalProvider';
 import type { LessonParagraph } from '../../api/types';
-import type { ReaderGlossaryEntry } from '../../api/lessons';
+import type { LessonTextSpan, ReaderGlossaryEntry } from '../../api/lessons';
+import { placeSpanMarks, type SpanMark } from '../../lib/text/spanMarks';
 import { getMediaAsset } from '../../api/media';
 import { tokenizeGlossary } from '../../utils/tokenizeGlossary';
 import { sentenceAt, wordRuns } from '../../lib/text/wordRuns';
@@ -18,6 +19,7 @@ import {
   type ReaderTextStyle,
 } from './captureContext';
 import { Icon } from '../../components/ui';
+import { withAlpha } from '../../components/ui/color';
 import { useTranslation } from '../../i18n';
 import { readerBlocks, type Inline, type ReaderBlock } from '../../lib/text/readerBlocks';
 import { inlineOffsets, inlinesText } from '../../lib/prosody/blockOffsets';
@@ -38,6 +40,14 @@ interface ProsodyRun {
 }
 
 const ProsodyRunContext = React.createContext<ProsodyRun | null>(null);
+
+/** The author's notes placed on a paragraph, and what opens one. */
+interface SpanRun {
+  placed: Map<Inline[], SpanMark[]>;
+  open: (span: LessonTextSpan) => void;
+}
+
+const SpanRunContext = React.createContext<SpanRun | null>(null);
 
 /** A run of text drawn with the pronunciation, or `null` when it cannot be placed in the layer. */
 function ProsodyInlines({
@@ -72,6 +82,9 @@ interface ParagraphViewProps {
   textStyle: ReaderTextStyle;
   /** Set when the learner reads with the pronunciation on and this paragraph has a layer. */
   prosody?: ParagraphProsody | null;
+  /** The author's notes anchored to this paragraph. */
+  spans?: readonly LessonTextSpan[];
+  onOpenSpan?: (span: LessonTextSpan) => void;
 }
 
 /**
@@ -85,6 +98,8 @@ export function ParagraphView({
   glossaryIndex,
   textStyle,
   prosody = null,
+  spans,
+  onOpenSpan,
 }: ParagraphViewProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -102,6 +117,14 @@ export function ParagraphView({
     [prosody, paragraph.target, blocks],
   );
 
+  const spanRun = useMemo<SpanRun | null>(
+    () =>
+      spans && spans.length > 0 && onOpenSpan
+        ? { placed: placeSpanMarks(paragraph.target, blocks, spans), open: onOpenSpan }
+        : null,
+    [spans, onOpenSpan, paragraph.target, blocks],
+  );
+
   // A paragraph that held only media the reader plays elsewhere — the narration's token.
   if (blocks.length === 0) return null;
 
@@ -109,6 +132,7 @@ export function ParagraphView({
     <ReaderCaptureContext.Provider value={capture}>
       <ReaderTextStyleContext.Provider value={textStyle}>
       <ProsodyRunContext.Provider value={run}>
+      <SpanRunContext.Provider value={spanRun}>
       <View style={[styles.paragraph, textStyle.tone === 'current' && styles.paragraphCurrent]}>
         {blocks.map((block, i) => (
           <BlockView key={i} block={block} glossaryIndex={glossaryIndex} />
@@ -136,6 +160,7 @@ export function ParagraphView({
           </>
         )}
       </View>
+      </SpanRunContext.Provider>
       </ProsodyRunContext.Provider>
       </ReaderTextStyleContext.Provider>
     </ReaderCaptureContext.Provider>
@@ -269,6 +294,61 @@ function Inlines({
         }
       : null;
 
+  const { t } = useTranslation();
+  const spanRun = useContext(SpanRunContext);
+  const marks = spanRun?.placed.get(inlines) ?? [];
+  // A token is cut where a note begins or ends, so its phrase alone is tinted.
+  const cuts = marks.flatMap(mark => [mark.start, mark.end]).sort((a, b) => a - b);
+  const hueOf = (mark: SpanMark) =>
+    mark.span.kind === 'grammar' ? colors.success : colors.warning;
+
+  /** One piece of a token: a glossary word, or words each opening «Add to my words». */
+  const drawPiece = (
+    text: string,
+    offset: number,
+    entry: ReaderGlossaryEntry | null | undefined,
+    tapped: string,
+  ) => {
+    if (entry) {
+      const source = sourceAt(offset);
+      const selected = config?.type === 'glossary' && config.entry === entry;
+      return (
+        <Text
+          style={selected ? styles.glossaryWordSelected : styles.glossaryWord}
+          onPress={() =>
+            show({
+              type: 'glossary',
+              entry,
+              ...(source ? { capture: { surfaceForm: tapped, source } } : {}),
+            })
+          }
+        >
+          {text}
+        </Text>
+      );
+    }
+    if (!capture) return <Text>{text}</Text>;
+    return (
+      <Text>
+        {wordRuns(text).map((run, k) =>
+          run.isWord ? (
+            <Text
+              key={k}
+              onPress={() => {
+                const source = sourceAt(offset + run.start);
+                if (source) show({ type: 'addWord', surfaceForm: run.text, source });
+              }}
+            >
+              {run.text}
+            </Text>
+          ) : (
+            run.text
+          ),
+        )}
+      </Text>
+    );
+  };
+
   let inlineStart = 0;
   return (
     <>
@@ -281,46 +361,44 @@ function Inlines({
           <Text key={i} style={emphasis}>
             {tokenizeGlossary(inline.text, glossaryIndex).map((token, j) => {
               const offset = tokenStart;
-              tokenStart += token.text.length;
-              if (token.entry) {
-                const source = sourceAt(offset);
-                const selected = config?.type === 'glossary' && config.entry === token.entry;
+              const end = offset + token.text.length;
+              tokenStart = end;
+              const bounds = [offset, ...cuts.filter(at => at > offset && at < end), end];
+              return bounds.slice(0, -1).map((from, p) => {
+                const to = bounds[p + 1]!;
+                const text = token.text.slice(from - offset, to - offset);
+                const inside = marks.find(mark => mark.start <= from && to <= mark.end);
+                const piece = drawPiece(text, from, token.entry, token.text);
                 return (
-                  <Text
-                    key={j}
-                    style={selected ? styles.glossaryWordSelected : styles.glossaryWord}
-                    onPress={() =>
-                      show({
-                        type: 'glossary',
-                        entry: token.entry!,
-                        ...(source ? { capture: { surfaceForm: token.text, source } } : {}),
-                      })
-                    }
-                  >
-                    {token.text}
-                  </Text>
-                );
-              }
-              if (!capture) return <Text key={j}>{token.text}</Text>;
-              return (
-                <Text key={j}>
-                  {wordRuns(token.text).map((run, k) =>
-                    run.isWord ? (
-                      <Text
-                        key={k}
-                        onPress={() => {
-                          const source = sourceAt(offset + run.start);
-                          if (source) show({ type: 'addWord', surfaceForm: run.text, source });
-                        }}
-                      >
-                        {run.text}
+                  <React.Fragment key={`${j}:${p}`}>
+                    {inside ? (
+                      <Text style={{ backgroundColor: withAlpha(hueOf(inside), 0.22) }}>
+                        {piece}
                       </Text>
                     ) : (
-                      run.text
-                    ),
-                  )}
-                </Text>
-              );
+                      piece
+                    )}
+                    {marks
+                      .filter(mark => mark.end === to)
+                      .map(mark => (
+                        <Text
+                          key={mark.span.id}
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            mark.span.kind === 'grammar'
+                              ? t('lessonReader.showRule')
+                              : t('lessonReader.showNote')
+                          }
+                          suppressHighlighting
+                          style={{ color: hueOf(mark) }}
+                          onPress={() => spanRun!.open(mark.span)}
+                        >
+                          {' \u24D8'}
+                        </Text>
+                      ))}
+                  </React.Fragment>
+                );
+              });
             })}
           </Text>
         );

@@ -1129,6 +1129,11 @@ export interface Translations {
       error: string;
     };
     /** The button at the end of a text that leads into its exercises. */
+    annotationPhrase: string;
+    annotationGrammar: string;
+    showNote: string;
+    showRule: string;
+    openRule: string;
     toExercises: string;
     /** The same button when the text leads into none: it closes the reader. */
     finish: string;

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from '../../i18n';
@@ -8,6 +8,10 @@ import { useModal } from '../../providers/ModalProvider';
 import { useLessonReader } from '../../hooks/useLessonReader';
 import { useMarkLessonRead } from '../../hooks/useMarkLessonRead';
 import { useUnitNumber } from '../../hooks/useUnitNumber';
+import { useRuleUnits } from '../../hooks/useRuleUnits';
+import { useSwrResource } from '../../hooks/useSwrResource';
+import { lessonSpansResource } from '../../lib/courseResources';
+import type { LessonTextSpan } from '../../api/lessons';
 import { buildGlossaryIndex } from '../../utils/tokenizeGlossary';
 import { ParagraphView } from './ParagraphView';
 import { AudioLessonView } from './AudioLessonView';
@@ -94,6 +98,47 @@ export function LessonReaderScreen({
     () => buildGlossaryIndex(data?.glossary ?? []),
     [data?.glossary],
   );
+  // The author's notes on the text's phrases and grammar; the text never waits for them.
+  const spansResource = useMemo(
+    () =>
+      data?.kind === 'text' && data.variantId
+        ? lessonSpansResource(lessonId, data.variantId)
+        : null,
+    [lessonId, data?.kind, data?.variantId],
+  );
+  const spans = useSwrResource<LessonTextSpan[]>(
+    spansResource?.key ?? null,
+    () => spansResource!.load(),
+  ).data;
+  const spansByParagraph = useMemo(() => {
+    const byIndex = new Map<number, LessonTextSpan[]>();
+    for (const span of spansResource ? (spans ?? []) : []) {
+      const list = byIndex.get(span.paragraphIndex) ?? [];
+      list.push(span);
+      byIndex.set(span.paragraphIndex, list);
+    }
+    return byIndex;
+  }, [spansResource, spans]);
+  const ruleUnits = useRuleUnits(
+    (spans ?? []).flatMap(span => (span.kind === 'grammar' && span.refId ? [span.refId] : [])),
+    unitId,
+    courseId,
+  );
+  const openSpan = useCallback(
+    (span: LessonTextSpan) => {
+      const ruleUnit = span.refId ? ruleUnits.get(span.refId) : undefined;
+      show({
+        type: 'annotation',
+        span,
+        courseId,
+        ...(span.kind === 'grammar' && ruleUnit
+          ? { onOpenRule: () => onOpenRule(span.refId!, ruleUnit) }
+          : {}),
+      });
+    },
+    [ruleUnits, show, courseId, onOpenRule],
+  );
+
   // Words can be added to «My words» once the text's language is known.
   const capture = useMemo<ReaderCapture | null>(
     () =>
@@ -291,6 +336,8 @@ export function LessonReaderScreen({
                   paragraph={paragraph}
                   paragraphIndex={i}
                   glossaryIndex={glossaryIndex}
+                  spans={spansByParagraph.get(i)}
+                  onOpenSpan={openSpan}
                   textStyle={{ fontSize: readerFontSize, tone: tones[i] ?? 'plain' }}
                   prosody={
                     drawnLens !== null && prosodyLayers?.[i]?.text === paragraph.target

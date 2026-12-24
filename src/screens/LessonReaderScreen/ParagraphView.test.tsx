@@ -52,3 +52,49 @@ describe('ParagraphView narration mark (OQ-130 б)', () => {
     }
   });
 });
+
+describe('ParagraphView author notes (1.8-202)', () => {
+  const target = 'Jeg tar te i stedet for kaffe.';
+  const note = {
+    id: 'span-1',
+    paragraphIndex: 0,
+    charStart: target.indexOf('i stedet for'),
+    charEnd: target.indexOf('i stedet for') + 'i stedet for'.length,
+    kind: 'chunk' as const,
+    refId: null,
+    textSnapshot: 'i stedet for',
+    note: 'Вместо чего-то.',
+  };
+
+  it('marks the phrase and opens its note from the sign after it', () => {
+    const onOpenSpan = jest.fn();
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      r = ReactTestRenderer.create(
+        <ParagraphView
+          paragraph={{ target, translation: null } as never}
+          paragraphIndex={0}
+          glossaryIndex={new Map()}
+          textStyle={{ fontSize: 17, tone: 'plain' }}
+          spans={[note]}
+          onOpenSpan={onOpenSpan}
+        />,
+      );
+    });
+
+    const sign = r.root.find(
+      node => (node.type as unknown) === 'Text' && node.props.accessibilityLabel === 'lessonReader.showNote',
+    );
+    act(() => sign.props.onPress());
+
+    expect(onOpenSpan).toHaveBeenCalledWith(note);
+    // A tint, not an underline: Android draws an underline in the text's colour, and the
+    // phrase would look like a glossary word.
+    const tinted = r.root.findAll(
+      node =>
+        (node.type as unknown) === 'Text' &&
+        StyleSheet.flatten(node.props.style)?.backgroundColor !== undefined,
+    );
+    expect(tinted.length).toBeGreaterThan(0);
+  });
+});

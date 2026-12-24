@@ -16,6 +16,7 @@ import {
   grammarRuleResource,
   lessonExercisesResource,
   lessonGrammarResource,
+  lessonSpansResource,
   lessonReaderResource,
   unitContentsResource,
   vocabularyListResource,
@@ -786,6 +787,9 @@ export class CourseDownloader {
         // What stands under the text; without it the text is still downloaded.
         await this.fetch(lessonGrammarResource(item.contentId, uiLanguage));
         await this.fetch(lessonExercisesResource(item.contentId));
+        if (reader.kind === 'text' && reader.variantId) {
+          await this.fetch(lessonSpansResource(item.contentId, reader.variantId));
+        }
         return true;
       }
       case 'grammar_rule':
