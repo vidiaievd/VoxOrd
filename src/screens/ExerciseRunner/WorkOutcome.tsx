@@ -4,10 +4,12 @@ import {
   getAttemptKey,
   sendSelfRating,
   SELF_RATINGS,
+  type AdvisoryRemark,
   type AdvisoryReview,
   type AttemptKey,
   type SelfRating,
 } from '../../api/learnerKey';
+import { getSpeechTaskNames } from '../../api/speechTasks';
 import { Icon } from '../../components/ui';
 import { useOnFreeOwnPlan } from '../../hooks/useOnFreeOwnPlan';
 import { useTranslation } from '../../i18n';
@@ -16,6 +18,9 @@ import { closePlusHint, takePlusHint } from '../../store/plusHintStore';
 import { ColorScheme } from '../../theme/colors';
 import { AiReviewBody } from './AiReviewPanel';
 import { LearnerKeyPanel } from './LearnerKeyPanel';
+import { renewalDate } from '../SoundSessionScreen/soundSessionLogic';
+import { DisputeProblem, RemarkDispute, SpeechMarkBox, useDispute, type Dispute } from './advisoryRows';
+import { anyReviewed, SpeechNotMadeOut, SpeechReviewCards, type SpeechScreen } from './SpeechReview';
 
 /** How often the attempt is read again while a model's advisory review is on its way. */
 export const ADVISORY_POLL_MS = 3000;
@@ -39,6 +44,11 @@ export interface WorkOutcomeProps {
    * (the passage is its own example and is on the screen).
    */
   showKey?: boolean;
+  /**
+   * A monologue or a dialogue (plan 104): what the screen knows of its prompts, so the review is
+   * drawn prompt by prompt. Absent for every text work and for a passage read aloud.
+   */
+  speech?: SpeechScreen;
 }
 
 /**
@@ -56,7 +66,7 @@ export interface WorkOutcomeProps {
  * chosen for them, and the buttons work while the model still reads or when its review never
  * comes. Work handed in offline gets its review once the hand-in reaches the server.
  */
-export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true }: WorkOutcomeProps) {
+export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true, speech }: WorkOutcomeProps) {
   const [read, setRead] = useState<AttemptKey | null>(null);
   const [rating, setRating] = useState<SelfRating | null>(null);
 
@@ -91,23 +101,62 @@ export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true }:
     };
   }, [exerciseId, attemptId, revision]);
 
+  const dispute = useDispute(exerciseId, attemptId, review =>
+    setRead(prev => (prev === null ? prev : { ...prev, advisory: review })),
+  );
+  const selfRated = read?.status === 'NO_REVIEWER';
+  const review = selfRated ? read?.advisory ?? null : null;
+  const names = useSpeechTaskNames(
+    review !== null && review.speechMarks.length > 0 ? speech?.language ?? 'nb' : null,
+  );
+  const spoken = speech !== undefined && review?.status === 'ready' ? review.speech : null;
+  const cards = anyReviewed(spoken);
+
+  // What the review draws itself, so the screen around it does not repeat it.
+  const onShown = speech?.onShown;
+  const redoShown = spoken !== null && (!cards || spoken.prompts.some(p => p.status === 'unclear'));
+  useEffect(() => {
+    onShown?.({ takes: cards, redo: redoShown });
+  }, [cards, redoShown, onShown]);
+
   if (read === null) return null;
-  const selfRated = read.status === 'NO_REVIEWER';
   const keyShown = showKey && read.key !== null;
   if (!keyShown && !selfRated) return null;
-  const advisory = selfRated ? read.advisory ?? null : null;
+  const advisory = review;
+  const rated = rating !== null;
   const suggested = advisory?.status === 'ready' ? advisory.suggestedRating : null;
 
   return (
     <View style={{ marginTop: 16, gap: 14 }}>
       {advisory !== null ? (
-        <AdvisoryPanel
-          advisory={advisory}
-          templateCode={read.templateCode ?? ''}
-          criteria={read.criteria ?? new Map()}
-        />
+        speech !== undefined && spoken !== null && cards ? (
+          <SpeechReviewCards
+            advisory={advisory}
+            speech={spoken}
+            screen={speech}
+            examples={read.key !== null && 'prompts' in read.key ? read.key.prompts : []}
+            names={names}
+            rated={rated}
+            dispute={dispute}
+          />
+        ) : spoken !== null ? (
+          <SpeechNotMadeOut onRedo={speech?.onRedo} />
+        ) : (
+          <AdvisoryPanel
+            advisory={advisory}
+            templateCode={read.templateCode ?? ''}
+            criteria={read.criteria ?? new Map()}
+            spoken={speech !== undefined}
+            names={names}
+            rated={rated}
+            dispute={dispute}
+          />
+        )
       ) : null}
-      {keyShown && read.key !== null ? <LearnerKeyPanel learnerKey={read.key} showRubric={selfRated} /> : null}
+      {/* The cards carry each prompt's example themselves. */}
+      {keyShown && !cards && read.key !== null ? (
+        <LearnerKeyPanel learnerKey={read.key} showRubric={selfRated} />
+      ) : null}
       {selfRated ? (
         <SelfRatingCard
           exerciseId={exerciseId}
@@ -115,6 +164,7 @@ export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true }:
           rating={rating}
           hasKey={keyShown}
           suggested={suggested}
+          bringsRules={advisory?.remarks.some(r => !r.disputed) === true}
           onRated={setRating}
         />
       ) : null}
@@ -125,21 +175,67 @@ export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true }:
 }
 
 /**
+ * Task key → its name in the learner's language, asked only when there is a mark to name
+ * (`language` null otherwise). A failed read leaves the names empty; the marks still show.
+ */
+function useSpeechTaskNames(language: string | null): ReadonlyMap<string, string> {
+  const { language: locale } = useTranslation();
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(NO_NAMES);
+
+  useEffect(() => {
+    if (language === null) return;
+    let live = true;
+    getSpeechTaskNames(language, locale).then(
+      found => live && setNames(found),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [language, locale]);
+
+  return names;
+}
+
+const NO_NAMES: ReadonlyMap<string, string> = new Map();
+
+/**
  * The model's advisory review, labelled as AI's from the first frame: reading, the review, or
- * one line that it is not coming. No dispute — the learner's rating is the answer.
+ * one line that it is not coming. A live answer that was made out is drawn prompt by prompt
+ * instead (`SpeechReviewCards`).
  */
 function AdvisoryPanel({
   advisory,
   templateCode,
   criteria,
+  spoken,
+  names,
+  rated,
+  dispute,
 }: {
   advisory: AdvisoryReview;
   templateCode: string;
   criteria: Map<string, string>;
+  /** A live answer: the machine listens rather than reads. */
+  spoken: boolean;
+  names: ReadonlyMap<string, string>;
+  rated: boolean;
+  dispute: Dispute;
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { colors } = useTheme();
   const styles = makeStyles(colors);
+
+  if (advisory.status === 'unavailable' && advisory.availableAt !== null) {
+    return (
+      <View style={styles.spent} accessibilityLiveRegion="polite">
+        <Text style={styles.ask}>{t('exerciseRunner.selfReview.speech.spentTitle')}</Text>
+        <Text style={styles.summary}>
+          {t('exerciseRunner.selfReview.speech.spentBody', { date: renewalDate(new Date(advisory.availableAt), language) })}
+        </Text>
+      </View>
+    );
+  }
 
   if (advisory.status === 'unavailable') {
     return (
@@ -160,19 +256,29 @@ function AdvisoryPanel({
         <View style={styles.readingRow}>
           <ActivityIndicator size="small" color={colors.accentBase} />
           <Text style={[styles.note, { flex: 1 }]} accessibilityLiveRegion="polite">
-            {t('exerciseRunner.selfReview.advisory.reading')}
+            {spoken
+              ? t('exerciseRunner.selfReview.speech.listening')
+              : t('exerciseRunner.selfReview.advisory.reading')}
           </Text>
         </View>
       ) : (
         <>
           <Text style={styles.caveat}>{t('exerciseRunner.selfReview.advisory.caveat')}</Text>
           {advisory.comment !== null ? <Text style={styles.summary}>{advisory.comment}</Text> : null}
+          {advisory.speechMarks.map(mark => (
+            <SpeechMarkBox key={mark.index} mark={mark} name={names.get(mark.taskKey) ?? null} dispute={dispute} />
+          ))}
           <AiReviewBody
             items={advisory.remarks}
             marks={advisory.marks}
             templateCode={templateCode}
             criteria={criteria}
+            // The body hands back the very rows it was given.
+            remarkFooter={remark => (
+              <RemarkDispute remark={remark as AdvisoryRemark} rated={rated} spoken={false} dispute={dispute} />
+            )}
           />
+          <DisputeProblem dispute={dispute} />
         </>
       )}
     </View>
@@ -185,6 +291,7 @@ function SelfRatingCard({
   rating,
   hasKey,
   suggested,
+  bringsRules,
   onRated,
 }: {
   exerciseId: string;
@@ -193,6 +300,8 @@ function SelfRatingCard({
   hasKey: boolean;
   /** The rating a model's ready advisory review suggests; highlighted, never chosen for them. */
   suggested: SelfRating | null;
+  /** The review has remarks whose rules the rating will bring back sooner (plan 104). */
+  bringsRules: boolean;
   onRated: (rating: SelfRating) => void;
 }) {
   const { t } = useTranslation();
@@ -243,6 +352,7 @@ function SelfRatingCard({
         {suggested !== null
           ? t('exerciseRunner.selfReview.advisory.askWhy', { rating: labelOf(suggested) })
           : t('exerciseRunner.selfReview.askWhy')}
+        {bringsRules ? ` ${t('exerciseRunner.selfReview.speech.rulesSooner')}` : ''}
       </Text>
       <View style={styles.choices} accessibilityRole="radiogroup">
         {SELF_RATINGS.map(choice => {
@@ -350,6 +460,14 @@ const makeStyles = (colors: ColorScheme) =>
     },
     choiceGood: { borderColor: colors.accentBase },
     choiceSuggested: { borderColor: colors.accentBase, borderWidth: 2.5, backgroundColor: colors.surface },
+    spent: {
+      gap: 6,
+      padding: 14,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.neutral800,
+      backgroundColor: colors.surface,
+    },
     advisory: {
       borderRadius: 14,
       borderWidth: 1.5,

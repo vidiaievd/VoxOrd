@@ -170,6 +170,9 @@ describe('readAdvisory (platform plan 91, 1.8-91)', () => {
       comment: null,
       remarks: [],
       marks: null,
+      speech: null,
+      speechMarks: [],
+      availableAt: null,
     });
     expect(readAdvisory({ status: 'unavailable' })?.status).toBe('unavailable');
   });
@@ -202,11 +205,65 @@ describe('readAdvisory (platform plan 91, 1.8-91)', () => {
       suggestedRating: 'HARD',
       comment: 'Fine.',
       remarks: [
-        { itemId: 'i1', sentenceIndex: 1, aspect: 'grammar', fragment: 'har gå', comment: 'Participle.', suggestion: 'har gått' },
+        {
+          index: 0,
+          disputed: false,
+          itemId: 'i1',
+          sentenceIndex: 1,
+          aspect: 'grammar',
+          fragment: 'har gå',
+          comment: 'Participle.',
+          suggestion: 'har gått',
+        },
       ],
       marks: [{ criterionId: 'c1', mark: 3, reason: 'All points.' }],
+      speech: null,
+      speechMarks: [],
+      availableAt: null,
     });
     expect(JSON.stringify(advisory)).not.toContain('secret-model');
     expect(readAdvisory({ status: 'ready', suggestedRating: 'EASY', remarks: [] })?.suggestedRating).toBeNull();
+  });
+});
+
+describe('readAdvisory — a live answer (platform plan 104)', () => {
+  it('reads the prompts, the task marks with their place in the list, and the date of a spent month', () => {
+    const advisory = readAdvisory({
+      status: 'ready',
+      suggestedRating: null,
+      remarks: [{ itemId: 7 }, { itemId: 'p1', comment: 'Order.', disputed: true }],
+      speech: {
+        points: 5,
+        max: 9,
+        criteria: [{ id: 'c1', name: 'Content', weight: 2, marked: true }],
+        prompts: [
+          {
+            itemId: 'p1',
+            status: 'reviewed',
+            words: [{ text: 'nei', agreed: true }, { text: 'vi' }],
+            marks: [{ criterionId: 'c1', mark: 3 }, { criterionId: 'c2', mark: 9 }],
+            points: 5,
+            max: 9,
+          },
+          { itemId: 'p2', status: 'unclear', words: [] },
+          { itemId: 'p3', status: 'lost' },
+        ],
+      },
+      speechMarks: [{ taskKey: 7 }, { itemKey: 'p1', taskKey: 'a.b', result: 'partly', reason: 'Half.' }],
+    });
+    // A row the phone cannot read is dropped; the next keeps its place, which is how it is disputed.
+    expect(advisory?.remarks).toEqual([expect.objectContaining({ index: 1, disputed: true })]);
+    expect(advisory?.speechMarks).toEqual([
+      { index: 1, itemKey: 'p1', taskKey: 'a.b', result: 'partly', reason: 'Half.', disputed: false },
+    ]);
+    expect(advisory?.speech?.prompts.map(p => p.status)).toEqual(['reviewed', 'unclear']);
+    expect(advisory?.speech?.prompts[0].words).toEqual([
+      { text: 'nei', agreed: true },
+      { text: 'vi', agreed: false },
+    ]);
+    expect(advisory?.speech?.prompts[0].marks).toEqual([{ criterionId: 'c1', mark: 3 }]);
+    expect(readAdvisory({ status: 'unavailable', availableAt: '2027-01-14T00:00:00Z' })?.availableAt).toBe(
+      '2027-01-14T00:00:00Z',
+    );
   });
 });

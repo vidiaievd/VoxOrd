@@ -1349,6 +1349,47 @@ export interface Translations {
       rateClosed: string;
       plusHint: string;
       plusHintClose: string;
+      /** A live answer's review, prompt by prompt, and the disputes (platform plan 104). */
+      speech: {
+        task: string;
+        taskYes: string;
+        taskPartly: string;
+        taskNo: string;
+        disagree: string;
+        agreeAgain: string;
+        noted: string;
+        saidOther: string;
+        notMistake: string;
+        restore: string;
+        withdrawn: string;
+        disputeRated: string;
+        disputeFailed: string;
+        points: PluralForms;
+        reviewedCount: PluralForms;
+        promptPoints: string;
+        caveatStart: string;
+        caveatDotted: string;
+        caveatEnd: string;
+        partner: string;
+        heard: string;
+        noRemarks: string;
+        criterion: string;
+        criterionTwice: string;
+        example: string;
+        collapse: string;
+        expand: string;
+        noScore: string;
+        notMadeOutTitle: string;
+        notMadeOutBody: string;
+        unclearBody: string;
+        recordAgain: string;
+        listening: string;
+        spentTitle: string;
+        spentBody: string;
+        notByEar: string;
+        trainPronunciation: string;
+        rulesSooner: string;
+      };
       /** A model's advisory review of work the learner rates (platform plan 91, 1.8-91). */
       advisory: {
         label: string;

@@ -81,6 +81,50 @@ export const SELF_RATINGS: readonly SelfRating[] = ['GOOD', 'HARD', 'AGAIN'];
  */
 export type AdvisoryStatus = 'pending' | 'ready' | 'unavailable';
 
+/** A remark of the review, with its place in the engine's list: that is how it is disputed. */
+export interface AdvisoryRemark extends AiReviewRemark {
+  index: number;
+  /** «I said something else»: its rule is not brought back sooner (platform plan 104). */
+  disputed: boolean;
+}
+
+export type SpeechTaskResult = 'yes' | 'partly' | 'no';
+
+/** «Done / half done / not done» on a speech task, apart from the points (plan 104). */
+export interface AdvisorySpeechMark {
+  index: number;
+  /** The prompt; null — the work as a whole. */
+  itemKey: string | null;
+  taskKey: string;
+  result: SpeechTaskResult;
+  reason: string;
+  disputed: boolean;
+}
+
+export interface AdvisorySpeechWord {
+  text: string;
+  /** Both recognizers heard it. No remark is ever made on the others. */
+  agreed: boolean;
+}
+
+export interface AdvisorySpeechPrompt {
+  itemId: string;
+  /** `unclear` — the speech could not be made out: no marks, and not a zero. */
+  status: 'reviewed' | 'unclear';
+  words: AdvisorySpeechWord[];
+  marks: { criterionId: string; mark: 0 | 1 | 2 | 3 }[];
+  points: number | null;
+  max: number | null;
+}
+
+/** What only a live answer has — a `read_aloud` monologue or dialogue (plan 104). */
+export interface AdvisorySpeech {
+  points: number;
+  max: number;
+  criteria: { id: string; name: string; weight: 1 | 2; marked: boolean }[];
+  prompts: AdvisorySpeechPrompt[];
+}
+
 export interface AdvisoryReview {
   status: AdvisoryStatus;
   /** Only on `ready`. */
@@ -88,9 +132,15 @@ export interface AdvisoryReview {
   /** The model's summary to the learner; only on `ready`. */
   comment: string | null;
   /** Empty unless `ready`. */
-  remarks: AiReviewRemark[];
+  remarks: AdvisoryRemark[];
   /** An essay's marks per criterion; null unless `ready` and the work has a rubric. */
   marks: AiReviewMark[] | null;
+  /** A live answer only; null on a text work and unless `ready`. */
+  speech: AdvisorySpeech | null;
+  /** Speech tasks the model marked, on a live answer or a text work. */
+  speechMarks: AdvisorySpeechMark[];
+  /** `unavailable` because the month's reviews are spent: when they come back. */
+  availableAt: string | null;
 }
 
 /** What the result card needs from one attempt — nothing else of the record is kept. */
@@ -150,11 +200,23 @@ export function readAdvisory(raw: unknown): AdvisoryReview | null {
   const status = raw.status as AdvisoryStatus;
   if (!ADVISORY_STATUSES.includes(status)) return null;
   if (status !== 'ready') {
-    return { status, suggestedRating: null, comment: null, remarks: [], marks: null };
+    return {
+      status,
+      suggestedRating: null,
+      comment: null,
+      remarks: [],
+      marks: null,
+      speech: null,
+      speechMarks: [],
+      availableAt: nonEmpty(raw.availableAt),
+    };
   }
-  const remarks = arrayOf<AiReviewRemark>(raw.remarks, r =>
+  // The index is the row's place in the engine's list, kept past rows this screen cannot read.
+  const remarks = indexed<AdvisoryRemark>(raw.remarks, (r, index) =>
     typeof r.itemId === 'string' && typeof r.comment === 'string'
       ? {
+          index,
+          disputed: r.disputed === true,
           itemId: r.itemId,
           sentenceIndex: typeof r.sentenceIndex === 'number' ? r.sentenceIndex : 0,
           aspect: typeof r.aspect === 'string' ? r.aspect : '',
@@ -177,7 +239,89 @@ export function readAdvisory(raw: unknown): AdvisoryReview | null {
     comment: nonEmpty(raw.comment),
     remarks,
     marks,
+    speech: readSpeech(raw.speech),
+    speechMarks: indexed<AdvisorySpeechMark>(raw.speechMarks, (m, index) =>
+      typeof m.taskKey === 'string' && (m.result === 'yes' || m.result === 'partly' || m.result === 'no')
+        ? {
+            index,
+            itemKey: nonEmpty(m.itemKey),
+            taskKey: m.taskKey,
+            result: m.result,
+            reason: typeof m.reason === 'string' ? m.reason : '',
+            disputed: m.disputed === true,
+          }
+        : null,
+    ),
+    availableAt: null,
   };
+}
+
+function readSpeech(raw: unknown): AdvisorySpeech | null {
+  if (!isRecord(raw) || typeof raw.points !== 'number' || typeof raw.max !== 'number') return null;
+  const prompts = arrayOf<AdvisorySpeechPrompt>(raw.prompts, p =>
+    typeof p.itemId === 'string' && (p.status === 'reviewed' || p.status === 'unclear')
+      ? {
+          itemId: p.itemId,
+          status: p.status,
+          words: arrayOf(p.words, w =>
+            typeof w.text === 'string' ? { text: w.text, agreed: w.agreed === true } : null,
+          ),
+          marks: arrayOf(p.marks, m =>
+            typeof m.criterionId === 'string' && (m.mark === 0 || m.mark === 1 || m.mark === 2 || m.mark === 3)
+              ? { criterionId: m.criterionId, mark: m.mark as 0 | 1 | 2 | 3 }
+              : null,
+          ),
+          points: typeof p.points === 'number' ? p.points : null,
+          max: typeof p.max === 'number' ? p.max : null,
+        }
+      : null,
+  );
+  if (prompts.length === 0) return null;
+  return {
+    points: raw.points,
+    max: raw.max,
+    criteria: arrayOf(raw.criteria, c =>
+      typeof c.id === 'string' && typeof c.name === 'string'
+        ? { id: c.id, name: c.name, weight: c.weight === 2 ? (2 as const) : (1 as const), marked: c.marked === true }
+        : null,
+    ),
+    prompts,
+  };
+}
+
+function indexed<T>(raw: unknown, read: (row: Record<string, unknown>, index: number) => T | null): T[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((row: unknown, index) => {
+    const value = isRecord(row) ? read(row, index) : null;
+    return value === null ? [] : [value];
+  });
+}
+
+/** Which row of the review the learner disagrees with. */
+export type DisputeRow = 'remarks' | 'speech-marks';
+
+export type DisputeOutcome =
+  | { ok: true; advisory: AdvisoryReview }
+  /** `rated` — the rules of the remarks left with the rating. */
+  | { ok: false; reason: 'rated' | 'failed' };
+
+/** Withdraw a remark, or disagree with a speech task's mark (plan 104). Answers the review as it now stands. */
+export async function sendDispute(
+  exerciseId: string,
+  attemptId: string,
+  row: DisputeRow,
+  index: number,
+  disputed: boolean,
+): Promise<DisputeOutcome> {
+  try {
+    const answer = await apiClient.put<unknown>(`${ATTEMPT_PATH(exerciseId, attemptId)}/advisory/${row}/${index}`, {
+      disputed,
+    });
+    const advisory = readAdvisory(answer);
+    return advisory === null ? { ok: false, reason: 'failed' } : { ok: true, advisory };
+  } catch (e) {
+    return { ok: false, reason: e instanceof ApiError && e.status === 409 ? 'rated' : 'failed' };
+  }
 }
 
 export type SelfRateOutcome =

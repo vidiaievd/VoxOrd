@@ -365,18 +365,21 @@ export function AiReviewBody({
   marks,
   templateCode,
   criteria,
+  remarkFooter,
 }: {
   items: AiReviewRemark[];
   marks: AiReviewMark[] | null;
   templateCode: string;
   criteria: Map<string, string>;
+  /** Drawn under each remark: the advisory review's «this is not my mistake» (plan 104). */
+  remarkFooter?: (remark: AiReviewRemark) => React.ReactNode;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   return (
     <>
-      <Remarks t={t} styles={styles} items={items} templateCode={templateCode} />
+      <Remarks t={t} styles={styles} items={items} templateCode={templateCode} remarkFooter={remarkFooter} />
       {marks !== null && marks.length > 0 ? (
         <Marks t={t} styles={styles} marks={marks} criteria={criteria} />
       ) : null}
@@ -390,11 +393,13 @@ function Remarks({
   styles,
   items,
   templateCode,
+  remarkFooter,
 }: {
   t: T;
   styles: Styles;
   items: AiReviewRemark[];
   templateCode: string;
+  remarkFooter?: (remark: AiReviewRemark) => React.ReactNode;
 }) {
   if (items.length === 0) {
     return <Text style={styles.muted}>{t('exerciseRunner.aiReview.noRemarks')}</Text>;
@@ -439,6 +444,7 @@ function Remarks({
                 </Text>
               ) : null}
               <Text style={styles.comment}>{remark.comment}</Text>
+              {remarkFooter?.(remark)}
             </View>
           ))}
         </View>
@@ -583,7 +589,7 @@ function Dispute({
 }
 
 /** Explicit branches, as the web does, so a new aspect never reads as a missing key. */
-function aspectLabel(t: T, aspect: string): string {
+export function aspectLabel(t: T, aspect: string): string {
   if (!KNOWN_ASPECTS.has(aspect)) return aspect;
   switch (aspect) {
     case 'grammar':
