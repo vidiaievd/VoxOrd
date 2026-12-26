@@ -1125,7 +1125,7 @@ function RecorderCard({
         <View style={styles.recHeadRow}>
           <Text style={styles.recHead}>
             {t('exerciseRunner.readAloud.idle.head', {
-              n: own.length,
+              n: rec.takes - remaining,
               total: rec.takes,
             })}
           </Text>
