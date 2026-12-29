@@ -35,7 +35,7 @@ describe('contentIcon', () => {
   });
 
   it('maps vocabulary and grammar', () => {
-    expect(contentIcon({ contentType: 'vocabulary_list', lessonKind: null })).toBe('Translate');
+    expect(contentIcon({ contentType: 'vocabulary_list', lessonKind: null })).toBe('Cards');
     expect(contentIcon({ contentType: 'grammar_rule', lessonKind: null })).toBe('TreeStructure');
   });
 

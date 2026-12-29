@@ -1566,6 +1566,7 @@ export const ru: Translations = {
       itemWithTeacher: 'Ждёт учителя',
     },
     gapFill: {
+      hint: 'Подсказка: {hint}',
       restored: 'Твой прошлый ответ: {correct} из {total} пропусков верно',
       startOver: 'Ответить заново',
       remaining: 'осталось {count}',

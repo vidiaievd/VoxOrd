@@ -40,7 +40,7 @@ export function contentIcon(
       if (item.lessonKind === 'dialogue') return 'ChatsCircle';
       return item.lessonKind === 'audio' ? 'Headphones' : 'BookOpenText';
     case 'vocabulary_list':
-      return 'Translate';
+      return 'Cards';
     case 'grammar_rule':
       return 'TreeStructure';
     case 'exercise':

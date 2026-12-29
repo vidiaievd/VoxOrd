@@ -320,7 +320,9 @@ export function WordBankGapFillBody({
             )}
           </View>
           {sentence.hint !== undefined && !closed ? (
-            <Text style={styles.hint}>{sentence.hint}</Text>
+            <Text style={styles.hint}>
+              {t('exerciseRunner.gapFill.hint', { hint: sentence.hint })}
+            </Text>
           ) : null}
         </View>
       ))}

@@ -26,7 +26,7 @@ const SERVED = {
       tokens: [
         { kind: 'text', text: 'Anne' },
         { kind: 'text', text: 'finner' },
-        { kind: 'gap', gapKey: 's2#2', label: 'G2', before: '', after: ',' },
+        { kind: 'gap', gapKey: 's2#2', label: '2', before: '', after: ',' },
         { kind: 'text', text: 'og' },
         { kind: 'gap', gapKey: 's2#4', label: 'G3', before: '', after: '.' },
       ],
@@ -46,7 +46,7 @@ describe('readGapFillTask', () => {
     expect(task.sentences[1].tokens[2]).toEqual({
       kind: 'gap',
       gapKey: 's2#2',
-      label: 'G2',
+      label: '2',
       before: '',
       after: ',',
     });
@@ -127,7 +127,7 @@ describe('server responses', () => {
         templateCode: 'word_bank_gap_fill',
         answers: [
           { gapKey: 'a', label: 'G1', word: 'retter', why: 'Å rette — исправлять.' },
-          { gapKey: 'b', label: 'G2', word: 'skrivefeil', why: null },
+          { gapKey: 'b', label: '2', word: 'skrivefeil', why: null },
         ],
         attemptClosed: true,
       }),

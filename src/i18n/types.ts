@@ -1579,6 +1579,7 @@ export interface Translations {
       itemWithTeacher: string;
     };
     gapFill: {
+      hint: string;
       restored: string; // '{correct}', '{total}'
       startOver: string;
       remaining: string; // '{count}'

@@ -29,6 +29,7 @@ import { InformationTransferBody } from './InformationTransferBody';
 import { WordBankGapFillBody } from './WordBankGapFillBody';
 import { ErrorCorrectionBody } from './ErrorCorrectionBody';
 import { TextOrderBody } from './TextOrderBody';
+import { TaskInstruction } from './TaskInstruction';
 
 /**
  * Contract every per-template body implements (Phase 4.2+). A body is a
@@ -268,13 +269,38 @@ function UnsupportedTemplateBody({ display, onAnswerChange }: ExerciseBodyProps)
 }
 
 /**
+ * Templates whose body has no place for the task, so it is drawn above the body. The legacy forms
+ * of `multiple_choice` and `short_answer` draw it themselves, having the same codes as the sets.
+ */
+const TASK_ABOVE_BODY: ReadonlySet<string> = new Set([
+  'fill_in_blank',
+  'word_bank_gap_fill',
+  'match_pairs',
+  'error_correction',
+  'translate_to_target',
+  'translate_from_target',
+  'text_order',
+]);
+
+export function ExerciseBody(props: ExerciseBodyProps) {
+  return (
+    <>
+      {TASK_ABOVE_BODY.has(props.display.templateCode) ? (
+        <TaskInstruction display={props.display} />
+      ) : null}
+      <TemplateBody {...props} />
+    </>
+  );
+}
+
+/**
  * Dispatches to the body component for a template. Steps 4.2–4.5 add cases
  * here (multiple_choice, fill_in_blank, translate_*, match_pairs,
  * sentence_schema, short_answer, writing_task, multiple_choice_group,
  * sort_into_buckets, highlight_in_text, dictation, inflection_table, read_aloud); everything else falls
  * through to the placeholder.
  */
-export function ExerciseBody(props: ExerciseBodyProps) {
+function TemplateBody(props: ExerciseBodyProps) {
   switch (props.display.templateCode) {
     case 'multiple_choice':
       return <MultipleChoiceBody {...props} />;

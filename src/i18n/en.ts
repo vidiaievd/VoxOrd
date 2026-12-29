@@ -1558,6 +1558,7 @@ export const en: Translations = {
       itemWithTeacher: 'Waiting for a teacher',
     },
     gapFill: {
+      hint: 'Hint: {hint}',
       restored: 'Your last answer: {correct} of {total} gaps correct',
       startOver: 'Answer again',
       remaining: '{count} left',

@@ -515,7 +515,12 @@ function ShortAnswerSet({
   */
   if (gateShown) {
     return (
-      <AudioGateScreen eng={audio} interactive={!disabled} onStart={() => setEntered(true)} />
+      <AudioGateScreen
+        eng={audio}
+        interactive={!disabled}
+        onStart={() => setEntered(true)}
+        task={instructionOf(display, set)}
+      />
     );
   }
 

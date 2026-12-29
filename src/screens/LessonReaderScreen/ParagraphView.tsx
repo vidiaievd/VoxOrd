@@ -17,7 +17,6 @@ import {
   type ReaderCapture,
   type ReaderTextStyle,
 } from './captureContext';
-import { Icon } from '../../components/ui';
 import { useTranslation } from '../../i18n';
 import { readerBlocks, type Inline, type ReaderBlock } from '../../lib/text/readerBlocks';
 import { inlineOffsets, inlinesText } from '../../lib/prosody/blockOffsets';
@@ -72,6 +71,8 @@ interface ParagraphViewProps {
   textStyle: ReaderTextStyle;
   /** Set when the learner reads with the pronunciation on and this paragraph has a layer. */
   prosody?: ParagraphProsody | null;
+  /** Paragraphs one under another with a single gap — an explanation page. */
+  compact?: boolean;
 }
 
 /**
@@ -85,6 +86,7 @@ export function ParagraphView({
   glossaryIndex,
   textStyle,
   prosody = null,
+  compact = false,
 }: ParagraphViewProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -109,7 +111,13 @@ export function ParagraphView({
     <ReaderCaptureContext.Provider value={capture}>
       <ReaderTextStyleContext.Provider value={textStyle}>
       <ProsodyRunContext.Provider value={run}>
-      <View style={[styles.paragraph, textStyle.tone === 'current' && styles.paragraphCurrent]}>
+      <View
+        style={[
+          styles.paragraph,
+          compact && styles.paragraphCompact,
+          textStyle.tone === 'current' && styles.paragraphCurrent,
+        ]}
+      >
         {blocks.map((block, i) => (
           <BlockView key={i} block={block} glossaryIndex={glossaryIndex} />
         ))}
@@ -126,11 +134,9 @@ export function ParagraphView({
               hitSlop={8}
               style={styles.toggle}
             >
-              <Icon
-                name="Translate"
-                size={18}
-                color={showTranslation ? colors.accent300 : colors.neutral500}
-              />
+              <Text style={[styles.toggleWord, showTranslation && styles.toggleWordOpen]}>
+                {t('lessonReader.lineTranslation')}
+              </Text>
             </Pressable>
             {showTranslation && <Text style={styles.translation}>{paragraph.translation}</Text>}
           </>
@@ -444,6 +450,10 @@ const makeStyles = (colors: ColorScheme, text: ReaderTextStyle) => {
       borderLeftColor: 'transparent',
       borderRadius: 10,
     },
+    paragraphCompact: {
+      marginBottom: 0,
+      paddingTop: 0,
+    },
     // The paragraph the narration is on (OQ-130 б): an accent bar and a faint ground.
     paragraphCurrent: {
       borderLeftColor: colors.accent,
@@ -561,6 +571,14 @@ const makeStyles = (colors: ColorScheme, text: ReaderTextStyle) => {
       alignSelf: 'flex-start',
       marginTop: -2,
       marginBottom: 8,
+    },
+    toggleWord: {
+      fontSize: 13,
+      fontWeight: '500',
+      color: colors.neutral500,
+    },
+    toggleWordOpen: {
+      color: colors.accent300,
     },
     translation: {
       marginBottom: 12,

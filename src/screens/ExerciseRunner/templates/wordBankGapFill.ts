@@ -75,7 +75,8 @@ function readToken(raw: unknown): GapFillToken | null {
     return {
       kind: 'gap',
       gapKey,
-      label: asString(record.label),
+      // The server labels gaps `G1…Gn` for the author's screen; the learner reads the number.
+      label: asString(record.label).replace(/^G(?=\d+$)/, ''),
       before: asString(record.before),
       after: asString(record.after),
     };

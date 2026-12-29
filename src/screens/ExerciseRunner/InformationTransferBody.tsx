@@ -277,6 +277,7 @@ function InformationTransferRun({
         eng={audio}
         interactive={!disabled}
         onStart={() => setEntered(true)}
+        task={display.instructions?.[0]?.instructionText || blank.instruction}
       />
     );
   }

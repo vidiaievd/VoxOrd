@@ -322,20 +322,24 @@ export function LessonReaderScreen({
                   fontSize={readerFontSize}
                 />
               ) : (
-                paragraphs.map((paragraph, i) => (
-                  <ParagraphView
-                    key={i}
-                    paragraph={paragraph}
-                    paragraphIndex={i}
-                    glossaryIndex={glossaryIndex}
-                    textStyle={{ fontSize: readerFontSize, tone: tones[i] ?? 'plain' }}
-                    prosody={
-                      drawnLens !== null && prosodyLayers?.[i]?.text === paragraph.target
-                        ? { lens: drawnLens, data: prosodyLayers[i]! }
-                        : null
-                    }
-                  />
-                ))
+                // Its own box, so the page's gap between sections does not part the paragraphs.
+                <View style={isGuide ? undefined : { gap: 14 }}>
+                  {paragraphs.map((paragraph, i) => (
+                    <ParagraphView
+                      compact={isGuide}
+                      key={i}
+                      paragraph={paragraph}
+                      paragraphIndex={i}
+                      glossaryIndex={glossaryIndex}
+                      textStyle={{ fontSize: readerFontSize, tone: tones[i] ?? 'plain' }}
+                      prosody={
+                        drawnLens !== null && prosodyLayers?.[i]?.text === paragraph.target
+                          ? { lens: drawnLens, data: prosodyLayers[i]! }
+                          : null
+                      }
+                    />
+                  ))}
+                </View>
               )}
               {paragraphs.length === 0 && (
                 <Text style={[typography.body, { color: colors.neutral400, textAlign: 'center' }]}>
