@@ -43,7 +43,19 @@ export function CardScreen({
   // flashcard phase) useCard writes nothing at all, and the measured phases
   // that follow are what grade those words.
   const session = useOwnedTracking(deck.id, 'flashcard');
-  const { word, isLoading, isEmpty, answered, total, onSwipe, onFlip } = useCard(
+  const {
+    word,
+    direction,
+    example,
+    limitReached,
+    limit,
+    isLoading,
+    isEmpty,
+    answered,
+    total,
+    onSwipe,
+    onFlip,
+  } = useCard(
     deck.id,
     mode,
     overrideWords,
@@ -56,7 +68,7 @@ export function CardScreen({
   }, [answered, total, onProgress]);
 
   const counter = total !== null && total > 0 ? `${Math.min(answered + 1, total)}/${total}` : undefined;
-  const hasNext = total === null || answered + 1 < total;
+  const hasNext = answered + 1 < (total ?? limit);
 
   const header = embedded ? null : (
     <SessionHeader
@@ -90,10 +102,12 @@ export function CardScreen({
             accessibilityRole="header"
             style={{ fontSize: 26, lineHeight: 30, fontWeight: '500', color: colors.text }}
           >
-            {t('card.allDone')}
+            {limitReached ? t('card.sessionDone') : t('card.allDone')}
           </Text>
           <Text style={{ fontSize: 14, lineHeight: 20, color: colors.neutral400 }}>
-            {t('card.allDoneDesc')} «{deck.title}»
+            {limitReached
+              ? t('card.sessionDoneDesc', { count: limit })
+              : `${t('card.allDoneDesc')} «${deck.title}»`}
           </Text>
         </View>
         <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
@@ -160,6 +174,8 @@ export function CardScreen({
             ref={cardRef}
             key={word.id}
             word={word}
+            direction={direction}
+            example={example}
             onSwipe={onSwipe}
             onFlip={onFlip}
             requireFlip={mode === 'review'}

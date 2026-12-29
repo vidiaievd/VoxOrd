@@ -10,9 +10,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Button, Tag } from '../../components/ui';
 import { Word } from '../../db/words';
-import { SwipeDirection } from '../../hooks/useCard';
+import { CardExample, SwipeDirection } from '../../hooks/useCard';
 import { useCardSound } from '../../hooks/useWordSound';
 import { useTranslation } from '../../i18n';
+import type { CardDirection } from '../../lib/cardDirection';
+import { isNorwegian, shownPartOfSpeech, withArticle } from '../../lib/cardText';
+import { partOfSpeechLabel } from '../../lib/partOfSpeech';
 import { useTheme } from '../../providers/ThemeProvider';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -29,6 +32,9 @@ export interface FlipCardHandle {
 
 interface FlipCardProps {
   word: Word;
+  /** `reverse`: the meaning first, the word on the back (platform plan 106, К2). */
+  direction?: CardDirection;
+  example?: CardExample | null;
   onSwipe: (direction: SwipeDirection) => void;
   onFlip: () => void;
   requireFlip?: boolean; // if true — swipe blocked until card is flipped
@@ -36,12 +42,14 @@ interface FlipCardProps {
 
 /**
  * The active card of the self-assessment stack (Practice §8.2): the word, a tap shows the
- * translation under a hairline, a swipe past the threshold decides. While dragged the card
+ * translation under a hairline, a swipe past the threshold decides. A reverse card starts
+ * with the translation and shows the word on the tap; until then it makes no sound and has no
+ * speaker, which would give the answer away (platform plan 106, Р2). While dragged the card
  * tilts up to ±8° and a tag — «I know» to the right, «Repeat» to the left — appears in its
  * corner; the right edge also turns `accent700`.
  */
 export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipCard(
-  { word, onSwipe, onFlip, requireFlip },
+  { word, direction = 'forward', example = null, onSwipe, onFlip, requireFlip },
   ref,
 ) {
   const { t } = useTranslation();
@@ -135,7 +143,56 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
     borderColor: translateX.value > 8 ? colors.accent700 : 'transparent',
   }));
 
-  const meta = [word.partOfSpeech, word.gender].filter(Boolean).join(' · ');
+  const reverse = direction === 'reverse';
+  const shownWord = withArticle(word);
+  const pos = shownPartOfSpeech(word);
+  const meta = pos ? partOfSpeechLabel(pos, t) : null;
+  const prompt = t(isNorwegian(word.languageCode) ? 'card.sayInNorwegian' : 'card.sayInLanguage');
+  const front = reverse ? `${word.translation}. ${prompt}` : `${shownWord}. ${t('card.tapToReveal')}`;
+
+  const metaLine = meta ? (
+    <Text style={[typography.secondary, { color: colors.neutral500 }]}>{meta}</Text>
+  ) : null;
+  const hint = (
+    <Text style={[typography.secondary, { color: colors.neutral500 }]}>
+      {requireFlip ? t('card.flipFirst') : t('card.tapToReveal')}
+    </Text>
+  );
+  const wordRow = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Text style={{ flex: 1, fontSize: 32, lineHeight: 38, fontWeight: '500', color: colors.text }}>
+        {shownWord}
+      </Text>
+      {sound.canSay ? (
+        <Button
+          variant="ghost"
+          size={40}
+          iconOnly
+          icon="SpeakerHigh"
+          accessibilityLabel={t('reviewSession.listen')}
+          onPress={sound.say}
+        />
+      ) : null}
+    </View>
+  );
+  const exampleBlock = example ? (
+    <View style={{ gap: 4 }}>
+      <Text numberOfLines={3} style={[typography.body, { color: colors.text }]}>
+        {example.sentence}
+      </Text>
+      {example.translation ? (
+        <Text numberOfLines={3} style={[typography.secondary, { color: colors.neutral500 }]}>
+          {example.translation}
+        </Text>
+      ) : null}
+    </View>
+  ) : null;
+  const divided = {
+    borderTopWidth: 1,
+    borderTopColor: colors.neutral800,
+    paddingTop: 16,
+    gap: 16,
+  };
 
   return (
     <GestureDetector gesture={panGesture}>
@@ -160,9 +217,7 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
         <Pressable
           onPress={flip}
           accessibilityRole="button"
-          accessibilityLabel={
-            isFlipped ? `${word.word}. ${word.translation}` : `${word.word}. ${t('card.tapToReveal')}`
-          }
+          accessibilityLabel={isFlipped ? `${shownWord}. ${word.translation}` : front}
           style={{ flex: 1, padding: 24, gap: 16, justifyContent: 'center' }}
         >
           <Animated.View
@@ -178,43 +233,39 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
             <Tag variant="neutral" label={t('card.repeat')} />
           </Animated.View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text
-              style={{ flex: 1, fontSize: 32, lineHeight: 38, fontWeight: '500', color: colors.text }}
-            >
-              {word.word}
-            </Text>
-            {sound.canSay ? (
-              <Button
-                variant="ghost"
-                size={40}
-                iconOnly
-                icon="SpeakerHigh"
-                accessibilityLabel={t('reviewSession.listen')}
-                onPress={sound.say}
-              />
-            ) : null}
-          </View>
-          {meta ? (
-            <Text style={[typography.secondary, { color: colors.neutral500 }]}>{meta}</Text>
-          ) : null}
-
-          {isFlipped ? (
-            <View
-              style={{
-                borderTopWidth: 1,
-                borderTopColor: colors.neutral800,
-                paddingTop: 16,
-              }}
-            >
-              <Text style={{ fontSize: 20, lineHeight: 26, color: colors.text }}>
+          {reverse ? (
+            <>
+              <Text style={{ fontSize: 26, lineHeight: 32, fontWeight: '500', color: colors.text }}>
                 {word.translation}
               </Text>
-            </View>
+              {metaLine}
+              {isFlipped ? (
+                <View style={divided}>
+                  {wordRow}
+                  {exampleBlock}
+                </View>
+              ) : (
+                <>
+                  <Text style={[typography.body, { color: colors.accent300 }]}>{prompt}</Text>
+                  {hint}
+                </>
+              )}
+            </>
           ) : (
-            <Text style={[typography.secondary, { color: colors.neutral500 }]}>
-              {requireFlip ? t('card.flipFirst') : t('card.tapToReveal')}
-            </Text>
+            <>
+              {wordRow}
+              {metaLine}
+              {isFlipped ? (
+                <View style={divided}>
+                  <Text style={{ fontSize: 20, lineHeight: 26, color: colors.text }}>
+                    {word.translation}
+                  </Text>
+                  {exampleBlock}
+                </View>
+              ) : (
+                hint
+              )}
+            </>
           )}
         </Pressable>
       </Animated.View>

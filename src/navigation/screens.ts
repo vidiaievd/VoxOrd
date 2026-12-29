@@ -132,6 +132,7 @@ export type Screen =
     }
   | { name: 'Settings' }
   | { name: 'AppLanguage' }
+  | { name: 'Experiments' }
   | { name: 'Account' }
   | { name: 'EditName' }
   /** The onboarding questionnaire, edited (plan 97, step 17). */
@@ -170,6 +171,7 @@ export function backTarget(screen: Screen): Screen | null {
     case 'School':
       return { name: 'Profile' };
     case 'AppLanguage':
+    case 'Experiments':
       return { name: 'Settings' };
     case 'EditName':
     case 'Intake':
@@ -284,6 +286,7 @@ const WITH_TAB_BAR: ReadonlySet<Screen['name']> = new Set<Screen['name']>([
   'Profile',
   'Settings',
   'AppLanguage',
+  'Experiments',
   'Account',
   'EditName',
   'DeleteAccount',

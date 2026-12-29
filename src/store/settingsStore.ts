@@ -1,8 +1,8 @@
 import { createAsyncStorage } from '@react-native-async-storage/async-storage';
 import type { UiLanguagePref } from '../i18n/uiLanguage';
+import type { ExperimentKey } from '../lib/experiments';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
-export type CardMode = 'flip' | 'pronunciation' | 'writing' | 'test';
 export type SpellingHintMode = 'always' | 'after_mistake' | 'never';
 
 /** The sizes a text can be read at, in points (Courses §8.1). */
@@ -30,7 +30,6 @@ export interface AppSettings {
   uiLanguage: UiLanguagePref;
   learningLanguage: string;
   theme: ThemeMode;
-  cardModes: CardMode[];
   cardsPerSession: number;
   showWordForms: boolean;
   showOrdbokenLink: boolean;
@@ -55,6 +54,8 @@ export interface AppSettings {
   showProsodyLegend: boolean;
   /** Words are spoken when a card or a word list shows them. */
   autoplayAudio: boolean;
+  /** The switches of «Experimental features» the learner has touched; the rest keep their default. */
+  experiments: Partial<Record<ExperimentKey, boolean>>;
   // Notification choices: on the phone only, and their rows are hidden — the platform has no
   // push yet (plan 07, step 8). Daily goal and translation language live in `accountPrefsStore`.
   notifReviewReminder: boolean;
@@ -68,7 +69,6 @@ const DEFAULT_SETTINGS: AppSettings = {
   uiLanguage: 'system',
   learningLanguage: 'no',
   theme: 'system',
-  cardModes: ['flip'],
   cardsPerSession: 20,
   showWordForms: true,
   showOrdbokenLink: true,
@@ -81,6 +81,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   prosodyLens: 'stress',
   showProsodyLegend: true,
   autoplayAudio: true,
+  experiments: {},
   notifReviewReminder: false,
   notifReviewReminderTime: '19:00',
   notifWork: true,

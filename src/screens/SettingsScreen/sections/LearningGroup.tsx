@@ -75,15 +75,6 @@ export function LearningGroup() {
       />
       <SettingsRow
         type="navigate"
-        icon="Cards"
-        label={t('settings.cardModes')}
-        value={t('settings.cardModesActive', {
-          count: settings.cardModes.length,
-        })}
-        onPress={() => {}}
-      />
-      <SettingsRow
-        type="navigate"
         icon="Stack"
         label={t('settings.cardsPerSession')}
         value={String(settings.cardsPerSession)}

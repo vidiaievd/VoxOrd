@@ -15,6 +15,7 @@ import { IntakeEditScreen } from '../screens/OnboardingScreen/IntakeEditScreen';
 import { SchoolScreen } from '../screens/SchoolScreen';
 import { SubscriptionScreen } from '../screens/SubscriptionScreen';
 import { AppLanguageScreen } from '../screens/AppLanguageScreen';
+import { ExperimentsScreen } from '../screens/ExperimentsScreen';
 import { ModeSelector } from '../screens/LearningScreen/ModeSelector';
 import { MatchingExercise } from '../screens/LearningScreen/exercises/MatchingExercise';
 import { QuizExercise } from '../screens/LearningScreen/exercises/QuizExercise';
@@ -526,11 +527,15 @@ function Navigator() {
             onBack={goBack}
             onOpenLanguage={() => navigateTo({ name: 'AppLanguage' })}
             onOpenAccount={() => navigateTo({ name: 'Account' })}
+            onOpenExperiments={() => navigateTo({ name: 'Experiments' })}
           />
         );
 
       case 'AppLanguage':
         return <AppLanguageScreen onBack={goBack} />;
+
+      case 'Experiments':
+        return <ExperimentsScreen onBack={goBack} />;
 
       case 'Account':
         return (

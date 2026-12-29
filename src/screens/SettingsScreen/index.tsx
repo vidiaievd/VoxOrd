@@ -2,6 +2,7 @@ import React from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SettingsGroup, SettingsRow, SubScreen } from '../../components/ui';
 import { useTranslation } from '../../i18n';
+import { EXPERIMENTS } from '../../lib/experiments';
 import { useTheme } from '../../providers/ThemeProvider';
 import { AboutGroup } from './sections/AboutGroup';
 import { AppearanceGroup } from './sections/AppearanceGroup';
@@ -13,6 +14,7 @@ interface SettingsScreenProps {
   onBack: () => void;
   onOpenLanguage: () => void;
   onOpenAccount: () => void;
+  onOpenExperiments: () => void;
 }
 
 /** Settings (Profile §6.3): device and account preferences, nested under the Profile tab. */
@@ -20,6 +22,7 @@ export function SettingsScreen({
   onBack,
   onOpenLanguage,
   onOpenAccount,
+  onOpenExperiments,
 }: SettingsScreenProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -49,6 +52,17 @@ export function SettingsScreen({
             switches would change anything (plan 07, step 8). */}
         <OfflineGroup />
         <AppearanceGroup onOpenLanguage={onOpenLanguage} />
+        {EXPERIMENTS.length > 0 ? (
+          <SettingsGroup>
+            <SettingsRow
+              isFirst
+              type="navigate"
+              icon="Sparkle"
+              label={t('experiments.title')}
+              onPress={onOpenExperiments}
+            />
+          </SettingsGroup>
+        ) : null}
         <AboutGroup />
         {__DEV__ ? <DeveloperSection /> : null}
       </SubScreen>

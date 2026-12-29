@@ -446,6 +446,10 @@ export interface Translations {
     repeat: string;
     learned: string;
     flipFirst: string;
+    sayInNorwegian: string;
+    sayInLanguage: string;
+    sessionDone: string;
+    sessionDoneDesc: string; // '{count}'
     bucket: {
       new: string;
       learning: string;
@@ -553,6 +557,12 @@ export interface Translations {
       writing: string;
     };
   };
+  experiments: {
+    title: string;
+    note: string;
+    reverseCards: string;
+    reverseCardsNote: string;
+  };
   settings: {
     title: string;
     statistics: string;
@@ -568,7 +578,6 @@ export interface Translations {
     themeLight: string;
     themeDark: string;
     themeSystem: string;
-    cardModes: string;
     cardsPerSession: string;
     showWordForms: string;
     showOrdboken: string;
@@ -576,7 +585,6 @@ export interface Translations {
     version: string;
     feedback: string;
     sectionLearning: string;
-    cardModesActive: string; 
     spellingHint: string;
     spellingHintAlways: string;
     spellingHintAfterMistake: string;
