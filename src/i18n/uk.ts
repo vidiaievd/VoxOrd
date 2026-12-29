@@ -884,6 +884,7 @@ export const uk: Translations = {
     kindText: 'Текст',
     kindAudio: 'Аудіо',
     kindGuide: 'Пояснення',
+    kindDialogue: 'Діалог',
     kindWords: 'Слова',
     kindRule: 'Правило',
     kindExercise: 'Вправа',
@@ -1172,6 +1173,9 @@ export const uk: Translations = {
     addedNote: 'Слово з’явиться в повторенні завтра',
     showTranslation: 'Показати переклад абзацу',
     hideTranslation: 'Сховати переклад абзацу',
+    lineTranslation: 'Переклад',
+    showLineTranslation: 'Показати переклад репліки',
+    hideLineTranslation: 'Сховати переклад репліки',
     listenToWord: 'Прослухати слово',
     inThisText: 'У цьому тексті:',
     textExercises: {

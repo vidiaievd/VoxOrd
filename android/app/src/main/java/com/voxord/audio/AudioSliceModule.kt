@@ -32,7 +32,8 @@ import kotlin.math.max
  *   - **Source**: a local path (a take — AAC in MPEG-4) or an http(s) link (a word reference —
  *     WAV). `MediaExtractor` reads both; PCM (`audio/raw`) is copied, anything else is decoded by
  *     `MediaCodec` to 16-bit PCM.
- *   - **Cut**: sample-accurate on the decoded frames' presentation times, `[fromMs, toMs)`.
+ *   - **Cut**: sample-accurate on the decoded frames' presentation times, `[fromMs, toMs)`; an MP3
+ *     is walked from its start, as its own seek is not exact (`walkTo`).
  *   - **Cache**: `cacheDir/audio-slices/<sha1(source|from|to)>.wav`; the same request is answered
  *     from the file. The folder is emptied when the module starts — slices live for one app run.
  *
@@ -46,6 +47,8 @@ class AudioSliceModule(reactContext: ReactApplicationContext) :
     private const val TIMEOUT_US = 10_000L
     /** A cut that takes longer than this is given up (a stalled download, a stuck codec). */
     private const val DEADLINE_MS = 15_000L
+    /** Decoding an MP3 starts this much early: a frame may borrow bits from the ones before it. */
+    private const val MP3_LEAD_US = 300_000L
   }
 
   private val executor = Executors.newSingleThreadExecutor()
@@ -106,8 +109,12 @@ class AudioSliceModule(reactContext: ReactApplicationContext) :
         format.getInteger(MediaFormat.KEY_SAMPLE_RATE),
         format.getInteger(MediaFormat.KEY_CHANNEL_COUNT),
       )
-      extractor.seekTo(fromUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
       val deadline = SystemClock.elapsedRealtime() + DEADLINE_MS
+      if (mime == MediaFormat.MIMETYPE_AUDIO_MPEG) {
+        walkTo(extractor, fromUs - MP3_LEAD_US, deadline)
+      } else {
+        extractor.seekTo(fromUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+      }
       if (mime == MediaFormat.MIMETYPE_AUDIO_RAW) {
         val encoding = if (format.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
           format.getInteger(MediaFormat.KEY_PCM_ENCODING)
@@ -122,6 +129,19 @@ class AudioSliceModule(reactContext: ReactApplicationContext) :
       writeWav(out, pcm)
     } finally {
       extractor.release()
+    }
+  }
+
+  /**
+   * Step frame by frame, undecoded, up to `untilUs`. A seek inside an MP3 goes by its 100-entry
+   * table of contents and then reports the time asked for, not the one reached: up to 0.3 s off in
+   * a 90 s dialogue, which cuts into the line (platform plan 107). Counted from the start of the
+   * file the frames' times are exact.
+   */
+  private fun walkTo(extractor: MediaExtractor, untilUs: Long, deadline: Long) {
+    while (extractor.sampleTime in 0 until untilUs) {
+      if (SystemClock.elapsedRealtime() >= deadline) throw IllegalStateException("timed out")
+      extractor.advance()
     }
   }
 

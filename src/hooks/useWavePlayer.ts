@@ -76,6 +76,8 @@ export interface WavePlayer {
   position: Animated.Value;
   /** Resolves false when the file could not be played. */
   play(request: PlayRequest): Promise<boolean>;
+  /** Changes the speed of the wave sounding now; nothing when none sounds. */
+  setSpeed(speed: number): void;
   stop(): void;
 }
 
@@ -90,6 +92,8 @@ export function useWavePlayer(
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const run = useRef<Animated.CompositeAnimation | null>(null);
   const seq = useRef(0);
+  /** Set while a wave sounds: changes its speed in place. */
+  const respeed = useRef<((speed: number) => void) | null>(null);
 
   const halt = useCallback(() => {
     seq.current += 1;
@@ -97,6 +101,7 @@ export function useWavePlayer(
     timer.current = null;
     run.current?.stop();
     run.current = null;
+    respeed.current = null;
     if (sound.current !== null) {
       sound.current.stop();
       sound.current.release();
@@ -147,7 +152,7 @@ export function useWavePlayer(
           const fromMs = Math.max(0, request.fromMs ?? 0);
           const toMs = Math.min(fileMs, request.toMs ?? fileMs);
           const lengthMs = Number.isFinite(toMs) ? Math.max(1, toMs - fromMs) : null;
-          const speed = request.speed > 0 ? request.speed : 1;
+          let speed = request.speed > 0 ? request.speed : 1;
 
           /** Run the cursor linearly from `atMs` to the end of the stretch. */
           const runFrom = (atMs: number) => {
@@ -178,6 +183,14 @@ export function useWavePlayer(
           if (speed !== 1) s.setSpeed(speed);
           let startedAt = Date.now();
           runFrom(0);
+          respeed.current = next => {
+            if (next <= 0 || next === speed) return;
+            const at = cursorAt(0, startedAt, Date.now(), speed, lengthMs ?? Number.POSITIVE_INFINITY);
+            speed = next;
+            s.setSpeed(next);
+            startedAt = Date.now() - at / next;
+            runFrom(at);
+          };
           resolve(true);
 
           timer.current = setInterval(() => {
@@ -221,5 +234,7 @@ export function useWavePlayer(
     [cut, halt, playSound, position],
   );
 
-  return { key, loading, position, play, stop };
+  const setSpeed = useCallback((speed: number) => respeed.current?.(speed), []);
+
+  return { key, loading, position, play, setSpeed, stop };
 }

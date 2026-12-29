@@ -30,6 +30,7 @@ describe('contentIcon', () => {
   it('maps lessons by kind', () => {
     expect(contentIcon({ contentType: 'lesson', lessonKind: 'text' })).toBe('BookOpenText');
     expect(contentIcon({ contentType: 'lesson', lessonKind: 'audio' })).toBe('Headphones');
+    expect(contentIcon({ contentType: 'lesson', lessonKind: 'dialogue' })).toBe('ChatsCircle');
     expect(contentIcon({ contentType: 'lesson', lessonKind: null })).toBe('BookOpenText');
   });
 

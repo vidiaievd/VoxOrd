@@ -884,6 +884,7 @@ export const ru: Translations = {
     kindText: 'Текст',
     kindAudio: 'Аудио',
     kindGuide: 'Пояснение',
+    kindDialogue: 'Диалог',
     kindWords: 'Слова',
     kindRule: 'Правило',
     kindExercise: 'Упражнение',
@@ -1172,6 +1173,9 @@ export const ru: Translations = {
     addedNote: 'Слово появится в повторении завтра',
     showTranslation: 'Показать перевод абзаца',
     hideTranslation: 'Скрыть перевод абзаца',
+    lineTranslation: 'Перевод',
+    showLineTranslation: 'Показать перевод реплики',
+    hideLineTranslation: 'Скрыть перевод реплики',
     listenToWord: 'Прослушать слово',
     inThisText: 'В этом тексте:',
     textExercises: {

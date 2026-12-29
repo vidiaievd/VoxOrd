@@ -876,6 +876,7 @@ export const en: Translations = {
     kindText: 'Text',
     kindAudio: 'Audio',
     kindGuide: 'Explanation',
+    kindDialogue: 'Dialogue',
     kindWords: 'Words',
     kindRule: 'Rule',
     kindExercise: 'Exercise',
@@ -1164,6 +1165,9 @@ export const en: Translations = {
     addedNote: 'The word will show up in review tomorrow',
     showTranslation: 'Show the paragraph translation',
     hideTranslation: 'Hide the paragraph translation',
+    lineTranslation: 'Translation',
+    showLineTranslation: 'Show the translation of the line',
+    hideLineTranslation: 'Hide the translation of the line',
     listenToWord: 'Listen to the word',
     inThisText: 'In this text:',
     textExercises: {

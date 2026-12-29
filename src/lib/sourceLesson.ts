@@ -1,5 +1,10 @@
 import type { UnitContentsItem, UnitContentsResult } from '../api/types';
 
+/** A lesson with a passage exercises are set on: a text, or a dialogue (platform plan 107). */
+const isPassage = (item: UnitContentsItem) =>
+  item.contentType === 'lesson' &&
+  (item.lessonKind === 'text' || item.lessonKind === 'dialogue');
+
 /**
  * The lesson the exercises of a unit were set on — where «To the text» goes back to.
  *
@@ -15,7 +20,7 @@ import type { UnitContentsItem, UnitContentsResult } from '../api/types';
  */
 export function findSourceLessonId(contents: UnitContentsResult): string | null {
   const items = [...contents.sections.flatMap((s) => s.items), ...contents.ungroupedItems];
-  const lesson = items.find((i) => i.contentType === 'lesson' && i.lessonKind === 'text');
+  const lesson = items.find(isPassage);
   return lesson?.contentId ?? null;
 }
 
@@ -33,8 +38,7 @@ export function findSourceLessonId(contents: UnitContentsResult): string | null 
 export function exercisesForLesson(contents: UnitContentsResult, lessonId: string): string[] {
   const exercisesOf = (items: UnitContentsItem[]) =>
     items.filter((i) => i.contentType === 'exercise').map((i) => i.contentId);
-  const hasText = (items: UnitContentsItem[]) =>
-    items.some((i) => i.contentType === 'lesson' && i.lessonKind === 'text');
+  const hasText = (items: UnitContentsItem[]) => items.some(isPassage);
 
   const all = exercisesOf([
     ...contents.sections.flatMap((s) => s.items),

@@ -866,6 +866,7 @@ export interface Translations {
     kindText: string;
     kindAudio: string;
     kindGuide: string;
+    kindDialogue: string;
     kindWords: string;
     kindRule: string;
     kindExercise: string;
@@ -1172,6 +1173,10 @@ export interface Translations {
     addedNote: string;
     showTranslation: string;
     hideTranslation: string;
+    /** The word under a dialogue line that opens its translation. */
+    lineTranslation: string;
+    showLineTranslation: string;
+    hideLineTranslation: string;
     listenToWord: string;
     /** Before the grammar a text is there to show, each name a link to its rule. */
     inThisText: string;

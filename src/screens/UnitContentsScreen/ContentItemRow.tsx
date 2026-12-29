@@ -48,7 +48,9 @@ function useMeta(item: UnitContentsItem): string {
           ? t('unitContents.kindGuide')
           : item.lessonKind === 'audio'
             ? t('unitContents.kindAudio')
-            : t('unitContents.kindText'),
+            : item.lessonKind === 'dialogue'
+              ? t('unitContents.kindDialogue')
+              : t('unitContents.kindText'),
       );
     case 'vocabulary_list':
       return t('unitContents.kindWords');

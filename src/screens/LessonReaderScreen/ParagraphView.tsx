@@ -414,7 +414,7 @@ function LessonImage({ mediaId, alt }: { mediaId: string; alt: string }) {
 }
 
 /** One tone per speaker, the same wherever they speak in the text. */
-function speakerTone(speaker: string, colors: ColorScheme): string {
+export function speakerTone(speaker: string, colors: ColorScheme): string {
   const tones = [colors.accent, colors.success, colors.warning, '#4aa3df', '#e0609a'];
   let hash = 0;
   for (const char of speaker) hash = (hash * 31 + char.charCodeAt(0)) % 1_000_003;
@@ -422,7 +422,7 @@ function speakerTone(speaker: string, colors: ColorScheme): string {
 }
 
 /** Line height that goes with a reader size: 15/24, 17/28, 20/32. */
-const LINE_HEIGHT: Record<number, number> = { 15: 24, 17: 28, 20: 32 };
+export const LINE_HEIGHT: Record<number, number> = { 15: 24, 17: 28, 20: 32 };
 
 const makeStyles = (colors: ColorScheme, text: ReaderTextStyle) => {
   const tone = {

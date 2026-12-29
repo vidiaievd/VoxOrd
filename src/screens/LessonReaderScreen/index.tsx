@@ -12,10 +12,12 @@ import { useUnitNumber } from '../../hooks/useUnitNumber';
 import type { Screen } from '../../navigation/screens';
 import { buildGlossaryIndex } from '../../utils/tokenizeGlossary';
 import { ParagraphView } from './ParagraphView';
+import { DialogueView } from './DialogueView';
 import { AudioLessonView } from './AudioLessonView';
 import { NarrationBar } from './NarrationBar';
 import { RelatedMaterial } from './RelatedMaterial';
 import { useNarration, useNarrationId } from '../../hooks/useNarration';
+import { useDialoguePlayer } from '../../hooks/useDialoguePlayer';
 import { wordCaptureQueueStore } from '../../store/wordCaptureQueueStore';
 import { settingsStore, READER_FONT_SIZES } from '../../store/settingsStore';
 import { syncMyWords } from '../../lib/myWordsSync';
@@ -61,6 +63,9 @@ interface LessonReaderScreenProps {
 
 const NO_IDS: readonly string[] = [];
 
+/** How often a dialogue asks where the recording is, to show the line sounding. */
+const DIALOGUE_POLL_MS = 200;
+
 export function LessonReaderScreen({
   lessonId,
   courseId,
@@ -83,11 +88,14 @@ export function LessonReaderScreen({
   // An explanation is about the course, not a text to study: no recording, no pronunciation,
   // and it leads to the unit's next step rather than to exercises.
   const isGuide = data?.kind === 'guide';
+  // A conversation to understand by ear: played line by line, without pronunciation or colours.
+  const isDialogue = data?.kind === 'dialogue';
   const next = useNextStep({ unitId, courseId }, 'lesson', lessonId);
   // A text's recording, when it has one (plan 74 narrates texts into it). Looked for only on
-  // a text: an audio lesson's whole screen is its recording already.
-  const narrationId = useNarrationId(data?.kind === 'text' ? data.mediaIds : []);
-  const narration = useNarration(narrationId);
+  // a text and a dialogue: an audio lesson's whole screen is its recording already.
+  const mediaIds = data && (data.kind === 'text' || isDialogue) ? data.mediaIds : NO_IDS;
+  const narrationId = useNarrationId(mediaIds);
+  const narration = useNarration(narrationId, isDialogue ? DIALOGUE_POLL_MS : undefined);
   // Pronunciation under the text — Norwegian only, fetched once the learner leaves «Meaning».
   const prosodySettings = useProsodySettings();
   const prosodyAvailable =
@@ -117,6 +125,7 @@ export function LessonReaderScreen({
   );
 
   const paragraphs = useMemo(() => data?.paragraphs ?? [], [data?.paragraphs]);
+  const dialogue = useDialoguePlayer({ paragraphs, mediaIds, narration });
   const tones = useMemo(
     () =>
       paragraphTones(
@@ -221,7 +230,7 @@ export function LessonReaderScreen({
         parentLabel={unitNumber ? t('lessonReader.back', { n: unitNumber }) : t('lessonReader.title')}
         onBack={onBack}
         right={
-          data?.kind === 'text' || isGuide
+          data?.kind === 'text' || isGuide || isDialogue
             ? {
                 icon: 'TextAa',
                 accessibilityLabel: t('lessonReader.textSize'),
@@ -231,7 +240,7 @@ export function LessonReaderScreen({
         }
       />
 
-      {!isGuide && teachesTheory(data?.targetLanguage) ? (
+      {!isGuide && !isDialogue && teachesTheory(data?.targetLanguage) ? (
         <View style={{ paddingHorizontal: 16, paddingBottom: 6 }}>
           <TheoryButton />
         </View>
@@ -255,7 +264,7 @@ export function LessonReaderScreen({
         </View>
       )}
 
-      {status === 'loaded' && data && data.kind !== 'text' && data.kind !== 'audio' && !isGuide && (
+      {status === 'loaded' && data && data.kind !== 'text' && data.kind !== 'audio' && !isGuide && !isDialogue && (
         <View style={centered}>
           <Text style={[typography.cardTitleMedium, { color: colors.text, textAlign: 'center' }]}>
             {t('lessonReader.unsupportedKind')}
@@ -267,9 +276,9 @@ export function LessonReaderScreen({
         <AudioLessonView lessonId={lessonId} data={data} onFinished={onBack} related={related} />
       )}
 
-      {status === 'loaded' && data && (data.kind === 'text' || isGuide) && (
+      {status === 'loaded' && data && (data.kind === 'text' || isGuide || isDialogue) && (
         <>
-          {narrationId ? <NarrationBar narration={narration} /> : null}
+          {narrationId ? <NarrationBar narration={isDialogue ? dialogue.bar : narration} /> : null}
           <ReaderCaptureContext.Provider value={capture}>
             <ScrollView
               contentContainerStyle={{
@@ -305,20 +314,29 @@ export function LessonReaderScreen({
                   <LessonSentenceDrill layers={prosodyLayers} lens={prosodySettings.lens} />
                 </>
               )}
-              {paragraphs.map((paragraph, i) => (
-                <ParagraphView
-                  key={i}
-                  paragraph={paragraph}
-                  paragraphIndex={i}
-                  glossaryIndex={glossaryIndex}
-                  textStyle={{ fontSize: readerFontSize, tone: tones[i] ?? 'plain' }}
-                  prosody={
-                    drawnLens !== null && prosodyLayers?.[i]?.text === paragraph.target
-                      ? { lens: drawnLens, data: prosodyLayers[i]! }
-                      : null
-                  }
+              {isDialogue ? (
+                <DialogueView
+                  paragraphs={paragraphs}
+                  glossary={data.glossary}
+                  player={dialogue}
+                  fontSize={readerFontSize}
                 />
-              ))}
+              ) : (
+                paragraphs.map((paragraph, i) => (
+                  <ParagraphView
+                    key={i}
+                    paragraph={paragraph}
+                    paragraphIndex={i}
+                    glossaryIndex={glossaryIndex}
+                    textStyle={{ fontSize: readerFontSize, tone: tones[i] ?? 'plain' }}
+                    prosody={
+                      drawnLens !== null && prosodyLayers?.[i]?.text === paragraph.target
+                        ? { lens: drawnLens, data: prosodyLayers[i]! }
+                        : null
+                    }
+                  />
+                ))
+              )}
               {paragraphs.length === 0 && (
                 <Text style={[typography.body, { color: colors.neutral400, textAlign: 'center' }]}>
                   {t('lessonReader.noContent')}
