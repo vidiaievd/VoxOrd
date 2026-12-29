@@ -52,3 +52,28 @@ describe('ParagraphView narration mark (OQ-130 б)', () => {
     }
   });
 });
+
+describe('ParagraphView translation (platform plan 107, П4)', () => {
+  it('is opened and closed by a word, not by an icon', () => {
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      r = ReactTestRenderer.create(
+        <ParagraphView
+          paragraph={{ target: 'Jeg heter Anna.', translation: 'Мене звати Анна.' } as never}
+          paragraphIndex={0}
+          glossaryIndex={new Map()}
+          textStyle={{ fontSize: 17, tone: 'plain' }}
+        />,
+      );
+    });
+    const shown = () => JSON.stringify(r.toJSON());
+    const toggle = () => r.root.findAll((n) => n.props.accessibilityState?.expanded !== undefined)[0]!;
+
+    expect(shown()).toContain('lessonReader.lineTranslation');
+    expect(shown()).not.toContain('Мене звати Анна.');
+    act(() => toggle().props.onPress());
+    expect(shown()).toContain('Мене звати Анна.');
+    act(() => toggle().props.onPress());
+    expect(shown()).not.toContain('Мене звати Анна.');
+  });
+});
