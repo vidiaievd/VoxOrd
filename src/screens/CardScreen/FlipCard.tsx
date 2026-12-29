@@ -1,4 +1,4 @@
-import React, { forwardRef, useCallback, useImperativeHandle, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useState } from 'react';
 import { Dimensions, Pressable, Text, View } from 'react-native';
 import Animated, {
   interpolate,
@@ -11,12 +11,15 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Button, Tag } from '../../components/ui';
 import { Word } from '../../db/words';
 import { CardExample, SwipeDirection } from '../../hooks/useCard';
+import { useCardMic } from '../../hooks/useCardMic';
 import { useCardSound } from '../../hooks/useWordSound';
+import type { WordChecks } from '../../hooks/useWordCheckAccess';
 import { useTranslation } from '../../i18n';
 import type { CardDirection } from '../../lib/cardDirection';
 import { isNorwegian, shownPartOfSpeech, withArticle } from '../../lib/cardText';
 import { partOfSpeechLabel } from '../../lib/partOfSpeech';
 import { useTheme } from '../../providers/ThemeProvider';
+import { CardMicResult } from './CardMicResult';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.3;
@@ -38,6 +41,12 @@ interface FlipCardProps {
   onSwipe: (direction: SwipeDirection) => void;
   onFlip: () => void;
   requireFlip?: boolean; // if true — swipe blocked until card is flipped
+  /** Whether a word may be said and checked now (platform plan 106, К4). */
+  checks: WordChecks;
+  /** The card is held while the learner's voice is recorded. */
+  onRecording?: (recording: boolean) => void;
+  /** Opens the trainer on this word; without it «Practise» is not offered (К5 brings it). */
+  onTrain?: () => void;
 }
 
 /**
@@ -47,9 +56,12 @@ interface FlipCardProps {
  * speaker, which would give the answer away (platform plan 106, Р2). While dragged the card
  * tilts up to ±8° and a tag — «I know» to the right, «Repeat» to the left — appears in its
  * corner; the right edge also turns `accent700`.
+ *
+ * On the back a microphone stands under the speaker (К4). While it records the card neither moves
+ * nor turns; once the take is on its way the learner may go on, and the take goes with the card.
  */
 export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipCard(
-  { word, direction = 'forward', example = null, onSwipe, onFlip, requireFlip },
+  { word, direction = 'forward', example = null, onSwipe, onFlip, requireFlip, checks, onRecording, onTrain },
   ref,
 ) {
   const { t } = useTranslation();
@@ -65,11 +77,26 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
     isFlipped,
   );
   const { cancel } = sound;
+  const mic = useCardMic({
+    vocabularyItemId: word.platformItemId,
+    language: word.languageCode,
+    checks,
+    silence: cancel,
+  });
+  const recording = mic.phase === 'rec';
+  const held = recording || (!!requireFlip && !isFlipped);
+
+  useEffect(() => {
+    if (!recording) return;
+    onRecording?.(true);
+    return () => onRecording?.(false);
+  }, [recording, onRecording]);
 
   const flip = useCallback(() => {
+    if (recording) return;
     if (!isFlipped) onFlip();
     setIsFlipped(prev => !prev);
-  }, [isFlipped, onFlip]);
+  }, [isFlipped, onFlip, recording]);
 
   const handleSwipe = useCallback(
     (direction: SwipeDirection) => {
@@ -94,22 +121,24 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
     ref,
     () => ({
       swipe: direction => {
-        if (requireFlip && !isFlipped) return;
+        if (held) return;
         handleSwipe(direction);
       },
     }),
-    [handleSwipe, requireFlip, isFlipped],
+    [handleSwipe, held],
   );
 
   const panGesture = Gesture.Pan()
     .onUpdate(e => {
-      // Block drag if flip is required and card not yet flipped
-      if (requireFlip && !isFlipped) return;
+      // Held: not flipped yet where a flip is required, or the learner is being recorded.
+      if (held) return;
       translateX.value = e.translationX;
     })
     .onEnd(e => {
-      if (requireFlip && !isFlipped) return;
-      if (e.translationX > SWIPE_THRESHOLD) {
+      if (held) {
+        // A drag the recording began under is let go where it started.
+        translateX.value = withTiming(0, { duration: 200 });
+      } else if (e.translationX > SWIPE_THRESHOLD) {
         handleSwipe('right');
       } else if (e.translationX < -SWIPE_THRESHOLD) {
         handleSwipe('left');
@@ -163,24 +192,41 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
       <Text style={{ flex: 1, fontSize: 32, lineHeight: 38, fontWeight: '500', color: colors.text }}>
         {shownWord}
       </Text>
-      {sound.canSay ? (
-        <Button
-          variant="ghost"
-          size={40}
-          iconOnly
-          icon="SpeakerHigh"
-          accessibilityLabel={t('reviewSession.listen')}
-          onPress={sound.say}
-        />
-      ) : null}
+      <View>
+        {sound.canSay ? (
+          <Button
+            variant="ghost"
+            size={40}
+            iconOnly
+            icon="SpeakerHigh"
+            disabled={recording}
+            accessibilityLabel={t('reviewSession.listen')}
+            onPress={sound.say}
+          />
+        ) : null}
+        {isFlipped && mic.shown ? (
+          <Button
+            variant={recording ? 'primary' : 'ghost'}
+            size={40}
+            iconOnly
+            icon={recording ? 'Stop' : 'Microphone'}
+            busy={mic.phase === 'sending' || mic.phase === 'checking'}
+            accessibilityLabel={t(recording ? 'exerciseRunner.readAloud.trainer.stop' : 'card.say.sayAndCheck')}
+            onPress={mic.press}
+          />
+        ) : null}
+      </View>
     </View>
   );
+  const result = isFlipped ? <CardMicResult mic={mic} onTrain={onTrain} /> : null;
+  // What the take came to needs the room the example's translation had: the card does not scroll.
+  const tight = recording || mic.score !== null || mic.note !== null;
   const exampleBlock = example ? (
     <View style={{ gap: 4 }}>
-      <Text numberOfLines={3} style={[typography.body, { color: colors.text }]}>
+      <Text numberOfLines={tight ? 2 : 3} style={[typography.body, { color: colors.text }]}>
         {example.sentence}
       </Text>
-      {example.translation ? (
+      {example.translation && !tight ? (
         <Text numberOfLines={3} style={[typography.secondary, { color: colors.neutral500 }]}>
           {example.translation}
         </Text>
@@ -242,6 +288,7 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
               {isFlipped ? (
                 <View style={divided}>
                   {wordRow}
+                  {result}
                   {exampleBlock}
                 </View>
               ) : (
@@ -254,6 +301,7 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
           ) : (
             <>
               {wordRow}
+              {result}
               {metaLine}
               {isFlipped ? (
                 <View style={divided}>

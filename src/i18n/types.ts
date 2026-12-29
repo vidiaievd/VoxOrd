@@ -450,6 +450,16 @@ export interface Translations {
     sayInLanguage: string;
     sessionDone: string;
     sessionDoneDesc: string; // '{count}'
+    /** The microphone on the back (platform plan 106, К4). */
+    say: {
+      listening: string;
+      sayAndCheck: string;
+      score: string;
+      weakSound: string;
+      train: string;
+      wordLimit: string;
+      checksSpent: string;
+    };
     bucket: {
       new: string;
       learning: string;
@@ -562,6 +572,8 @@ export interface Translations {
     note: string;
     reverseCards: string;
     reverseCardsNote: string;
+    cardPronunciation: string;
+    cardPronunciationNote: string;
   };
   settings: {
     title: string;

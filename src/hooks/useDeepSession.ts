@@ -16,6 +16,8 @@ export interface DeepSessionWord {
   translation: string;
   languageCode?: string;
   audioMediaId?: string | null;
+  /** The platform's id of the word; null for a word only this phone has. */
+  platformItemId?: string | null;
   /** For the card phase: what the word is and, for a noun, its gender. */
   partOfSpeech?: string | null;
   gender?: string | null;

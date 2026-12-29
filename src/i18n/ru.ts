@@ -463,6 +463,15 @@ export const ru: Translations = {
     sayInLanguage: 'Скажите на изучаемом языке',
     sessionDone: 'Порция пройдена',
     sessionDoneDesc: 'Пройдено карточек: {count} — это предел за один раз',
+    say: {
+      listening: 'Слушаю — скажите слово',
+      sayAndCheck: 'Сказать и проверить',
+      score: '{score} из 100',
+      weakSound: 'Нечётко: [{sound}]',
+      train: 'Потренировать',
+      wordLimit: 'Это слово на сегодня проверено достаточно раз.',
+      checksSpent: 'Проверки на этот период закончились.',
+    },
     bucket: {
       new: 'Новое',
       learning: 'Учится',
@@ -570,6 +579,8 @@ export const ru: Translations = {
     note: 'Новое, что пока проверяется. Выключите то, что мешает.',
     reverseCards: 'Обратные карточки',
     reverseCardsNote: 'Знакомые слова иногда спрашиваются наоборот: по переводу',
+    cardPronunciation: 'Проверка произношения на карточке',
+    cardPronunciationNote: 'Микрофон на обороте: скажите слово и увидите, насколько близко',
   },
   settings: {
     title: 'Настройки',

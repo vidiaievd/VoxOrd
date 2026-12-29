@@ -455,6 +455,15 @@ export const en: Translations = {
     sayInLanguage: 'Say it in the language you are learning',
     sessionDone: 'Set done',
     sessionDoneDesc: 'You have gone through {count} cards, the limit of one sitting',
+    say: {
+      listening: 'Listening — say the word',
+      sayAndCheck: 'Say it and check',
+      score: '{score} out of 100',
+      weakSound: 'Unclear: [{sound}]',
+      train: 'Practise',
+      wordLimit: 'This word has been checked enough times today.',
+      checksSpent: 'No checks left for this period.',
+    },
     bucket: {
       new: 'New',
       learning: 'Learning',
@@ -562,6 +571,8 @@ export const en: Translations = {
     note: 'New features still being tried out. Switch off what gets in your way.',
     reverseCards: 'Reverse cards',
     reverseCardsNote: 'Words you know are sometimes asked the other way round: from the translation',
+    cardPronunciation: 'Pronunciation check on cards',
+    cardPronunciationNote: 'A microphone on the back: say the word and see how close it was',
   },
   settings: {
     title: 'Settings',

@@ -463,6 +463,15 @@ export const uk: Translations = {
     sayInLanguage: 'Скажіть мовою, яку вивчаєте',
     sessionDone: 'Порцію пройдено',
     sessionDoneDesc: 'Пройдено карток: {count} — це межа за один раз',
+    say: {
+      listening: 'Слухаю — скажіть слово',
+      sayAndCheck: 'Сказати й перевірити',
+      score: '{score} зі 100',
+      weakSound: 'Нечітко: [{sound}]',
+      train: 'Потренувати',
+      wordLimit: 'Це слово на сьогодні перевірено достатньо разів.',
+      checksSpent: 'Перевірки на цей період закінчилися.',
+    },
     bucket: {
       new: 'Нове',
       learning: 'Вчиться',
@@ -570,6 +579,8 @@ export const uk: Translations = {
     note: 'Нове, що поки перевіряється. Вимкніть те, що заважає.',
     reverseCards: 'Зворотні картки',
     reverseCardsNote: 'Знайомі слова інколи запитуються навпаки: за перекладом',
+    cardPronunciation: 'Перевірка вимови на картці',
+    cardPronunciationNote: 'Мікрофон на звороті: скажіть слово й побачите, наскільки близько',
   },
   settings: {
     title: 'Налаштування',

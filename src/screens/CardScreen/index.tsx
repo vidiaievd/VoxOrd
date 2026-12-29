@@ -1,10 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SessionHeader } from '../../components/practice';
 import { Button, Icon, Skeleton } from '../../components/ui';
 import { DeepSessionWord } from '../../hooks/useDeepSession';
 import { FlashcardMode, useCard } from '../../hooks/useCard';
+import { useWordCheckAccess } from '../../hooks/useWordCheckAccess';
 import { useOwnedTracking } from '../../hooks/usePersonalSession';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -38,6 +39,8 @@ export function CardScreen({
   const { colors } = useTheme();
   const cardRef = useRef<FlipCardHandle>(null);
   const embedded = !!overrideWords;
+  const checks = useWordCheckAccess();
+  const [recording, setRecording] = useState(false);
 
   // Only 'assessment' schedules anything: in 'review' mode (Deep Session's
   // flashcard phase) useCard writes nothing at all, and the measured phases
@@ -124,8 +127,10 @@ export function CardScreen({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
+        accessibilityState={{ disabled: recording }}
+        disabled={recording}
         onPress={() => cardRef.current?.swipe(direction)}
-        style={{ flexDirection: isRight ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}
+        style={{ opacity: recording ? 0.45 : 1, flexDirection: isRight ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}
       >
         <View
           style={{
@@ -179,6 +184,8 @@ export function CardScreen({
             onSwipe={onSwipe}
             onFlip={onFlip}
             requireFlip={mode === 'review'}
+            checks={checks}
+            onRecording={setRecording}
           />
         )}
       </View>

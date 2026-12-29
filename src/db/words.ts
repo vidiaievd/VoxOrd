@@ -21,6 +21,8 @@ export interface Word {
   languageCode?: string;
   /** The word's own recording (a media asset), when its list has one. */
   audioMediaId?: string | null;
+  /** The platform's id of the word; null for a word only this phone has. */
+  platformItemId?: string | null;
   partOfSpeech: 'noun' | 'verb' | 'adjective' | 'adverb' | 'phrase';
   gender: 'masculine' | 'feminine' | 'neuter' | null;
   ordbokenUrl: string | null;
@@ -64,7 +66,7 @@ export async function getNextWord(
   // reviewed), now expressed in the card's own terms.
   const result = await db.execute(
     `SELECT
-       w.id, w.word, w.languageCode, w.audioMediaId,
+       w.id, w.word, w.languageCode, w.audioMediaId, w.platformItemId,
        w.partOfSpeech, w.gender, w.ordbokenUrl, w.imageUrl,
        t.translation,
        wp.status,
@@ -107,6 +109,7 @@ export async function getNextWord(
     deckId,
     languageCode: row.languageCode as string,
     audioMediaId: row.audioMediaId as string | null,
+    platformItemId: row.platformItemId as string | null,
     partOfSpeech: row.partOfSpeech as Word['partOfSpeech'],
     gender: row.gender as Word['gender'],
     ordbokenUrl: row.ordbokenUrl as string | null,

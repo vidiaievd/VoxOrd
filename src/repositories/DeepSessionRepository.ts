@@ -18,6 +18,7 @@ class DeepSessionRepository {
          w.word,
          w.languageCode,
          w.audioMediaId,
+         w.platformItemId,
          w.partOfSpeech,
          w.gender,
          t.translation
@@ -35,6 +36,7 @@ class DeepSessionRepository {
       translation: r.translation as string,
       languageCode: r.languageCode as string,
       audioMediaId: r.audioMediaId as string | null,
+      platformItemId: r.platformItemId as string | null,
       partOfSpeech: r.partOfSpeech as string | null,
       gender: r.gender as string | null,
     }));
@@ -54,6 +56,7 @@ class DeepSessionRepository {
          w.word,
          w.languageCode,
          w.audioMediaId,
+         w.platformItemId,
          w.partOfSpeech,
          w.gender,
          t.translation
@@ -70,6 +73,7 @@ class DeepSessionRepository {
       translation: r.translation as string,
       languageCode: r.languageCode as string,
       audioMediaId: r.audioMediaId as string | null,
+      platformItemId: r.platformItemId as string | null,
       partOfSpeech: r.partOfSpeech as string | null,
       gender: r.gender as string | null,
     }));

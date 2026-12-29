@@ -4,7 +4,7 @@
  * do. Add a feature here; its row, and the way into the page, follow from the list.
  */
 export interface Experiment {
-  key: 'reverseCards';
+  key: 'reverseCards' | 'cardPronunciation';
   /** i18n paths. */
   title: string;
   note: string;
@@ -18,6 +18,12 @@ export const EXPERIMENTS: readonly Experiment[] = [
     key: 'reverseCards',
     title: 'experiments.reverseCards',
     note: 'experiments.reverseCardsNote',
+    defaultOn: true,
+  },
+  {
+    key: 'cardPronunciation',
+    title: 'experiments.cardPronunciation',
+    note: 'experiments.cardPronunciationNote',
     defaultOn: true,
   },
 ];

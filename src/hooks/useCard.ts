@@ -57,6 +57,7 @@ function toWord(dsw: DeepSessionWord): Word {
     translation: dsw.translation,
     languageCode: dsw.languageCode,
     audioMediaId: dsw.audioMediaId,
+    platformItemId: dsw.platformItemId ?? null,
     status: 'new',
     partOfSpeech: dsw.partOfSpeech ?? null,
     gender: dsw.gender ?? null,

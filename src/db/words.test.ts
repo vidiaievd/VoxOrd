@@ -16,7 +16,7 @@ jest.mock('../lib/translationLanguage', () => ({ currentTranslationLanguage: () 
 
 beforeAll(() => {
   mockDb.exec(`
-    CREATE TABLE words (id INTEGER PRIMARY KEY, word TEXT, languageCode TEXT, audioMediaId TEXT,
+    CREATE TABLE words (id INTEGER PRIMARY KEY, word TEXT, languageCode TEXT, audioMediaId TEXT, platformItemId TEXT,
       partOfSpeech TEXT, gender TEXT, ordbokenUrl TEXT, imageUrl TEXT);
     CREATE TABLE deck_words (deckId INTEGER, wordId INTEGER);
     CREATE TABLE translations (wordId INTEGER, languageCode TEXT, translation TEXT);
