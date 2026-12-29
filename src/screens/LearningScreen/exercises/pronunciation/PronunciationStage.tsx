@@ -12,7 +12,7 @@ import { partOfSpeechLabel } from '../../../../lib/partOfSpeech';
 import type { ScoredWord } from '../../../../lib/wordScore';
 import { useTheme } from '../../../../providers/ThemeProvider';
 import type { PronunciationWord } from '../../../../repositories/PronunciationRepository';
-import { CardMicResult } from '../../../CardScreen/CardMicResult';
+import { CardMicResult } from '../../../CardScreen/parts/CardMicResult';
 
 const TAKE = 'take';
 

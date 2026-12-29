@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SessionHeader } from '../../components/practice';
-import { Button, Icon, Skeleton } from '../../components/ui';
+import { Button, Icon, ProgressTrack, Skeleton } from '../../components/ui';
 import { DeepSessionWord } from '../../hooks/useDeepSession';
 import { FlashcardMode, useCard } from '../../hooks/useCard';
 import { platformLanguage, useWordCheckAccess } from '../../hooks/useWordCheckAccess';
@@ -13,7 +13,9 @@ import { Deck } from '../../repositories/DeckRepository';
 import { createNativeRecorder } from '../../services/recorder';
 import { wordTrainerSource, type TrainerSource } from '../../services/trainerSource';
 import { TrainerScreen } from '../ExerciseRunner/PronunciationTrainer';
-import { CARD_HEIGHT, CARD_WIDTH, FlipCard, FlipCardHandle } from './FlipCard';
+import { CardStage } from './CardStage';
+import { useCardFace } from './faces';
+import { CARD_GUTTER, CARD_RADIUS } from './parts';
 
 interface CardScreenProps {
   deck: Deck;
@@ -26,9 +28,9 @@ interface CardScreenProps {
 }
 
 /**
- * Self-assessment (Practice §8.2, 6h) and the deep session's card phase: a stack of cards
- * decided by swipe, with two round buttons as the accessible way to do the same. Inside the
- * deep session (`overrideWords`) the session header belongs to the parent.
+ * Self-assessment (Practice §8.2) and the deep session's card phase: the queue, its progress and
+ * its end, with one card at a time on a `CardStage`. Inside the deep session (`overrideWords`)
+ * the session header belongs to the parent.
  */
 export function CardScreen({
   deck,
@@ -40,10 +42,9 @@ export function CardScreen({
 }: CardScreenProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const cardRef = useRef<FlipCardHandle>(null);
+  const Face = useCardFace();
   const embedded = !!overrideWords;
   const checks = useWordCheckAccess();
-  const [recording, setRecording] = useState(false);
   /** The trainer open over the cards: the card under it stays as it was, turned over (К5). */
   const [training, setTraining] = useState<TrainerSource | null>(null);
 
@@ -76,23 +77,29 @@ export function CardScreen({
   }, [answered, total, onProgress]);
 
   const counter = total !== null && total > 0 ? `${Math.min(answered + 1, total)}/${total}` : undefined;
-  const hasNext = answered + 1 < (total ?? limit);
 
   const header = embedded ? null : (
-    <SessionHeader
-      title={deck.title}
-      leadingLabel={t('common.close')}
-      onLeading={onBack}
-      counter={counter}
-    />
+    <>
+      <SessionHeader
+        title={deck.title}
+        leadingLabel={t('common.close')}
+        onLeading={onBack}
+        counter={counter}
+      />
+      {total !== null && total > 0 ? (
+        <View style={{ paddingHorizontal: CARD_GUTTER }}>
+          <ProgressTrack value={answered / total} />
+        </View>
+      ) : null}
+    </>
   );
 
   if (isLoading) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={embedded ? [] : ['top']}>
         {header}
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Skeleton width={CARD_WIDTH} height={CARD_HEIGHT} radius={14} />
+        <View style={{ flex: 1, paddingTop: 10, paddingHorizontal: CARD_GUTTER }}>
+          <Skeleton height={420} radius={CARD_RADIUS} />
         </View>
       </SafeAreaView>
     );
@@ -125,100 +132,34 @@ export function CardScreen({
     );
   }
 
-  const round = (direction: 'left' | 'right') => {
-    const isRight = direction === 'right';
-    const label = isRight ? t('card.learned') : t('card.repeat');
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: recording }}
-        disabled={recording}
-        onPress={() => cardRef.current?.swipe(direction)}
-        style={{ opacity: recording ? 0.45 : 1, flexDirection: isRight ? 'row-reverse' : 'row', alignItems: 'center', gap: 10 }}
-      >
-        <View
-          style={{
-            width: 52,
-            height: 52,
-            borderRadius: 26,
-            borderWidth: 1,
-            borderColor: isRight ? colors.accentBase : colors.neutral700,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Icon
-            name={isRight ? 'Check' : 'ArrowCounterClockwise'}
-            size={22}
-            color={isRight ? colors.accent300 : colors.neutral300}
-          />
-        </View>
-        <Text style={{ fontSize: 13, color: isRight ? colors.accent300 : colors.neutral400 }}>
-          {label}
-        </Text>
-      </Pressable>
-    );
-  };
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={embedded ? ['bottom'] : ['top', 'bottom']}>
       {header}
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        {hasNext ? (
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              width: CARD_WIDTH,
-              height: CARD_HEIGHT,
-              borderRadius: 14,
-              backgroundColor: colors.surface,
-              opacity: 0.5,
-              transform: [{ translateY: 14 }, { scale: 0.94 }],
-            }}
-          />
-        ) : null}
-        {word && (
-          <FlipCard
-            ref={cardRef}
-            key={word.id}
-            word={word}
-            direction={direction}
-            example={example}
-            onSwipe={onSwipe}
-            onFlip={onFlip}
-            requireFlip={mode === 'review'}
-            checks={checks}
-            onRecording={setRecording}
-            onTrain={words => {
-              if (!word.platformItemId) return;
-              setTraining(
-                wordTrainerSource({
-                  vocabularyItemId: word.platformItemId,
-                  language: platformLanguage(word.languageCode ?? 'nb'),
-                  words,
-                  onSpent: checks.markSpent,
-                  onUnavailable: checks.markUnavailable,
-                }),
-              );
-            }}
-          />
-        )}
-      </View>
-
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          paddingTop: 16,
-          paddingHorizontal: 32,
-          paddingBottom: 16,
-        }}
-      >
-        {round('left')}
-        {round('right')}
-      </View>
+      {word ? (
+        <CardStage
+          key={word.id}
+          Face={Face}
+          word={word}
+          direction={direction}
+          example={example}
+          onSwipe={onSwipe}
+          onFlip={onFlip}
+          requireFlip={mode === 'review'}
+          checks={checks}
+          onTrain={words => {
+            if (!word.platformItemId) return;
+            setTraining(
+              wordTrainerSource({
+                vocabularyItemId: word.platformItemId,
+                language: platformLanguage(word.languageCode ?? 'nb'),
+                words,
+                onSpent: checks.markSpent,
+                onUnavailable: checks.markUnavailable,
+              }),
+            );
+          }}
+        />
+      ) : null}
       {training ? (
         <TrainerScreen source={training} createPort={createNativeRecorder} onClose={() => setTraining(null)} />
       ) : null}

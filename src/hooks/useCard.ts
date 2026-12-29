@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { getNextWord, getUpcomingSounds, Word } from '../db/words';
+import { countWaitingWords, getNextWord, getUpcomingSounds, getWordForms, Word } from '../db/words';
 import { prefetchWordSounds } from '../services/wordPlayer';
 import { PREFETCH_AHEAD } from './useWordSound';
 import { sessionRepository } from '../repositories/SessionRepository';
@@ -43,13 +43,13 @@ export interface UseCardResult {
   sessionId: number | null;
   /** Cards decided so far this sitting. */
   answered: number;
-  /** Cards in the sitting when it is a fixed queue (the deep session's phase); else null. */
+  /** Cards in the sitting: the fixed queue's length, or the words waiting up to `limit`; null until counted. */
   total: number | null;
   onSwipe: (direction: SwipeDirection) => Promise<void>;
   onFlip: () => void;
 }
 
-// Convert DeepSessionWord to Word shape for FlipCard compatibility
+// Convert DeepSessionWord to the Word shape a card takes
 function toWord(dsw: DeepSessionWord): Word {
   return {
     id: dsw.wordId,
@@ -78,7 +78,7 @@ async function toCard(
   pick: ReturnType<typeof createDirectionPicker>,
 ): Promise<Card> {
   const reverseAllowed = isExperimentOn('reverseCards', settingsStore.get('experiments'));
-  const [familiar, examples] = await Promise.all([
+  const [familiar, examples, forms] = await Promise.all([
     reverseAllowed
       ? cardStateRepository.isFamiliar(word.id, deckId).catch(e => {
           console.warn('[Cards] State of the word not read:', e);
@@ -89,10 +89,17 @@ async function toCard(
       console.warn('[Cards] Example not read:', e);
       return [];
     }),
+    // A word of the deep session's queue comes without its forms.
+    word.forms?.length
+      ? word.forms
+      : getWordForms(word.id).catch(e => {
+          console.warn('[Cards] Forms not read:', e);
+          return [];
+        }),
   ]);
   const example = examples[0];
   return {
-    word,
+    word: { ...word, forms },
     direction: pick(word.id, familiar, reverseAllowed),
     example: example
       ? { sentence: example.sentence, translation: example.translation }
@@ -118,6 +125,7 @@ export function useCard(
   const [isFlipped, setIsFlipped] = useState(false);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [answered, setAnswered] = useState(0);
+  const [waiting, setWaiting] = useState<number | null>(null);
 
   const totalRef = useRef(0);
   const correctRef = useRef(0);
@@ -168,6 +176,12 @@ export function useCard(
         }
       } else {
         // Normal mode — load from DB
+        countWaitingWords(deckId).then(
+          n => {
+            if (!cancelled) setWaiting(Math.min(n, limit));
+          },
+          e => console.warn('[Cards] Waiting words not counted:', e),
+        );
         const first = await getNextWord(deckId);
         if (!cancelled) {
           if (!first) {
@@ -322,7 +336,7 @@ export function useCard(
     isFlipped,
     sessionId,
     answered,
-    total: overrideWords ? overrideWords.length : null,
+    total: overrideWords ? overrideWords.length : waiting,
     onSwipe,
     onFlip,
   };

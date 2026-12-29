@@ -450,7 +450,9 @@ export const uk: Translations = {
     noDecksYet: 'Немає наборів ще',
   },
   card: {
-    tapToReveal: 'натисніть щоб відкрити',
+    showTranslation: 'Показати переклад',
+    showWord: 'Показати слово',
+    recallMeaning: 'Згадайте переклад',
     word: 'СЛОВО',
     translation: 'ПЕРЕКЛАД',
     allDone: 'Все готово!',
@@ -458,7 +460,6 @@ export const uk: Translations = {
     backToDecks: 'До наборів',
     repeat: 'Повторити',
     learned: 'Знаю',
-    flipFirst: 'Переверніть картку перед свайпом',
     sayInNorwegian: 'Скажіть норвезькою',
     sayInLanguage: 'Скажіть мовою, яку вивчаєте',
     sessionDone: 'Порцію пройдено',
@@ -466,6 +467,7 @@ export const uk: Translations = {
     say: {
       listening: 'Слухаю — скажіть слово',
       sayAndCheck: 'Сказати й перевірити',
+      sayIt: 'Сказати',
       score: '{score} зі 100',
       weakSound: 'Нечітко: [{sound}]',
       train: 'Потренувати',
@@ -576,11 +578,13 @@ export const uk: Translations = {
   },
   experiments: {
     title: 'Експериментальні функції',
-    note: 'Нове, що поки перевіряється. Вимкніть те, що заважає.',
+    note: 'Нове, що поки перевіряється. Вмикайте те, що подобається, і вимикайте те, що заважає.',
     reverseCards: 'Зворотні картки',
     reverseCardsNote: 'Знайомі слова інколи запитуються навпаки: за перекладом',
     cardPronunciation: 'Перевірка вимови на картці',
     cardPronunciationNote: 'Мікрофон на звороті: скажіть слово й побачите, наскільки близько',
+    cardHalves: 'Картка з двох половин',
+    cardHalvesNote: 'Слово завжди зверху, переклад завжди знизу — замість перевороту',
   },
   settings: {
     title: 'Налаштування',

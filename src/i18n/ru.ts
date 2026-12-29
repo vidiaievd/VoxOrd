@@ -450,7 +450,9 @@ export const ru: Translations = {
     noDecksYet: 'Нет наборов еще',
   },
   card: {
-    tapToReveal: 'нажмите чтобы открыть',
+    showTranslation: 'Показать перевод',
+    showWord: 'Показать слово',
+    recallMeaning: 'Вспомните перевод',
     word: 'СЛОВО',
     translation: 'ПЕРЕВОД',
     allDone: 'Всё готово!',
@@ -458,7 +460,6 @@ export const ru: Translations = {
     backToDecks: 'К наборам',
     repeat: 'Повторить',
     learned: 'Знаю',
-    flipFirst: 'Переверните карточку перед свайпом',
     sayInNorwegian: 'Скажите по-норвежски',
     sayInLanguage: 'Скажите на изучаемом языке',
     sessionDone: 'Порция пройдена',
@@ -466,6 +467,7 @@ export const ru: Translations = {
     say: {
       listening: 'Слушаю — скажите слово',
       sayAndCheck: 'Сказать и проверить',
+      sayIt: 'Сказать',
       score: '{score} из 100',
       weakSound: 'Нечётко: [{sound}]',
       train: 'Потренировать',
@@ -576,11 +578,13 @@ export const ru: Translations = {
   },
   experiments: {
     title: 'Экспериментальные функции',
-    note: 'Новое, что пока проверяется. Выключите то, что мешает.',
+    note: 'Новое, что пока проверяется. Включайте то, что нравится, и выключайте то, что мешает.',
     reverseCards: 'Обратные карточки',
     reverseCardsNote: 'Знакомые слова иногда спрашиваются наоборот: по переводу',
     cardPronunciation: 'Проверка произношения на карточке',
     cardPronunciationNote: 'Микрофон на обороте: скажите слово и увидите, насколько близко',
+    cardHalves: 'Карточка из двух половин',
+    cardHalvesNote: 'Слово всегда сверху, перевод всегда снизу — вместо переворота',
   },
   settings: {
     title: 'Настройки',

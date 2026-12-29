@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { getNextWord } from './words';
+import { countWaitingWords, getNextWord } from './words';
 
 const mockDb = new DatabaseSync(':memory:');
 jest.mock('./database', () => ({
@@ -43,5 +43,14 @@ describe('getNextWord', () => {
     const order: number[] = [];
     for (let i = 0; i < 3; i++) order.push((await getNextWord(10, order))!.id);
     expect(order).toEqual([3, 2, 1]);
+  });
+});
+
+describe('countWaitingWords', () => {
+  it('counts what getNextWord has to give, and not a word due later', async () => {
+    expect(await countWaitingWords(10)).toBe(3);
+    mockDb.exec(`UPDATE word_progress SET fsrsProfileId = 'p', fsrsState = 'REVIEW', fsrsDueAt = ${Date.now() + 86_400_000} WHERE wordId = 3;`);
+    expect(await countWaitingWords(10)).toBe(2);
+    expect((await getNextWord(10, [1, 2])) === null).toBe(true);
   });
 });

@@ -442,7 +442,9 @@ export const en: Translations = {
     noDecksYet: 'No decks yet',
   },
   card: {
-    tapToReveal: 'tap to reveal',
+    showTranslation: 'Show the translation',
+    showWord: 'Show the word',
+    recallMeaning: 'Recall the translation',
     word: 'WORD',
     translation: 'TRANSLATION',
     allDone: 'All done!',
@@ -450,7 +452,6 @@ export const en: Translations = {
     backToDecks: 'Back to decks',
     repeat: 'Repeat',
     learned: 'I know',
-    flipFirst: 'Flip card before swiping',
     sayInNorwegian: 'Say it in Norwegian',
     sayInLanguage: 'Say it in the language you are learning',
     sessionDone: 'Set done',
@@ -458,6 +459,7 @@ export const en: Translations = {
     say: {
       listening: 'Listening — say the word',
       sayAndCheck: 'Say it and check',
+      sayIt: 'Say it',
       score: '{score} out of 100',
       weakSound: 'Unclear: [{sound}]',
       train: 'Practise',
@@ -568,11 +570,13 @@ export const en: Translations = {
   },
   experiments: {
     title: 'Experimental features',
-    note: 'New features still being tried out. Switch off what gets in your way.',
+    note: 'New features still being tried out. Switch on what you like and off what gets in your way.',
     reverseCards: 'Reverse cards',
     reverseCardsNote: 'Words you know are sometimes asked the other way round: from the translation',
     cardPronunciation: 'Pronunciation check on cards',
     cardPronunciationNote: 'A microphone on the back: say the word and see how close it was',
+    cardHalves: 'Card in two halves',
+    cardHalvesNote: 'The word always on top, the translation always below, instead of a flip',
   },
   settings: {
     title: 'Settings',

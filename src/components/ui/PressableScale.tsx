@@ -68,7 +68,11 @@ export function splitPressableStyle(style: StyleProp<ViewStyle>): {
   return { outer: outer as ViewStyle, inner: flat as ViewStyle };
 }
 
-/** Pressable that shrinks slightly while held; Android ripple in `accent800`. */
+/**
+ * Pressable that shrinks slightly while held; Android ripple in `accent800` on square-cornered
+ * controls only. Android draws the ripple as the outer view's rectangle and cannot round it, so
+ * behind a rounded control it showed as a square frame at the moment of the press.
+ */
 export function PressableScale({
   style,
   children,
@@ -80,6 +84,7 @@ export function PressableScale({
   const { colors } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
   const { outer, inner } = splitPressableStyle(style);
+  const rounded = !!inner.borderRadius;
 
   const animate = (to: number) =>
     Animated.timing(scale, {
@@ -90,7 +95,7 @@ export function PressableScale({
 
   return (
     <Pressable
-      android_ripple={{ color: colors.accent800 }}
+      android_ripple={rounded ? undefined : { color: colors.accent800 }}
       onPressIn={(e: GestureResponderEvent) => {
         animate(pressedScale);
         onPressIn?.(e);

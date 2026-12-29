@@ -1,10 +1,14 @@
 /**
- * Features still on trial, each with its own switch on «Experimental features» in settings
- * (platform plan 106, Р5): test users decide for themselves, and everything is on until they
- * do. Add a feature here; its row, and the way into the page, follow from the list.
+ * Feature flags: features still on trial, each with its own switch on «Experimental features» in
+ * settings (platform plan 106, Р5). Test users decide for themselves; until they do, `defaultOn`
+ * holds. Add a feature here; its row, and the way into the page, follow from the list.
+ *
+ * A flag that chooses between two behaviours is read in one place, which picks one of two separate
+ * implementations; neither knows of the flag or of the other. Ending the trial is then deleting the
+ * loser's folder, that choice, the entry here and its strings.
  */
 export interface Experiment {
-  key: 'reverseCards' | 'cardPronunciation';
+  key: 'reverseCards' | 'cardPronunciation' | 'cardHalves';
   /** i18n paths. */
   title: string;
   note: string;
@@ -25,6 +29,13 @@ export const EXPERIMENTS: readonly Experiment[] = [
     title: 'experiments.cardPronunciation',
     note: 'experiments.cardPronunciationNote',
     defaultOn: true,
+  },
+  {
+    // Read by `screens/CardScreen/faces` only.
+    key: 'cardHalves',
+    title: 'experiments.cardHalves',
+    note: 'experiments.cardHalvesNote',
+    defaultOn: false,
   },
 ];
 

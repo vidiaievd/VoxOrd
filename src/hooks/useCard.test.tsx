@@ -8,6 +8,8 @@ import { sessionRepository } from '../repositories/SessionRepository';
 jest.mock('../db/words', () => ({
   getNextWord: jest.fn(),
   getUpcomingSounds: jest.fn(async () => []),
+  getWordForms: jest.fn(async () => [{ formType: 'plural', form: 'stillinger' }]),
+  countWaitingWords: jest.fn(async () => 3),
 }));
 jest.mock('../services/wordPlayer', () => ({ prefetchWordSounds: jest.fn(async () => undefined) }));
 jest.mock('./useWordSound', () => ({ PREFETCH_AHEAD: 5 }));
@@ -79,6 +81,18 @@ describe('useCard', () => {
     expect(api.example?.sentence).toBe('Jeg har en stilling.');
     await swipe();
     expect(api.direction).toBe('reverse');
+  });
+
+  it('knows how many cards the sitting has and the forms of its word', async () => {
+    await sit([]);
+    expect(api.total).toBe(3);
+    expect(api.word?.forms).toEqual([{ formType: 'plural', form: 'stillinger' }]);
+  });
+
+  it('counts no further than «Cards per session»', async () => {
+    mockLimit = 2;
+    await sit([]);
+    expect(api.total).toBe(2);
   });
 
   it('shows everything forward with reverse cards switched off', async () => {

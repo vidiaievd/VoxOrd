@@ -1,9 +1,9 @@
 import React from 'react';
 import { Text, View } from 'react-native';
-import { Button } from '../../components/ui';
-import type { CardMic, CardMicNote } from '../../hooks/useCardMic';
-import { useTranslation } from '../../i18n';
-import { useTheme } from '../../providers/ThemeProvider';
+import { Button } from '../../../components/ui';
+import type { CardMic, CardMicNote } from '../../../hooks/useCardMic';
+import { useTranslation } from '../../../i18n';
+import { useTheme } from '../../../providers/ThemeProvider';
 
 const NOTES = {
   nothingHeard: 'exerciseRunner.readAloud.trainer.nothingHeard',
@@ -18,10 +18,19 @@ const NOTES = {
  * What came of saying the word, under it (platform plan 106, К4): «54 out of 100» — how close, not
  * a percentage — and the unclear sound; of an expression, its words with the weak ones underlined.
  */
-export function CardMicResult({ mic, onTrain }: { mic: CardMic; onTrain?: () => void }) {
+export function CardMicResult({
+  mic,
+  onTrain,
+  quietColor,
+}: {
+  mic: CardMic;
+  onTrain?: () => void;
+  /** For a ground `neutral500` does not read on. */
+  quietColor?: string;
+}) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const quiet = [typography.secondary, { color: colors.neutral500 }];
+  const quiet = [typography.secondary, { color: quietColor ?? colors.neutral500 }];
 
   if (mic.phase === 'rec') {
     return <Text style={[typography.secondary, { color: colors.accent300 }]}>{t('card.say.listening')}</Text>;

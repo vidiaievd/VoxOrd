@@ -24,12 +24,10 @@ jest.mock('../../hooks/useCard', () => ({
   }),
 }));
 jest.mock('../../hooks/usePersonalSession', () => ({ useOwnedTracking: () => undefined }));
-jest.mock('./FlipCard', () => {
+jest.mock('./CardStage', () => {
   const { View } = require('react-native');
   return {
-    CARD_WIDTH: 300,
-    CARD_HEIGHT: 420,
-    FlipCard: (props: object) => <View testID="card" {...props} />,
+    CardStage: (props: object) => <View testID="card" {...props} />,
   };
 });
 jest.mock('../ExerciseRunner/PronunciationTrainer', () => {
@@ -39,7 +37,9 @@ jest.mock('../ExerciseRunner/PronunciationTrainer', () => {
 jest.mock('../../services/trainerSource', () => ({ wordTrainerSource: (of: object) => of }));
 jest.mock('../../services/recorder', () => ({ createNativeRecorder: jest.fn() }));
 jest.mock('../../components/practice', () => ({ SessionHeader: () => null }));
-jest.mock('../../components/ui', () => ({ Button: () => null, Icon: () => null, Skeleton: () => null }));
+jest.mock('../../components/ui', () => ({ Button: () => null, Icon: () => null, ProgressTrack: () => null, Skeleton: () => null }));
+jest.mock('./faces', () => ({ useCardFace: () => () => null }));
+jest.mock('./parts', () => ({ CARD_GUTTER: 18, CARD_RADIUS: 24 }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('react-native').View }));
 jest.mock('../../i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('../../providers/ThemeProvider', () => ({ useTheme: () => ({ colors: {} }) }));

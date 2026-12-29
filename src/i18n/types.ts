@@ -437,7 +437,10 @@ export interface Translations {
   };
 
   card: {
-    tapToReveal: string;
+    /** Before the answer: the button, and what the covered half asks. */
+    showTranslation: string;
+    showWord: string;
+    recallMeaning: string;
     word: string;
     translation: string;
     allDone: string;
@@ -445,7 +448,6 @@ export interface Translations {
     backToDecks: string;
     repeat: string;
     learned: string;
-    flipFirst: string;
     sayInNorwegian: string;
     sayInLanguage: string;
     sessionDone: string;
@@ -454,6 +456,7 @@ export interface Translations {
     say: {
       listening: string;
       sayAndCheck: string;
+      sayIt: string;
       score: string;
       weakSound: string;
       train: string;
@@ -574,6 +577,8 @@ export interface Translations {
     reverseCardsNote: string;
     cardPronunciation: string;
     cardPronunciationNote: string;
+    cardHalves: string;
+    cardHalvesNote: string;
   };
   settings: {
     title: string;

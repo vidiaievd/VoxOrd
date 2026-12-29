@@ -1,8 +1,11 @@
 import React from 'react';
 import renderer, { act } from 'react-test-renderer';
-import { Text } from 'react-native';
 import { createMockRecorder, type MockRecorder } from '../../services/recorder';
-import { FlipCard, type FlipCardHandle } from './FlipCard';
+import { CardStage } from './CardStage';
+import type { CardFace } from './faces';
+import { FlipFace } from './faces/flip/FlipFace';
+import { HalvesFace } from './faces/halves/HalvesFace';
+import { CardFooter } from './parts';
 import type { Word } from '../../db/words';
 
 jest.mock('react-native-reanimated', () => {
@@ -13,12 +16,18 @@ jest.mock('react-native-reanimated', () => {
     interpolate: () => 0,
     useAnimatedStyle: () => ({}),
     useSharedValue: (value: number) => ({ value }),
-    withTiming: (value: number) => value,
+    withTiming: (value: number, _config?: object, done?: (finished: boolean) => void) => {
+      done?.(true);
+      return value;
+    },
   };
 });
-jest.mock('react-native-worklets', () => ({ scheduleOnRN: jest.fn() }));
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn: (...a: unknown[]) => void, ...a: unknown[]) => fn(...a),
+}));
 jest.mock('react-native-gesture-handler', () => {
   const pan: Record<string, () => unknown> = {};
+  pan.activeOffsetX = () => pan;
   pan.onUpdate = () => pan;
   pan.onEnd = () => pan;
   return {
@@ -54,40 +63,60 @@ const word = {
   platformItemId: 'item-1',
 } as unknown as Word;
 
-const texts = (tree: renderer.ReactTestRenderer) =>
-  tree.root.findAllByType(Text).map(t => [t.props.children].flat().join(''));
+type Node = renderer.ReactTestRendererJSON | string;
+const read = (node: Node): string => (typeof node === 'string' ? node : (node.children ?? []).map(read).join(''));
+/** Every text on the card, the coloured pieces of one text put together. */
+function texts(tree: renderer.ReactTestRenderer): string[] {
+  const out: string[] = [];
+  const walk = (node: Node | Node[] | null): void => {
+    if (node === null || typeof node === 'string') return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (node.type === 'Text') out.push(read(node));
+    else node.children?.forEach(walk);
+  };
+  walk(tree.toJSON() as Node);
+  return out;
+}
 const speakers = (tree: renderer.ReactTestRenderer) =>
   tree.root.findAll(n => n.props.icon === 'SpeakerHigh').length;
 
 const checks = { offeredFor: jest.fn(() => true), markSpent: jest.fn(), markUnavailable: jest.fn() };
-const card = React.createRef<FlipCardHandle>();
+const FACES: [string, CardFace][] = [
+  ['the turning card', FlipFace],
+  ['the two halves', HalvesFace],
+];
+let Face: CardFace;
 const onSwipe = jest.fn();
-const onRecording = jest.fn();
 const onTrain = jest.fn();
 
 function mount(direction: 'forward' | 'reverse', over: Partial<Word> = {}, train?: () => void) {
   let tree!: renderer.ReactTestRenderer;
   act(() => {
     tree = renderer.create(
-      <FlipCard
-        ref={card}
+      <CardStage
+        Face={Face}
         word={{ ...word, ...over }}
         direction={direction}
         example={{ sentence: 'Jeg søker en stilling.', translation: 'Я ищу должность.' }}
         onSwipe={onSwipe}
         onFlip={jest.fn()}
         checks={checks}
-        onRecording={onRecording}
         onTrain={train}
       />,
     );
   });
-  const flip = () =>
-    act(() => tree.root.findAll(n => n.props.accessibilityRole === 'button' && !n.props.icon)[0]!.props.onPress());
-  return { tree, flip };
+  const footer = () => tree.root.findByType(CardFooter).props;
+  const flip = () => act(() => footer().onReveal());
+  const decide = (way: 'left' | 'right') => act(async () => footer().onDecide(way));
+  return { tree, flip, decide, footer };
 }
 
-describe('FlipCard', () => {
+describe.each(FACES)('CardStage with %s', (_name, face) => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    Face = face;
+  });
+
   it('gives nothing of the word away before a reverse card turns', () => {
     const { tree, flip } = mount('reverse');
     expect(texts(tree)).toContain('должность');
@@ -108,9 +137,38 @@ describe('FlipCard', () => {
     expect(texts(tree)).toContain('должность');
     expect(texts(tree)).toContain('Jeg søker en stilling.');
   });
+
+  it('shows the forms with the answer only', () => {
+    const { tree, flip } = mount('forward', { forms: [{ formType: 'definite_singular', form: 'stillingen' }] });
+    expect(texts(tree)).not.toContain('stillingen');
+    flip();
+    expect(texts(tree)).toContain('stillingen');
+  });
+
+  it('takes one verdict from a card, however often the button is pressed', async () => {
+    let saved!: () => void;
+    onSwipe.mockReturnValueOnce(new Promise<void>(r => (saved = r)));
+    const { flip, decide } = mount('forward');
+    flip();
+    await decide('right');
+    await decide('left');
+    expect(onSwipe.mock.calls).toEqual([['right']]);
+    await act(async () => saved());
+  });
+
+  it('asks again when the verdict was not written', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    onSwipe.mockRejectedValueOnce(new Error('db'));
+    const { flip, decide } = mount('forward');
+    flip();
+    await decide('right');
+    await decide('right');
+    expect(onSwipe).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
 });
 
-describe('the microphone on the back (plan 106, К4)', () => {
+describe.each(FACES)('the microphone of %s (plan 106, К4)', (_name, face) => {
   const buttons = (tree: renderer.ReactTestRenderer, icon: string) => tree.root.findAll(n => n.props.icon === icon);
   const press = (tree: renderer.ReactTestRenderer, icon: string) =>
     act(async () => buttons(tree, icon)[0]!.props.onPress());
@@ -126,6 +184,7 @@ describe('the microphone on the back (plan 106, К4)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    Face = face;
     checks.offeredFor.mockReturnValue(true);
     mockMic = createMockRecorder();
     mockUpload.mockResolvedValue({ assetId: 'asset-1' });
@@ -151,21 +210,21 @@ describe('the microphone on the back (plan 106, К4)', () => {
   });
 
   it('holds the card while it records, with the word silent', async () => {
-    const { tree, flip } = mount('forward');
+    const { tree, flip, decide, footer } = mount('forward');
     flip();
     await press(tree, 'Microphone');
     expect(mockCancelSound).toHaveBeenCalled();
-    expect(onRecording).toHaveBeenLastCalledWith(true);
-    const { scheduleOnRN } = jest.requireMock('react-native-worklets');
-    act(() => card.current!.swipe('right'));
+    expect(footer().disabled).toBe(true);
+    await decide('right');
     flip();
-    expect(scheduleOnRN).not.toHaveBeenCalled();
+    expect(onSwipe).not.toHaveBeenCalled();
+    expect(footer().revealed).toBe(true);
     expect(texts(tree)).toContain('должность');
     mockCheck.mockResolvedValue(heard('stilling', [['stilling', 90]]));
     await press(tree, 'Stop');
-    expect(onRecording).toHaveBeenLastCalledWith(false);
-    act(() => card.current!.swipe('right'));
-    expect(scheduleOnRN).toHaveBeenCalled();
+    expect(footer().disabled).toBe(false);
+    await decide('right');
+    expect(onSwipe).toHaveBeenCalledWith('right');
   });
 
   it('shows how close the word was and its unclear sound', async () => {
@@ -203,7 +262,7 @@ describe('the microphone on the back (plan 106, К4)', () => {
     flip();
     await say(tree);
     expect(texts(tree).join('\n')).toMatch(/60/);
-    const weak = tree.root.findAll(n => n.type === Text && n.props.testID === 'weak-word');
+    const weak = tree.root.findAll(n => (n.type as unknown) === 'Text' && n.props.testID === 'weak-word');
     expect(weak.map(n => n.props.children)).toEqual(['på']);
   });
 

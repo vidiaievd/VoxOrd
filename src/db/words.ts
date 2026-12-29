@@ -95,12 +95,6 @@ export async function getNextWord(
 
   const card = readCard(row);
 
-  // Load word forms
-  const formsResult = await db.execute(
-    `SELECT formType, form FROM ${TABLE.WORD_FORMS} WHERE wordId = ?;`,
-    [row.id as number],
-  );
-
   return {
     id: row.id as number,
     word: row.word as string,
@@ -114,14 +108,37 @@ export async function getNextWord(
     gender: row.gender as Word['gender'],
     ordbokenUrl: row.ordbokenUrl as string | null,
     imageUrl: row.imageUrl as string | null,
-    forms: (formsResult.rows ?? []).map(f => ({
-      formType: f.formType as string,
-      form: f.form as string,
-    })),
+    forms: await getWordForms(row.id as number),
     bucket: bucketOf(card),
     dueAt: card?.dueAt ?? null,
     reviewCount: (row.reviewCount ?? 0) as number,
   };
+}
+
+export async function getWordForms(wordId: number): Promise<Word['forms']> {
+  const result = await getDatabase().execute(
+    `SELECT formType, form FROM ${TABLE.WORD_FORMS} WHERE wordId = ?;`,
+    [wordId],
+  );
+  return (result.rows ?? []).map(f => ({ formType: f.formType as string, form: f.form as string }));
+}
+
+/** How many words `getNextWord` has to hand out now: the same joins, the same filter. */
+export async function countWaitingWords(
+  deckId: number,
+  translationLang: string = currentTranslationLanguage(),
+): Promise<number> {
+  const result = await getDatabase().execute(
+    `SELECT COUNT(DISTINCT w.id) AS waiting
+     FROM ${TABLE.WORDS} w
+     JOIN ${TABLE.DECK_WORDS} dw ON dw.wordId = w.id AND dw.deckId = ?
+     ${translationJoin()}
+     LEFT JOIN ${TABLE.WORD_PROGRESS} wp
+       ON wp.wordId = w.id AND wp.deckId = ?
+     WHERE wp.wordId IS NULL OR ${SQL.isNew('wp')} OR ${SQL.isDue('wp')};`,
+    [deckId, translationLang, deckId, Date.now()],
+  );
+  return (result.rows?.[0]?.waiting as number | undefined) ?? 0;
 }
 
 /**
