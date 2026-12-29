@@ -11,7 +11,6 @@ import {
 import { useConnectivity } from '../../hooks/useConnectivity';
 import { ApiError } from '../../api/client';
 import { isLocalAttempt } from '../../api/exercises';
-import { deleteMediaAsset, fetchMediaAsset, uploadRecording } from '../../api/media';
 import type { PrecheckResult } from '../../api/precheck';
 import {
   fetchTrainerReference,
@@ -29,8 +28,7 @@ import { SoundCardModal } from '../SoundSessionScreen/SoundCardModal';
 import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
 import { tokenize } from '../../kernel/text';
-import { AUTO_STOP_POLL_MS, createAutoStop, WORD_TIMING } from '../../lib/pronunciationTrainer/autoStop';
-import { useRoomEar } from '../../hooks/useRoomEar';
+import { useWordTake, type Take, type TakeOutcome } from '../../hooks/useWordTake';
 import {
   heardWord,
   referenceMarks,
@@ -64,36 +62,11 @@ import { recordingFilename } from './templates/readAloud';
  * the phone kept: «Listen» works, «Say it» says why it does not.
  * ────────────────────────────────────────────────────────────────────── */
 
-/** media-service makes the speech variant after finalize; the model hears nothing before it. */
-const READY_POLL_MS = 700;
-const READY_POLLS = 30;
-const SETTLED = new Set(['READY', 'FAILED', 'DELETED']);
-
 /** «Slower» (Q9): the reference and the try both. */
 type Speed = 1 | 0.75;
 
-async function untilProcessed(assetId: string): Promise<{ peaks: number[] | null; durationMs: number | null }> {
-  for (let i = 0; i < READY_POLLS; i++) {
-    try {
-      const asset = await fetchMediaAsset(assetId);
-      if (asset.status === undefined || SETTLED.has(asset.status)) {
-        return { peaks: asset.peaks ?? null, durationMs: asset.durationMs ?? null };
-      }
-    } catch {
-      return { peaks: null, durationMs: null };
-    }
-    await new Promise<void>(resolve => setTimeout(resolve, READY_POLL_MS));
-  }
-  return { peaks: null, durationMs: null };
-}
-
 /** The last try of a word: the file on this phone and what came of it. */
-interface Try {
-  path: string;
-  /** The whole recording, ms. */
-  totalMs: number;
-  /** Loudness over the whole recording: the server's peaks, else the recorder's envelope. */
-  peaks: number[];
+interface Try extends Take {
   heard: HeardWord | null;
   result: PrecheckResult | null;
 }
@@ -103,8 +76,6 @@ type RefState =
   | { state: 'ready'; reference: CachedReference }
   | { state: 'offline' }
   | { state: 'failed' };
-
-type Phase = 'idle' | 'rec' | 'sending' | 'checking';
 
 type Load =
   | { state: 'loading' }
@@ -154,7 +125,6 @@ export function PronunciationTrainer({
   const [tries, setTries] = useState<Record<string, Try>>({});
   /** Words a try of this visit heard as unclear — the server keeps no tries (step 4). */
   const [weakHere, setWeakHere] = useState<Set<string>>(() => new Set());
-  const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
@@ -162,23 +132,19 @@ export function PronunciationTrainer({
   const theory = useTheory(setCardAtomId);
   const openSound = (atomId: string) => (theory.names(atomId) ? theory.open({ atomId, withCard: true }) : setCardAtomId(atomId));
   const player = useWavePlayer(sound);
-  const port = useRef<RecorderPort | null>(null);
-  // The room between tries: the next try is judged against it (plan 91, phase 9, M2).
-  const ear = useRoomEar({ listening: phase === 'idle', createPort: createEarPort, canListen });
+  // The room is listened to between tries: this screen is about the voice (plan 91, phase 9, M2).
+  const { phase, begin: record, finish } = useWordTake<PrecheckResult>({
+    createPort,
+    listenToRoom: true,
+    createEarPort,
+    canListen,
+  });
   const live = useRef(true);
-  /** A try is being finished — the automatic stop and the button must not both send it. */
-  const stopping = useRef(false);
-  /** The latest `finish` / `giveUp`, for the automatic stop's timer. */
-  const onAuto = useRef<{ stop: () => void; silent: () => void }>({ stop: () => undefined, silent: () => undefined });
 
   useEffect(() => {
     live.current = true;
     return () => {
       live.current = false;
-      port.current?.cancel();
-      // Closing the port deletes every try file of this visit.
-      port.current?.close();
-      port.current = null;
     };
   }, []);
 
@@ -269,114 +235,60 @@ export function PronunciationTrainer({
     if (!current) return;
     player.stop();
     setError(null);
-    if (port.current === null) {
-      const next = createPort();
-      const opened = await next.open();
-      if (opened !== 'ok') {
-        next.close();
-        setError(t(opened === 'denied' ? 'exerciseRunner.readAloud.trainer.micDenied' : 'exerciseRunner.readAloud.trainer.micMissing'));
-        return;
-      }
-      port.current = next;
-    }
-    if ((await port.current.start()) !== 'ok') {
-      setError(t('exerciseRunner.readAloud.trainer.micMissing'));
-      return;
-    }
-    setPhase('rec');
-  }
-
-  /** No voice in the try: nothing to send, nothing to draw (step 13a). */
-  function giveUp() {
-    if (stopping.current) return;
-    port.current?.cancel();
-    setPhase('idle');
-    setError(t('exerciseRunner.readAloud.trainer.nothingHeard'));
-  }
-
-  async function finish() {
-    const active = port.current;
     const word = current;
-    if (active === null || !word || stopping.current) return;
-    stopping.current = true;
-    const key = wordKey(word);
-    setPhase('sending');
-    let assetId: string | null = null;
-    try {
-      const capture = await active.stop();
-      if (capture === null) throw new Error('No take');
-      const recorded: Try = {
-        path: capture.path,
-        totalMs: capture.seconds * 1000,
-        peaks: capture.envelope,
-        heard: null,
-        result: null,
-      };
-      ({ assetId } = await uploadRecording({
-        path: capture.path,
-        mimeType: capture.mimeType,
-        size: capture.size,
-        attemptId,
-        filename: recordingFilename(word.itemId, 0, capture.mimeType),
-      }));
-      setPhase('checking');
-      const processed = await untilProcessed(assetId);
-      if (processed.peaks !== null && processed.peaks.length > 0 && processed.durationMs) {
-        recorded.peaks = processed.peaks;
-        recorded.totalMs = processed.durationMs;
-      }
-      try {
-        const result = await checkSentence(exerciseId, attemptId, {
+    await record({
+      owner: { attemptId },
+      filename: mimeType => recordingFilename(word.itemId, 0, mimeType),
+      check: recordingAssetId =>
+        checkSentence(exerciseId, attemptId, {
           itemId: word.itemId,
           sentence: written,
-          recordingAssetId: assetId,
+          recordingAssetId,
           explanationLanguage: language,
-        });
-        if (result.ai.status === 'refused' && result.ai.reason === 'no_speech') {
-          // The server found no voice once the silence was cut; the wave stays (Q3).
-          setError(t('exerciseRunner.readAloud.trainer.nothingHeard'));
-        } else {
-          recorded.result = result;
-        }
-        recorded.heard = heardWord(result.feedback?.words ?? [], word.word, recorded.totalMs);
-        const unclear =
-          (recorded.heard?.accuracy !== null && recorded.heard?.accuracy !== undefined && recorded.heard.accuracy < WEAK_BELOW) ||
-          (recorded.heard?.marks.some(m => m.weak) ?? false);
-        if (unclear) setWeakHere(all => new Set(all).add(key));
-      } catch (e) {
-        if (e instanceof ApiError && (e.status === 403 || e.status === 409)) setClosed(true);
-        else setError(t('exerciseRunner.readAloud.trainer.failed'));
-      }
-      // The wave and «listen to yourself» stay even when the try was not heard (Q3).
-      if (live.current) setTries(all => ({ ...all, [key]: recorded }));
-    } catch {
-      setError(t('exerciseRunner.readAloud.trainer.failed'));
-    } finally {
-      // A try is not a hand-in: the recording never stays, and a failed delete costs storage only.
-      if (assetId !== null) deleteMediaAsset(assetId).catch(() => undefined);
-      stopping.current = false;
-      if (live.current) setPhase('idle');
-    }
+        }),
+      onOutcome: outcome => take(word, outcome),
+    });
   }
 
-  onAuto.current = { stop: () => void finish(), silent: giveUp };
-
-  // The automatic stop listens while a try records.
-  useEffect(() => {
-    if (phase !== 'rec') return;
-    const began = Date.now();
-    const auto = createAutoStop(WORD_TIMING, ear.heard(began));
-    const timer = setInterval(() => {
-      const active = port.current;
-      if (active === null) return;
-      const verdict = auto.feed(active.loudness(), Date.now() - began);
-      if (verdict === 'go') return;
-      clearInterval(timer);
-      if (verdict === 'stop') onAuto.current.stop();
-      else onAuto.current.silent();
-    }, AUTO_STOP_POLL_MS);
-    return () => clearInterval(timer);
-  }, [phase, ear]);
+  /** What a try of `word` came to. */
+  function take(word: TrainerWord, outcome: TakeOutcome<PrecheckResult>) {
+    switch (outcome.kind) {
+      case 'mic':
+        setError(t(outcome.reason === 'denied' ? 'exerciseRunner.readAloud.trainer.micDenied' : 'exerciseRunner.readAloud.trainer.micMissing'));
+        return;
+      case 'silent':
+        // No voice in the try: nothing was sent, nothing to draw (step 13a).
+        setError(t('exerciseRunner.readAloud.trainer.nothingHeard'));
+        return;
+      case 'interrupted':
+        return;
+      case 'lost':
+        setError(t('exerciseRunner.readAloud.trainer.failed'));
+        return;
+    }
+    const key = wordKey(word);
+    const recorded: Try = { ...outcome.take, heard: null, result: null };
+    if (outcome.kind === 'checked') {
+      const { result } = outcome;
+      if (result.ai.status === 'refused' && result.ai.reason === 'no_speech') {
+        // The server found no voice once the silence was cut; the wave stays (Q3).
+        setError(t('exerciseRunner.readAloud.trainer.nothingHeard'));
+      } else {
+        recorded.result = result;
+      }
+      recorded.heard = heardWord(result.feedback?.words ?? [], word.word, recorded.totalMs);
+      const unclear =
+        (recorded.heard?.accuracy !== null && recorded.heard?.accuracy !== undefined && recorded.heard.accuracy < WEAK_BELOW) ||
+        (recorded.heard?.marks.some(m => m.weak) ?? false);
+      if (unclear) setWeakHere(all => new Set(all).add(key));
+    } else if (outcome.error instanceof ApiError && (outcome.error.status === 403 || outcome.error.status === 409)) {
+      setClosed(true);
+    } else {
+      setError(t('exerciseRunner.readAloud.trainer.failed'));
+    }
+    // The wave and «listen to yourself» stay even when the try was not heard (Q3).
+    setTries(all => ({ ...all, [key]: recorded }));
+  }
 
   /* ── The waves ─────────────────────────────────────────────────────── */
 
