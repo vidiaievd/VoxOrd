@@ -10,7 +10,8 @@ import { useRoomEar } from './useRoomEar';
  * the flash card has the same microphone).
  *
  * The hook knows nothing of what a take is checked against: a `TakeJob` names the asset's owner
- * and asks the server, and every way a take can end comes back as one `TakeOutcome`. A take is
+ * and asks the server, and every way a take can end comes back as one `TakeOutcome`. A job without
+ * a check is a take only to listen back to (К6): nothing of it leaves the phone. A take is
  * never a hand-in: its asset is deleted whatever came of it. The file on the phone lives until the
  * screen goes, so the trainer can play it back.
  *
@@ -47,17 +48,23 @@ export type TakeOutcome<R> =
   | { kind: 'interrupted'; reason: InterruptReason }
   /** Not recorded, or not uploaded: there is nothing to check. */
   | { kind: 'lost' }
+  /** Recorded for the learner's own ear: the job asked for no check. */
+  | { kind: 'recorded'; take: Take }
   | { kind: 'checked'; take: Take; result: R }
   | { kind: 'checkFailed'; take: Take; error: unknown };
 
-export interface TakeJob<R> {
-  /** What the recording belongs to: the attempt, or the dictionary word. */
-  owner: RecordingOwner;
-  filename: (mimeType: string) => string;
-  check: (assetId: string) => Promise<R>;
+export type TakeJob<R> = {
   /** Told once, and not at all once the screen has gone. */
   onOutcome: (outcome: TakeOutcome<R>) => void;
-}
+} & (
+  | {
+      /** What the recording belongs to: the attempt, or the dictionary word. */
+      owner: RecordingOwner;
+      filename: (mimeType: string) => string;
+      check: (assetId: string) => Promise<R>;
+    }
+  | { owner?: undefined; filename?: undefined; check?: undefined }
+);
 
 export interface WordTake<R> {
   phase: TakePhase;
@@ -193,6 +200,10 @@ export function useWordTake<R>({
         return;
       }
       const take: Take = { path: capture.path, totalMs: capture.seconds * 1000, peaks: capture.envelope };
+      if (current.check === undefined) {
+        settle(mine, { kind: 'recorded', take });
+        return;
+      }
       try {
         ({ assetId } = await uploadRecording({
           path: capture.path,

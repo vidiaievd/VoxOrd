@@ -35,19 +35,24 @@ export interface WordChecks {
   markSpent: (periodEnd: string | null) => void;
   /** The server will not hear this learner for a reason time does not mend. */
   markUnavailable: () => void;
+  /** The server has not said yet: too early to tell the learner there will be no score. */
+  asking?: boolean;
 }
 
 /**
  * Whether the cards may offer a microphone (platform plan 106, К4): the switch on «Experimental
  * features», the network, and the server's word on who pays. Asked once per sitting; until it is
  * answered, and whenever it cannot be, there is no microphone rather than one that refuses.
+ *
+ * The switch is the cards' own: the pronunciation mode is about saying words and asks without it
+ * (`experiment: false`, К6).
  */
-export function useWordCheckAccess(): WordChecks {
+export function useWordCheckAccess({ experiment = true }: { experiment?: boolean } = {}): WordChecks {
   const { user, status } = useAuth();
   const { experiments } = useSettings();
   const online = useConnectivity() !== 'offline';
   const userId = status === 'signedIn' ? user?.id ?? null : null;
-  const on = isExperimentOn('cardPronunciation', experiments);
+  const on = !experiment || isExperimentOn('cardPronunciation', experiments);
   const [access, setAccess] = useState<WordCheckAccess | null>(null);
   const [, redraw] = useState(0);
 
@@ -97,5 +102,5 @@ export function useWordCheckAccess(): WordChecks {
 
   const markUnavailable = useCallback(() => setAccess({ available: false, periodEnd: null, languages: [] }), []);
 
-  return { offeredFor, markSpent, markUnavailable };
+  return { offeredFor, markSpent, markUnavailable, asking: wanted };
 }

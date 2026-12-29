@@ -77,6 +77,9 @@ class CourseReviewRepository {
        JOIN ${TABLE.DECK_WORDS} dw ON dw.wordId = w.id AND dw.deckId IN (${deckIds.join(',')})
        LEFT JOIN ${TABLE.WORD_MODE_STRENGTH} wms
          ON wms.wordId = w.id AND wms.deckId = dw.deckId
+         -- How a word is said is not whether it is known (platform plan 106, Р7); the marks of this
+         -- mode left on phones came from comparing letters and are not read.
+         AND wms.exerciseType != 'pronunciation'
        WHERE 1 = 1
        ${exclusion}
        GROUP BY w.id

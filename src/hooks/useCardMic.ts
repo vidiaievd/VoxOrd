@@ -5,7 +5,7 @@ import { retryNotReady } from '../lib/retryNotReady';
 import { scoreOf, type WordScore } from '../lib/wordScore';
 import { createNativeRecorder, type RecorderPort } from '../services/recorder';
 import type { WordChecks } from './useWordCheckAccess';
-import { useWordTake, type TakeOutcome, type TakePhase } from './useWordTake';
+import { useWordTake, type Take, type TakeOutcome, type TakePhase } from './useWordTake';
 
 /** Why there is no score. None of them is the learner's mistake (plan 106 §3, rule 5). */
 export type CardMicNote =
@@ -21,6 +21,10 @@ export type CardMicNote =
 export interface CardMic {
   /** Whether the button is there. It stays while a take is under way. */
   shown: boolean;
+  /** Whether the next press is scored; false — it only records, to be listened to (`byEar`). */
+  checked: boolean;
+  /** The last take, to play back; null until there is one. */
+  take: Take | null;
   phase: TakePhase;
   score: WordScore | null;
   note: CardMicNote | null;
@@ -38,12 +42,17 @@ const hear = (vocabularyItemId: string, assetId: string) =>
  * The microphone on the back of a card (platform plan 106, К4): one press records, the take ends by
  * itself, the score comes back. It decides nothing about the word: how it is said and whether it is
  * known are two things (Р7). `silence` stops the word's own sound, which the take would record.
+ *
+ * The pronunciation mode uses it too (К6), with `byEar`: where a word cannot be checked — no
+ * network, no credits, a word only this phone has — a press still records it, for the learner to
+ * compare with the sample by ear.
  */
 export function useCardMic({
   vocabularyItemId,
   language,
   checks,
   silence,
+  byEar = false,
   createPort = createNativeRecorder,
 }: {
   /** The platform's id of the word; a word only this phone has is not known to the server. */
@@ -51,11 +60,15 @@ export function useCardMic({
   language: string | null | undefined;
   checks: WordChecks;
   silence: () => void;
+  byEar?: boolean;
   /** For tests: a microphone that is not the phone's. */
   createPort?: () => RecorderPort;
 }): CardMic {
   const [score, setScore] = useState<WordScore | null>(null);
   const [note, setNote] = useState<CardMicNote | null>(null);
+  const [take, setTake] = useState<Take | null>(null);
+  /** This word was tried as often as a day allows. */
+  const [limited, setLimited] = useState(false);
   // The room is not listened to between takes: a microphone open through a set of cards nobody
   // asked it for is not «on request» (Р6). The take learns its background by itself.
   const { phase, begin, finish } = useWordTake<WordCheckAnswer>({ createPort, listenToRoom: false });
@@ -74,10 +87,14 @@ export function useCardMic({
           return setNote('failed');
         case 'checkFailed':
           console.warn('[Cards] The word was not checked:', outcome.error instanceof ApiError ? outcome.error.code : outcome.error);
+          setTake(outcome.take);
           return setNote('failed');
+        case 'recorded':
+          return setTake(outcome.take);
         case 'checked':
           break;
       }
+      setTake(outcome.take);
       const answer = outcome.result;
       if (answer.status === 'ok') {
         const said = scoreOf(answer.text, answer.words);
@@ -92,6 +109,7 @@ export function useCardMic({
         case 'no_speech':
           return setNote('nothingHeard');
         case 'attempt_limit':
+          setLimited(true);
           return setNote('wordLimit');
         case 'pool_empty':
         case 'learner_limit':
@@ -108,23 +126,29 @@ export function useCardMic({
     [markSpent, markUnavailable],
   );
 
+  const checked = !!vocabularyItemId && !limited && checks.offeredFor(language);
+
   const press = useCallback(() => {
     if (phase === 'rec') {
       void finish();
       return;
     }
-    if (phase !== 'idle' || !vocabularyItemId) return;
+    if (phase !== 'idle' || !(checked || byEar)) return;
     silence();
     setScore(null);
     setNote(null);
-    void begin({
-      owner: { vocabularyItemId },
-      filename: mimeType => `word.${mimeType.includes('webm') ? 'webm' : mimeType.includes('ogg') ? 'ogg' : 'm4a'}`,
-      check: assetId => hear(vocabularyItemId, assetId),
-      onOutcome: settle,
-    });
-  }, [phase, vocabularyItemId, silence, begin, finish, settle]);
+    setTake(null);
+    void begin(
+      checked && vocabularyItemId
+        ? {
+            owner: { vocabularyItemId },
+            filename: mimeType => `word.${mimeType.includes('webm') ? 'webm' : mimeType.includes('ogg') ? 'ogg' : 'm4a'}`,
+            check: assetId => hear(vocabularyItemId, assetId),
+            onOutcome: settle,
+          }
+        : { onOutcome: settle },
+    );
+  }, [phase, checked, byEar, vocabularyItemId, silence, begin, finish, settle]);
 
-  const offered = !!vocabularyItemId && note !== 'wordLimit' && checks.offeredFor(language);
-  return { shown: offered || phase !== 'idle', phase, score, note, press };
+  return { shown: byEar || checked || phase !== 'idle', checked, take, phase, score, note, press };
 }

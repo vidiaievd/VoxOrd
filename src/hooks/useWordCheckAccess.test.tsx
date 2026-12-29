@@ -54,6 +54,16 @@ describe('useWordCheckAccess', () => {
     expect(mockAccess).not.toHaveBeenCalled();
   });
 
+  it('lets the pronunciation mode check with the cards\' switch off', async () => {
+    mockExperiments = { cardPronunciation: false };
+    function Mode() {
+      checks = useWordCheckAccess({ experiment: false });
+      return null;
+    }
+    await act(async () => void (tree = renderer.create(<Mode />)));
+    expect(checks.offeredFor('no')).toBe(true);
+  });
+
   it('hides it when the server says no', async () => {
     mockAccess.mockResolvedValue({ available: false, periodEnd: null, languages: [] });
     await mount();

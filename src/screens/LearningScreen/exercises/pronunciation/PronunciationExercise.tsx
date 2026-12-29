@@ -1,63 +1,75 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { SessionHeader } from '../../../../components/practice';
-import { Spinner, Tag } from '../../../../components/ui';
+import { SessionHeader, StatStrip } from '../../../../components/practice';
+import { Button, Spinner } from '../../../../components/ui';
 import { useTranslation } from '../../../../i18n';
-import { ModeShell } from '../../ModeShell';
 import { useTheme } from '../../../../providers/ThemeProvider';
-import { ColorScheme } from '../../../../theme/colors';
 import {
-  usePronunciation,
-  PronunciationMode,
-} from '../../../../hooks/usePronunciation';
-
-import { PronunciationCard } from './components/PronunciationCard';
-import { TranscriptBox } from './components/TranscriptBox';
-import { ScoreDisplay } from './components/ScoreDisplay';
-import { RecordButton } from './components/RecordButton';
-import { PronunciationResultScreen } from './PronunciationResultScreen';
+  getPronunciationWords,
+  type PronunciationWord,
+} from '../../../../repositories/PronunciationRepository';
+import { createNativeRecorder } from '../../../../services/recorder';
+import { wordTrainerSource, type TrainerSource } from '../../../../services/trainerSource';
+import { platformLanguage, useWordCheckAccess } from '../../../../hooks/useWordCheckAccess';
+import type { ScoredWord } from '../../../../lib/wordScore';
+import { TrainerScreen } from '../../../ExerciseRunner/PronunciationTrainer';
+import { ModeShell } from '../../ModeShell';
+import { resultTitleKey } from '../../SessionResultsScreen';
+import { PronunciationStage } from './PronunciationStage';
 
 interface PronunciationExerciseProps {
   deckId: number;
-  mode?: PronunciationMode;
   onBack: () => void;
-  onSessionDone: (sessionId: number) => void;
-  onComplete?: (correctCount: number) => void;
 }
 
-export function PronunciationExercise({
-  deckId,
-  mode = 'mixed',
-  onBack,
-  onSessionDone,
-  onComplete,
-}: PronunciationExerciseProps) {
+/**
+ * The «Pronunciation» mode of a set (platform plan 106, К6): a word, its sample, the learner's
+ * take, the same score as on a card and the same trainer. Without network or credits the take is
+ * only listened to, and there is no score. Nothing here moves a word's repetition (Р7).
+ */
+export function PronunciationExercise({ deckId, onBack }: PronunciationExerciseProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const styles = makeStyles(colors);
+  const checks = useWordCheckAccess({ experiment: false });
+  const [words, setWords] = useState<PronunciationWord[] | null>(null);
+  const [index, setIndex] = useState(0);
+  const [recording, setRecording] = useState(false);
+  /** Whether each word's last scored take was clear all through. */
+  const [clear, setClear] = useState<Record<number, boolean>>({});
+  const [done, setDone] = useState(false);
+  const [training, setTraining] = useState<TrainerSource | null>(null);
 
-  const { state, isLoading, speak, startRecord, stopRecord, next, retry, skip } =
-    usePronunciation(deckId, mode, onComplete);
-
-  // Auto-speak when item changes
   useEffect(() => {
-    if (!isLoading && state.ttsReady && state.items.length > 0) {
-      const timer = setTimeout(speak, 600);
-      return () => clearTimeout(timer);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading, state.currentIndex, state.ttsReady]);
+    let live = true;
+    getPronunciationWords(deckId).then(
+      found => {
+        if (live) setWords(found);
+      },
+      error => {
+        console.warn('[Pronunciation] The words were not read:', error);
+        if (live) setWords([]);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [deckId]);
 
-  if (isLoading) {
+  const onScored = useCallback(
+    (wordId: number, isClear: boolean) => setClear(all => ({ ...all, [wordId]: isClear })),
+    [],
+  );
+
+  if (words === null) {
     return (
-      <View style={styles.center}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
         <Spinner size={28} color={colors.accent300} />
       </View>
     );
   }
 
-  if (state.items.length === 0) {
+  if (words.length === 0) {
     return (
       <ModeShell title={t('modes.pronunciation')} empty onBack={onBack}>
         {null}
@@ -65,118 +77,76 @@ export function PronunciationExercise({
     );
   }
 
-  // Deep session transition
-  if (state.isComplete && onComplete) {
+  const scored = Object.values(clear);
+  const clearCount = scored.filter(Boolean).length;
+
+  if (done) {
     return (
-      <View style={styles.center}>
-        <Spinner size={28} color={colors.accent300} />
-      </View>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
+        <View style={{ flex: 1, paddingTop: 28, paddingHorizontal: 20, gap: 18 }}>
+          <Text accessibilityRole="header" style={{ fontSize: 26, lineHeight: 30, fontWeight: '500', color: colors.text }}>
+            {t(resultTitleKey(clearCount / scored.length))}
+          </Text>
+          <StatStrip items={[{ value: `${clearCount}/${scored.length}`, label: t('modes.saidClearly'), accent: true }]} />
+        </View>
+        <View style={{ paddingTop: 12, paddingHorizontal: 20, paddingBottom: 12 }}>
+          <Button block label={t('results.done')} onPress={onBack} />
+        </View>
+      </SafeAreaView>
     );
   }
 
-  // Standalone result screen
-  if (state.isComplete) {
-    return (
-      <PronunciationResultScreen
-        correctCount={state.correctCount}
-        totalItems={state.totalItems}
-        onContinue={() => onSessionDone(0)}
-      />
+  const word = words[index]!;
+  const isLast = index + 1 >= words.length;
+  const next = () => {
+    if (!isLast) setIndex(index + 1);
+    // With nothing scored there is no result to show.
+    else if (scored.length > 0) setDone(true);
+    else onBack();
+  };
+  const train = (scoredWords: ScoredWord[]) => {
+    if (!word.platformItemId) return;
+    setTraining(
+      wordTrainerSource({
+        vocabularyItemId: word.platformItemId,
+        language: platformLanguage(word.languageCode ?? 'nb'),
+        words: scoredWords,
+        onSpent: checks.markSpent,
+        onUnavailable: checks.markUnavailable,
+      }),
     );
-  }
-
-  const item = state.items[state.currentIndex];
-  const isLast = state.currentIndex + 1 >= state.items.length;
+  };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
       <SessionHeader
         title={t('modes.pronunciation')}
         leadingLabel={t('common.close')}
         onLeading={onBack}
-        counter={`${Math.min(state.currentIndex + 1, state.totalItems)}/${state.totalItems}`}
+        counter={`${index + 1}/${words.length}`}
       />
-
-      <View style={styles.badgeRow}>
-        <Tag variant="neutral" label={item.type === 'word' ? t('modes.itemWord') : t('modes.itemPhrase')} />
-        <Text style={styles.difficultyText}>
-          {'★'.repeat(item.difficulty)}
-          {'☆'.repeat(3 - item.difficulty)}
-        </Text>
-      </View>
-
-      {/* Card */}
-      <PronunciationCard
-        item={item}
-        isSpeaking={state.isSpeaking}
-        showText={state.recordingState === 'result'}
-        onSpeak={speak}
-      />
-
-      {/* Transcript */}
-      {state.transcript !== null && (
-        <TranscriptBox transcript={state.transcript} />
-      )}
-
-      {/* Score */}
-      {state.score !== null && <ScoreDisplay score={state.score} />}
-
-      {/* Error */}
-      {state.error !== null && (
-        <Text style={styles.errorText}>⚠️ {state.error}</Text>
-      )}
-
-      {/* Controls */}
-      <View style={styles.controls}>
-        <RecordButton
-          recordingState={state.recordingState}
-          onStart={startRecord}
-          onStop={stopRecord}
-          onRetry={retry}
-          onNext={next}
-          onSkip={skip}
-          isLast={isLast}
-          isDeepSession={!!onComplete}
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
+        <PronunciationStage
+          key={word.id}
+          word={word}
+          checks={checks}
+          onRecording={setRecording}
+          onScored={onScored}
+          onTrain={train}
+        />
+      </ScrollView>
+      <View style={{ paddingTop: 12, paddingHorizontal: 20, paddingBottom: 12 }}>
+        <Button
+          block
+          variant="secondary"
+          disabled={recording}
+          label={t(isLast ? 'results.done' : 'modes.nextWord')}
+          onPress={next}
         />
       </View>
+      {training ? (
+        <TrainerScreen source={training} createPort={createNativeRecorder} onClose={() => setTraining(null)} />
+      ) : null}
     </SafeAreaView>
   );
 }
-
-const makeStyles = (colors: ColorScheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background,
-    },
-    center: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: 24,
-    },
-    badgeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 20,
-      marginBottom: 12,
-    },
-    difficultyText: {
-      fontSize: 14,
-      color: colors.accent,
-    },
-    controls: {
-      paddingHorizontal: 20,
-      paddingBottom: 32,
-      alignItems: 'center',
-      marginTop: 'auto',
-    },
-    errorText: {
-      fontSize: 14,
-      color: colors.error,
-      textAlign: 'center',
-      marginHorizontal: 20,
-      marginBottom: 12,
-    },
-  });

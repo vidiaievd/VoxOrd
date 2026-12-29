@@ -296,8 +296,6 @@ function Navigator() {
           <PronunciationExercise
             deckId={screen.deck.id}
             onBack={goBack}
-            // It shows its own result and has no stored session to open.
-            onSessionDone={goBack}
           />
         );
 

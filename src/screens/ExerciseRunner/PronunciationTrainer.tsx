@@ -242,6 +242,8 @@ export function TrainerScreen({
         setError(t('exerciseRunner.readAloud.trainer.nothingHeard'));
         return;
       case 'interrupted':
+      // Every try here is sent to be checked.
+      case 'recorded':
         return;
       case 'lost':
         setError(t('exerciseRunner.readAloud.trainer.failed'));

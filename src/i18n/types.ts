@@ -2427,8 +2427,12 @@ export interface Translations {
     context: string;
     contextDesc: string;
     notEnoughWords: string;
-    itemWord: string;
-    itemPhrase: string;
+    recordYourself: string;
+    hearYourself: string;
+    byEar: string;
+    byEarOffline: string;
+    nextWord: string;
+    saidClearly: string;
   };
 
   grammarReview: {
