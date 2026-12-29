@@ -181,19 +181,20 @@ describe('the microphone on the back (plan 106, К4)', () => {
   });
 
   it('offers training for a weak word only, and only where there is a trainer', async () => {
-    const trains = (tree: renderer.ReactTestRenderer) => tree.root.findAll(n => n.props.onPress === onTrain).length;
+    const trains = (tree: renderer.ReactTestRenderer) => tree.root.findAll(n => n.props.variant === 'secondary' && n.props.size === 36);
     mockCheck.mockResolvedValue(heard('stilling', [['stilling', 54]]));
     const without = mount('forward');
     without.flip();
     await say(without.tree);
-    expect(trains(without.tree)).toBe(0);
+    expect(trains(without.tree)).toHaveLength(0);
     const { tree, flip } = mount('forward', {}, onTrain);
     flip();
     await say(tree);
-    expect(trains(tree)).toBeGreaterThan(0);
+    act(() => trains(tree)[0]!.props.onPress());
+    expect(onTrain).toHaveBeenCalledWith([{ text: 'stilling', score: 54, weak: true }]);
     mockCheck.mockResolvedValue(heard('stilling', [['stilling', 80]]));
     await say(tree);
-    expect(trains(tree)).toBe(0);
+    expect(trains(tree)).toHaveLength(0);
   });
 
   it('underlines the weak words of an expression', async () => {

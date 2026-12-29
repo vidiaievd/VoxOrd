@@ -5,11 +5,14 @@ import { SessionHeader } from '../../components/practice';
 import { Button, Icon, Skeleton } from '../../components/ui';
 import { DeepSessionWord } from '../../hooks/useDeepSession';
 import { FlashcardMode, useCard } from '../../hooks/useCard';
-import { useWordCheckAccess } from '../../hooks/useWordCheckAccess';
+import { platformLanguage, useWordCheckAccess } from '../../hooks/useWordCheckAccess';
 import { useOwnedTracking } from '../../hooks/usePersonalSession';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Deck } from '../../repositories/DeckRepository';
+import { createNativeRecorder } from '../../services/recorder';
+import { wordTrainerSource, type TrainerSource } from '../../services/trainerSource';
+import { TrainerScreen } from '../ExerciseRunner/PronunciationTrainer';
 import { CARD_HEIGHT, CARD_WIDTH, FlipCard, FlipCardHandle } from './FlipCard';
 
 interface CardScreenProps {
@@ -41,6 +44,8 @@ export function CardScreen({
   const embedded = !!overrideWords;
   const checks = useWordCheckAccess();
   const [recording, setRecording] = useState(false);
+  /** The trainer open over the cards: the card under it stays as it was, turned over (К5). */
+  const [training, setTraining] = useState<TrainerSource | null>(null);
 
   // Only 'assessment' schedules anything: in 'review' mode (Deep Session's
   // flashcard phase) useCard writes nothing at all, and the measured phases
@@ -186,6 +191,18 @@ export function CardScreen({
             requireFlip={mode === 'review'}
             checks={checks}
             onRecording={setRecording}
+            onTrain={words => {
+              if (!word.platformItemId) return;
+              setTraining(
+                wordTrainerSource({
+                  vocabularyItemId: word.platformItemId,
+                  language: platformLanguage(word.languageCode ?? 'nb'),
+                  words,
+                  onSpent: checks.markSpent,
+                  onUnavailable: checks.markUnavailable,
+                }),
+              );
+            }}
           />
         )}
       </View>
@@ -202,6 +219,9 @@ export function CardScreen({
         {round('left')}
         {round('right')}
       </View>
+      {training ? (
+        <TrainerScreen source={training} createPort={createNativeRecorder} onClose={() => setTraining(null)} />
+      ) : null}
     </SafeAreaView>
   );
 }

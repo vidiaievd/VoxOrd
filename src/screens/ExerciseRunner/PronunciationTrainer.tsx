@@ -9,16 +9,8 @@ import {
   View,
 } from 'react-native';
 import { useConnectivity } from '../../hooks/useConnectivity';
-import { ApiError } from '../../api/client';
-import { isLocalAttempt } from '../../api/exercises';
 import type { PrecheckResult } from '../../api/precheck';
-import {
-  fetchTrainerReference,
-  fetchTrainerWords,
-  type TrainerWord,
-  type TrainerWords,
-} from '../../api/pronunciationTrainer';
-import { checkSentence } from '../../api/sentenceCheck';
+import type { TrainerWord } from '../../api/pronunciationTrainer';
 import type { WaveTrack } from '../../components/pronunciation/DualWave';
 import { WordView } from '../../components/pronunciation/WordView';
 import { TheoryButton } from '../../components/pronunciation/TheoryButton';
@@ -27,7 +19,6 @@ import { teachesTheory } from '../../lib/pronunciationTheory/theory';
 import { SoundCardModal } from '../SoundSessionScreen/SoundCardModal';
 import { useWavePlayer, type WaveSoundFactory } from '../../hooks/useWavePlayer';
 import { useTranslation } from '../../i18n';
-import { tokenize } from '../../kernel/text';
 import { useWordTake, type Take, type TakeOutcome } from '../../hooks/useWordTake';
 import {
   heardWord,
@@ -40,14 +31,20 @@ import {
 import { useTheme } from '../../providers/ThemeProvider';
 import type { RecorderPort } from '../../services/recorder';
 import { trainerCache as defaultCache, type CachedReference, type TrainerCache } from '../../services/trainerCache';
+import {
+  readingTrainerSource,
+  type TrainerLoad,
+  type TrainerMessage,
+  type TrainerSource,
+} from '../../services/trainerSource';
 import type { ColorScheme } from '../../theme/colors';
 import { PrecheckPanel } from './PrecheckPanel';
-import { recordingFilename } from './templates/readAloud';
 
 /* ─────────────────────────────────────────────────────────────────────────
- * The pronunciation trainer of a reading (platform plan 95, П-8; VoxOrd phase 2, steps 7–10).
+ * The pronunciation trainer (platform plan 95, П-8; VoxOrd phase 2, steps 7–10), of a reading or of
+ * a dictionary word opened from its card (platform plan 106, К5): `services/trainerSource.ts`.
  *
- * A screen of its own over the runner — a full-screen modal, since the navigator holds one
+ * A screen of its own over what opened it — a full-screen modal, since the navigator holds one
  * screen and leaving the runner would lose the takes of the hand-in. One word at a time:
  * «Listen» plays the word alone by Azure Finn (from the phone once fetched), «Say it» records a
  * try, which goes up as a `submission_recording` of the attempt, is heard through
@@ -77,17 +74,9 @@ type RefState =
   | { state: 'offline' }
   | { state: 'failed' };
 
-type Load =
-  | { state: 'loading' }
-  | { state: 'ready'; data: TrainerWords }
-  | { state: 'offline' }
-  | { state: 'failed' };
+type Load = { state: 'loading' } | TrainerLoad;
 
-export interface PronunciationTrainerProps {
-  exerciseId: string;
-  attemptId: string;
-  /** Every passage of the exercise — the words are shown as written there. */
-  prompts: { id: string; text: string }[];
+interface TrainerProps {
   /** A fresh microphone; the session's own recorder is not shared. */
   createPort: () => RecorderPort;
   /** For tests: the port the room's «ear» listens through. */
@@ -99,25 +88,42 @@ export interface PronunciationTrainerProps {
   sound?: WaveSoundFactory;
 }
 
+export interface PronunciationTrainerProps extends TrainerProps {
+  exerciseId: string;
+  attemptId: string;
+  /** Every passage of the exercise — the words are shown as written there. */
+  prompts: { id: string; text: string }[];
+}
+
 const wordKey = (w: TrainerWord) => `${w.itemId}:${w.word}`;
 
-export function PronunciationTrainer({
-  exerciseId,
-  attemptId,
-  prompts,
+/** The trainer of a reading's attempt. */
+export function PronunciationTrainer({ exerciseId, attemptId, prompts, ...rest }: PronunciationTrainerProps) {
+  const latest = useRef(prompts);
+  latest.current = prompts;
+  const source = useMemo(
+    () => readingTrainerSource(exerciseId, attemptId, () => latest.current),
+    [exerciseId, attemptId],
+  );
+  return <TrainerScreen source={source} {...rest} />;
+}
+
+/** `source` must stay the same object while the screen is open: the words are loaded from it. */
+export function TrainerScreen({
+  source,
   createPort,
   createEarPort,
   canListen,
   onClose,
   cache = defaultCache,
   sound,
-}: PronunciationTrainerProps) {
+}: TrainerProps & { source: TrainerSource }) {
   const { t, language } = useTranslation();
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const net = useConnectivity();
   const online = net !== 'offline';
-  const local = isLocalAttempt(attemptId);
+  const { local } = source;
 
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [index, setIndex] = useState(0);
@@ -126,7 +132,7 @@ export function PronunciationTrainer({
   /** Words a try of this visit heard as unclear — the server keeps no tries (step 4). */
   const [weakHere, setWeakHere] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
-  const [closed, setClosed] = useState(false);
+  const [closed, setClosed] = useState<TrainerMessage | null>(null);
   const [speed, setSpeed] = useState<Speed>(1);
   const [cardAtomId, setCardAtomId] = useState<string | null>(null);
   const theory = useTheory(setCardAtomId);
@@ -152,21 +158,9 @@ export function PronunciationTrainer({
 
   const loadWords = useCallback(async () => {
     setLoad({ state: 'loading' });
-    const kept = await cache.words(exerciseId);
-    if (local) {
-      setLoad(kept ? { state: 'ready', data: kept } : { state: 'offline' });
-      return;
-    }
-    try {
-      const data = await fetchTrainerWords(exerciseId, attemptId);
-      await cache.keepWords(exerciseId, data);
-      if (live.current) setLoad({ state: 'ready', data });
-    } catch (e) {
-      if (!live.current) return;
-      if (kept) setLoad({ state: 'ready', data: kept });
-      else setLoad(e instanceof ApiError && e.status !== null && e.status < 500 ? { state: 'failed' } : { state: 'offline' });
-    }
-  }, [attemptId, cache, exerciseId, local]);
+    const next = await source.load(cache);
+    if (live.current) setLoad(next);
+  }, [cache, source]);
 
   useEffect(() => {
     void loadWords();
@@ -177,12 +171,7 @@ export function PronunciationTrainer({
   const current = words[Math.min(index, Math.max(0, words.length - 1))];
   const currentKey = current ? wordKey(current) : null;
 
-  /** The word as the passage writes it — «Oslo», not «oslo». */
-  const written = useMemo(() => {
-    if (!current) return '';
-    const text = prompts.find(p => p.id === current.itemId)?.text ?? '';
-    return tokenize(text).find(tok => tok.w.toLowerCase() === current.word)?.w ?? current.word;
-  }, [current, prompts]);
+  const written = current ? source.written(current) : '';
 
   /* ── The reference ─────────────────────────────────────────────────── */
 
@@ -196,9 +185,7 @@ export function PronunciationTrainer({
           const kept = await cache.lookup(lang, word.word);
           next = kept ? { state: 'ready', reference: kept } : { state: 'offline' };
         } else {
-          const reference = await cache.reference(lang, word.word, () =>
-            fetchTrainerReference(exerciseId, attemptId, word.itemId, word.word),
-          );
+          const reference = await cache.reference(lang, word.word, () => source.reference(word));
           next = { state: 'ready', reference };
         }
       } catch {
@@ -207,7 +194,7 @@ export function PronunciationTrainer({
       }
       if (live.current) setRefs(all => ({ ...all, [key]: next }));
     },
-    [attemptId, cache, exerciseId, lang, local, online],
+    [cache, lang, local, online, source],
   );
 
   const refState = currentKey ? refs[currentKey] : undefined;
@@ -237,15 +224,9 @@ export function PronunciationTrainer({
     setError(null);
     const word = current;
     await record({
-      owner: { attemptId },
-      filename: mimeType => recordingFilename(word.itemId, 0, mimeType),
-      check: recordingAssetId =>
-        checkSentence(exerciseId, attemptId, {
-          itemId: word.itemId,
-          sentence: written,
-          recordingAssetId,
-          explanationLanguage: language,
-        }),
+      owner: source.owner,
+      filename: mimeType => source.filename(word, mimeType),
+      check: recordingAssetId => source.check(word, recordingAssetId, language),
       onOutcome: outcome => take(word, outcome),
     });
   }
@@ -270,21 +251,19 @@ export function PronunciationTrainer({
     const recorded: Try = { ...outcome.take, heard: null, result: null };
     if (outcome.kind === 'checked') {
       const { result } = outcome;
-      if (result.ai.status === 'refused' && result.ai.reason === 'no_speech') {
-        // The server found no voice once the silence was cut; the wave stays (Q3).
-        setError(t('exerciseRunner.readAloud.trainer.nothingHeard'));
-      } else {
-        recorded.result = result;
-      }
+      const verdict = source.judge(result);
+      if (verdict.keep) recorded.result = result;
+      if (verdict.error) setError(t(verdict.error));
+      if (verdict.closed) setClosed(verdict.closed);
       recorded.heard = heardWord(result.feedback?.words ?? [], word.word, recorded.totalMs);
       const unclear =
         (recorded.heard?.accuracy !== null && recorded.heard?.accuracy !== undefined && recorded.heard.accuracy < WEAK_BELOW) ||
         (recorded.heard?.marks.some(m => m.weak) ?? false);
       if (unclear) setWeakHere(all => new Set(all).add(key));
-    } else if (outcome.error instanceof ApiError && (outcome.error.status === 403 || outcome.error.status === 409)) {
-      setClosed(true);
     } else {
-      setError(t('exerciseRunner.readAloud.trainer.failed'));
+      const ended = source.closedBy(outcome.error);
+      if (ended !== null) setClosed(ended);
+      else setError(t('exerciseRunner.readAloud.trainer.failed'));
     }
     // The wave and «listen to yourself» stay even when the try was not heard (Q3).
     setTries(all => ({ ...all, [key]: recorded }));
@@ -332,7 +311,7 @@ export function PronunciationTrainer({
 
   const recording = phase === 'rec';
   const working = phase === 'sending' || phase === 'checking';
-  const canSay = online && !local && !closed;
+  const canSay = online && !local && closed === null;
   const weak = current ? current.weak || weakHere.has(wordKey(current)) : false;
   /** The model answered, but the word is not in what it heard: nothing about it was measured. */
   const untimed = attempt !== undefined && attempt.result?.ai.status === 'ok' && attempt.heard === null;
@@ -407,8 +386,8 @@ export function PronunciationTrainer({
         ) : null}
         {untimed ? <Text style={styles.note}>{t('exerciseRunner.readAloud.trainer.notTimed')}</Text> : null}
 
-        {closed ? (
-          <Text style={styles.note}>{t('exerciseRunner.readAloud.trainer.closed')}</Text>
+        {closed !== null ? (
+          <Text style={styles.note}>{t(closed)}</Text>
         ) : !canSay ? (
           <Text style={styles.note}>{t('exerciseRunner.readAloud.trainer.offline')}</Text>
         ) : (
@@ -436,7 +415,7 @@ export function PronunciationTrainer({
         {error !== null ? <Text style={styles.note}>{error}</Text> : null}
 
         {/* An unmeasured word has no remarks to make — «it reads well» would be a lie (step 13a). */}
-        {attempt?.result && !untimed ? <PrecheckPanel result={attempt.result} /> : null}
+        {attempt?.result && !untimed ? <PrecheckPanel result={attempt.result} word={source.kind === 'word'} /> : null}
       </ScrollView>
     );
   }

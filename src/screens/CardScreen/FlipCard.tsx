@@ -18,6 +18,7 @@ import { useTranslation } from '../../i18n';
 import type { CardDirection } from '../../lib/cardDirection';
 import { isNorwegian, shownPartOfSpeech, withArticle } from '../../lib/cardText';
 import { partOfSpeechLabel } from '../../lib/partOfSpeech';
+import type { ScoredWord } from '../../lib/wordScore';
 import { useTheme } from '../../providers/ThemeProvider';
 import { CardMicResult } from './CardMicResult';
 
@@ -45,8 +46,8 @@ interface FlipCardProps {
   checks: WordChecks;
   /** The card is held while the learner's voice is recorded. */
   onRecording?: (recording: boolean) => void;
-  /** Opens the trainer on this word; without it «Practise» is not offered (К5 brings it). */
-  onTrain?: () => void;
+  /** Opens the trainer on the words just scored; without it «Practise» is not offered. */
+  onTrain?: (words: ScoredWord[]) => void;
 }
 
 /**
@@ -218,7 +219,16 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
       </View>
     </View>
   );
-  const result = isFlipped ? <CardMicResult mic={mic} onTrain={onTrain} /> : null;
+  const { score } = mic;
+  const train =
+    onTrain && score
+      ? () => {
+          // The word's own sound must not play over the trainer's.
+          cancel();
+          onTrain(score.words);
+        }
+      : undefined;
+  const result = isFlipped ? <CardMicResult mic={mic} onTrain={train} /> : null;
   // What the take came to needs the room the example's translation had: the card does not scroll.
   const tight = recording || mic.score !== null || mic.note !== null;
   const exampleBlock = example ? (

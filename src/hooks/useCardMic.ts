@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ApiError } from '../api/client';
 import { checkWord, type WordCheckAnswer } from '../api/wordChecks';
+import { retryNotReady } from '../lib/retryNotReady';
 import { scoreOf, type WordScore } from '../lib/wordScore';
 import { createNativeRecorder, type RecorderPort } from '../services/recorder';
 import type { WordChecks } from './useWordCheckAccess';
@@ -26,19 +27,12 @@ export interface CardMic {
   press: () => void;
 }
 
-/** The server says so when media has not converted the take yet; the same one is sent again… */
-const NOT_READY = 'recording_not_ready';
-/** …a few times only: each counts among the word's tries of the day. */
-const NOT_READY_RETRIES = 3;
-const NOT_READY_WAIT_MS = 700;
-
-async function hear(vocabularyItemId: string, assetId: string): Promise<WordCheckAnswer> {
-  for (let tried = 0; ; tried++) {
-    const answer = await checkWord(vocabularyItemId, assetId);
-    if (answer.status !== 'failed' || answer.errorCode !== NOT_READY || tried >= NOT_READY_RETRIES) return answer;
-    await new Promise<void>(resolve => setTimeout(resolve, NOT_READY_WAIT_MS));
-  }
-}
+/** The server says so when media has not converted the take yet; the same one is sent again. */
+const hear = (vocabularyItemId: string, assetId: string) =>
+  retryNotReady(
+    () => checkWord(vocabularyItemId, assetId),
+    answer => answer.status === 'failed' && answer.errorCode === 'recording_not_ready',
+  );
 
 /**
  * The microphone on the back of a card (platform plan 106, К4): one press records, the take ends by

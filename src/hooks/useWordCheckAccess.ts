@@ -26,7 +26,7 @@ function nextMonth(now: number): number {
 }
 
 /** The phone keeps Norwegian as `no`; the platform's courses, and its checks, are `nb`. */
-const platformLanguage = (code: string) => (code === 'no' ? 'nb' : code);
+export const platformLanguage = (code: string) => (code === 'no' ? 'nb' : code);
 
 export interface WordChecks {
   /** Whether to offer a microphone for a word of this language now. */
