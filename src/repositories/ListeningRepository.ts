@@ -75,6 +75,8 @@ class ListeningRepository {
       `SELECT DISTINCT
          w.id     AS wordId,
          w.word,
+         w.languageCode,
+         w.audioMediaId,
          t.translation,
          COALESCE(wms.strength, -1.0) AS strength
        FROM ${TABLE.WORDS}        w
@@ -92,6 +94,8 @@ class ListeningRepository {
     const pool = (poolResult.rows ?? []).map(row => ({
       wordId: row.wordId as number,
       word: row.word as string,
+      languageCode: row.languageCode as string,
+      audioMediaId: row.audioMediaId as string | null,
       translation: row.translation as string,
     }));
 
@@ -130,6 +134,8 @@ class ListeningRepository {
       questions.push({
         wordId: target.wordId,
         word: target.word,
+        languageCode: target.languageCode,
+        audioMediaId: target.audioMediaId,
         correctAnswer: target.translation,
         options,
       });

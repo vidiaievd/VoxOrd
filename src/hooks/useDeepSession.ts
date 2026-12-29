@@ -13,6 +13,8 @@ export interface DeepSessionWord {
   wordId: number;
   word: string;
   translation: string;
+  languageCode?: string;
+  audioMediaId?: string | null;
 }
 
 export interface DeepSessionState {

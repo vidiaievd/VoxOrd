@@ -147,6 +147,26 @@ class VocabularyImportRepository {
     };
   }
 
+  /** The words of an imported list, as far as their sound goes. */
+  async listWordSounds(
+    platformListId: string,
+  ): Promise<{ text: string; language: string; audioMediaId: string | null }[]> {
+    const db = getDatabase();
+    const result = await db.execute(
+      `SELECT w.word, w.languageCode, w.audioMediaId
+         FROM words w
+         JOIN deck_words dw ON dw.wordId = w.id
+         JOIN decks d ON d.id = dw.deckId
+        WHERE d.platformListId = ?;`,
+      [platformListId],
+    );
+    return (result.rows ?? []).map(row => ({
+      text: row.word as string,
+      language: row.languageCode as string,
+      audioMediaId: (row.audioMediaId as string | null) ?? null,
+    }));
+  }
+
   /** Whether a course word with this platform item id is on the phone, in any deck. */
   async hasWordForItem(platformItemId: string): Promise<boolean> {
     return (await this.findWordIdByItem(getDatabase(), platformItemId)) !== null;
@@ -252,8 +272,9 @@ class VocabularyImportRepository {
   private async insertWord(db: DB, deckId: number, word: PlannedWord): Promise<void> {
     await db.execute(
       `INSERT INTO words
-         (word, languageCode, partOfSpeech, gender, level, ordbokenUrl, imageUrl, createdAt, platformItemId)
-       VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?);`,
+         (word, languageCode, partOfSpeech, gender, level, ordbokenUrl, imageUrl, createdAt, platformItemId,
+          audioMediaId)
+       VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?);`,
       [
         word.word,
         word.languageCode,
@@ -262,6 +283,7 @@ class VocabularyImportRepository {
         word.level,
         Date.now(),
         word.platformItemId,
+        word.audioMediaId,
       ],
     );
     const wordId = await this.lastInsertId(db);
@@ -283,9 +305,18 @@ class VocabularyImportRepository {
   ): Promise<void> {
     await db.execute(
       `UPDATE words
-          SET word = ?, languageCode = ?, partOfSpeech = ?, gender = ?, level = ?
+          SET word = ?, languageCode = ?, partOfSpeech = ?, gender = ?, level = ?,
+              audioMediaId = ?
         WHERE id = ? AND platformItemId IS NOT NULL;`,
-      [word.word, word.languageCode, word.partOfSpeech, word.gender, word.level, wordId],
+      [
+        word.word,
+        word.languageCode,
+        word.partOfSpeech,
+        word.gender,
+        word.level,
+        word.audioMediaId,
+        wordId,
+      ],
     );
 
     // Content is authored upstream, so it is replaced wholesale rather than

@@ -31,6 +31,8 @@ import { vocabularyImportRepository } from '../repositories/VocabularyImportRepo
 import { authStore } from '../store/authStore';
 import { settingsStore, ALL_UNITS } from '../store/settingsStore';
 import { freeStorageBytes, mediaCache } from './mediaCache';
+import { wordAudio } from './wordAudio';
+import { prefetchWordSounds } from './wordPlayer';
 
 /** A course downloaded this recently is not walked again by the automatic run. */
 export const DOWNLOAD_INTERVAL_MS = 12 * 60 * 60 * 1000;
@@ -200,6 +202,11 @@ export interface CourseDownloadDeps {
     reader: VocabularyListReaderContent,
     translationLanguage: string,
   ): Promise<void>;
+  /**
+   * Fetches the sounds of an imported list's words, one by one (platform plan 106, К1) — under
+   * the same rules as the course's media.
+   */
+  wordSounds?(listId: string): Promise<void>;
   media: {
     download(id: string): Promise<boolean>;
     retainOnly(ids: Set<string>): Promise<void>;
@@ -615,6 +622,12 @@ export class CourseDownloader {
         if (mediaAllowed && !(await this.hasRoom())) lowStorage = true;
         if (mediaAllowed && !lowStorage) {
           failed += await this.downloadMedia(walked.mediaIds);
+          // A word without a sound falls back to the phone's voice: not a failed item.
+          for (const listId of walked.listIds) {
+            await this.deps.wordSounds?.(listId).catch(e => {
+              console.warn(`[CourseDownload] Word sounds of ${listId} not kept:`, e);
+            });
+          }
           mediaDone = true;
         }
         for (const [unitId, ids] of walked.mediaByUnit) {
@@ -716,8 +729,10 @@ export class CourseDownloader {
     mediaIds: Set<string>;
     mediaByUnit: Map<string, Set<string>>;
     itemsByUnit: Map<string, string[]>;
+    listIds: Set<string>;
   }> {
     let failed = 0;
+    const listIds = new Set<string>();
     const itemsByUnit = new Map<string, string[]>();
     const mediaIds = new Set<string>();
     const mediaByUnit = new Map<string, Set<string>>();
@@ -758,12 +773,13 @@ export class CourseDownloader {
         this.setItemState(unit.id, item.id, 'downloading');
         const ok = await this.fetchItem(item, courseId, langs, containerOf, unitMedia);
         this.setItemState(unit.id, item.id, ok ? 'done' : 'failed');
+        if (ok && item.contentType === 'vocabulary_list') listIds.add(item.contentId);
         return ok;
       });
       unitMedia.forEach(id => mediaIds.add(id));
       failed += results.filter(ok => !ok).length;
     }
-    return { failed, mediaIds, mediaByUnit, itemsByUnit };
+    return { failed, mediaIds, mediaByUnit, itemsByUnit, listIds };
   }
 
   private async fetchItem(
@@ -985,10 +1001,17 @@ export const courseDownloader = new CourseDownloader({
       // Without the marker the next walk imports once more; harmless.
     }
   },
+  wordSounds: async listId => {
+    const words = await vocabularyImportRepository.listWordSounds(listId);
+    await prefetchWordSounds(words, walkPace);
+  },
   media: {
     download: id => mediaCache.download(id),
     retainOnly: ids => mediaCache.retainOnly(ids),
-    clear: () => mediaCache.clear(),
+    clear: async () => {
+      await mediaCache.clear();
+      await wordAudio.clear();
+    },
     sizeOf: ids => mediaCache.bytesOf(ids),
   },
   getPinned: async userId => {

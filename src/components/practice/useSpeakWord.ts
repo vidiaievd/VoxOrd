@@ -1,28 +1,21 @@
 import { useCallback, useEffect } from 'react';
-import Tts from 'react-native-tts';
-import { speechLocale } from '../../lib/speechLocale';
+import { hasWordSound } from '../../hooks/useWordSound';
+import { wordPlayer } from '../../services/wordPlayer';
 
 /**
- * Reads a word aloud in the deck's language — the speaker next to the word in the preview and
- * quiz phases. A language the phone has no voice for leaves the button silent rather than
- * reading Norwegian with an English voice.
+ * Says a word in the deck's language — the speaker next to the word in the quiz phase. A word
+ * with neither a recording nor a voice for its language gets no button, rather than Norwegian
+ * read with an English voice.
  */
 export function useSpeakWord(languageCode: string | null | undefined) {
-  useEffect(() => () => void Tts.stop(), []);
-  const locale = speechLocale(languageCode);
+  useEffect(() => () => wordPlayer.stop(), []);
 
   const speak = useCallback(
-    (word: string) => {
-      if (!locale || !word) return;
-      Tts.setDefaultLanguage(locale)
-        .catch(() => undefined)
-        .finally(() => {
-          Tts.stop();
-          Tts.speak(word);
-        });
+    (text: string, audioMediaId?: string | null) => {
+      void wordPlayer.say({ text, language: languageCode, audioMediaId });
     },
-    [locale],
+    [languageCode],
   );
 
-  return { speak, canSpeak: !!locale };
+  return { speak, canSpeak: hasWordSound({ text: 'a', language: languageCode }) };
 }

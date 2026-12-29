@@ -444,6 +444,14 @@ export const migrations: Migration[] = [
     `);
     },
   },
+  {
+    version: 14,
+    up: async db => {
+      // The word's own recording, which the importer used to drop (platform plan 106, К1).
+      // Lists already on the phone get it on their next import (`services/wordSoundBackfill`).
+      await addColumnIfMissing(db, 'words', 'audioMediaId', 'TEXT');
+    },
+  },
 ];
 
 /**

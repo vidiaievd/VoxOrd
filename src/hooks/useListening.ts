@@ -12,10 +12,15 @@ import {
   type DrillScope,
 } from '../repositories/drillScope';
 import { wordSetKey } from './wordSetKey';
+import { usePrefetchWordSounds } from './useWordSound';
+import { wordPlayer } from '../services/wordPlayer';
+import type { WordSoundSource } from '../services/wordAudio';
 
 export interface ListeningQuestion {
   wordId: number;
   word: string;
+  languageCode?: string;
+  audioMediaId?: string | null;
   correctAnswer: string;
   options: string[];
 }
@@ -47,6 +52,12 @@ export interface UseListeningResult {
 
 const SPEECH_LANG = 'no-NO';
 const SPEECH_RATE = 0.5;
+
+const soundOf = (q: ListeningQuestion): WordSoundSource => ({
+  text: q.word,
+  language: q.languageCode,
+  audioMediaId: q.audioMediaId,
+});
 
 export function useListening(
   scope: DrillScope,
@@ -102,9 +113,11 @@ export function useListening(
     Tts.addEventListener('tts-cancel', onCancel);
 
     return () => {
-      Tts.stop();
+      wordPlayer.stop();
     };
   }, []);
+
+  usePrefetchWordSounds(state.questions.slice(state.currentIndex).map(soundOf));
 
   // Load questions
   useEffect(() => {
@@ -141,7 +154,7 @@ export function useListening(
     ) {
       const question = state.questions[state.currentIndex];
       if (question) {
-        const timer = setTimeout(() => Tts.speak(question.word), 400);
+        const timer = setTimeout(() => void wordPlayer.say(soundOf(question)), 400);
         return () => clearTimeout(timer);
       }
     }
@@ -152,8 +165,7 @@ export function useListening(
     if (state.ttsStatus !== 'ready') return;
     const question = state.questions[state.currentIndex];
     if (!question) return;
-    Tts.stop();
-    Tts.speak(question.word);
+    void wordPlayer.say(soundOf(question));
   }, [state.questions, state.currentIndex, state.ttsStatus]);
 
   const installTts = useCallback(() => {
@@ -214,7 +226,7 @@ export function useListening(
     let shouldComplete = false;
     let finalCorrectCount = 0;
 
-    Tts.stop();
+    wordPlayer.stop();
     setState(prev => {
       const nextIndex = prev.currentIndex + 1;
       const nextQuestion = queueRef.current[nextIndex];

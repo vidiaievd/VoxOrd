@@ -8,9 +8,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Tag } from '../../components/ui';
+import { Button, Tag } from '../../components/ui';
 import { Word } from '../../db/words';
 import { SwipeDirection } from '../../hooks/useCard';
+import { useCardSound } from '../../hooks/useWordSound';
 import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 
@@ -51,6 +52,12 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
   const translateX = useSharedValue(0);
   const opacity = useSharedValue(1);
 
+  const sound = useCardSound(
+    { key: word.id, text: word.word, language: word.languageCode, audioMediaId: word.audioMediaId },
+    isFlipped,
+  );
+  const { cancel } = sound;
+
   const flip = useCallback(() => {
     if (!isFlipped) onFlip();
     setIsFlipped(prev => !prev);
@@ -59,6 +66,8 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
   const handleSwipe = useCallback(
     (direction: SwipeDirection) => {
       'worklet';
+      // The word of a card on its way out is not heard any more (plan 106, Р1).
+      scheduleOnRN(cancel);
       const toX =
         direction === 'right' ? SCREEN_WIDTH * 1.5 : -SCREEN_WIDTH * 1.5;
 
@@ -70,7 +79,7 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
         opacity.value = 1;
       });
     },
-    [onSwipe, translateX, opacity],
+    [onSwipe, translateX, opacity, cancel],
   );
 
   useImperativeHandle(
@@ -169,9 +178,23 @@ export const FlipCard = forwardRef<FlipCardHandle, FlipCardProps>(function FlipC
             <Tag variant="neutral" label={t('card.repeat')} />
           </Animated.View>
 
-          <Text style={{ fontSize: 32, lineHeight: 38, fontWeight: '500', color: colors.text }}>
-            {word.word}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text
+              style={{ flex: 1, fontSize: 32, lineHeight: 38, fontWeight: '500', color: colors.text }}
+            >
+              {word.word}
+            </Text>
+            {sound.canSay ? (
+              <Button
+                variant="ghost"
+                size={40}
+                iconOnly
+                icon="SpeakerHigh"
+                accessibilityLabel={t('reviewSession.listen')}
+                onPress={sound.say}
+              />
+            ) : null}
+          </View>
           {meta ? (
             <Text style={[typography.secondary, { color: colors.neutral500 }]}>{meta}</Text>
           ) : null}

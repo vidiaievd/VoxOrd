@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, PanResponder, Pressable, Text, View } from 'react-native';
-import Tts from 'react-native-tts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../providers/ThemeProvider';
 import { useTranslation } from '../../../i18n';
@@ -14,7 +13,8 @@ import {
 } from '../../../api/personalVocabulary';
 import { wordCaptureQueueStore } from '../../../store/wordCaptureQueueStore';
 import { removeMyWord, syncMyWords } from '../../../lib/myWordsSync';
-import { speechLocale } from '../../../lib/speechLocale';
+import { hasWordSound } from '../../../hooks/useWordSound';
+import { wordPlayer } from '../../../services/wordPlayer';
 import { withAlpha } from '../../ui/color';
 import { Button } from '../../ui';
 import { partOfSpeechLabel } from '../../../lib/partOfSpeech';
@@ -118,18 +118,11 @@ export function GlossarySheet({ visible, entry, capture, onClose }: GlossaryShee
     };
   }, [capture, translationLanguage]);
 
-  useEffect(() => () => void Tts.stop(), []);
+  useEffect(() => () => wordPlayer.stop(), []);
 
-  const locale = speechLocale(capture?.source.targetLanguage);
-  const speak = () => {
-    if (!locale) return;
-    Tts.setDefaultLanguage(locale)
-      .catch(() => undefined)
-      .finally(() => {
-        Tts.stop();
-        Tts.speak(entry.word);
-      });
-  };
+  const sound = { text: entry.word, language: capture?.source.targetLanguage };
+  const canSpeak = hasWordSound(sound);
+  const speak = () => void wordPlayer.say(sound);
 
   const add = async () => {
     if (!capture) return;
@@ -213,7 +206,7 @@ export function GlossarySheet({ visible, entry, capture, onClose }: GlossaryShee
               </Text>
             ) : null}
           </View>
-          {locale ? (
+          {canSpeak ? (
             <Button
               variant="secondary"
               size={44}

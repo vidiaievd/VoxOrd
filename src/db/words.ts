@@ -18,6 +18,9 @@ export interface Word {
   translation: string;
   status: 'new' | 'repeat' | 'learned';
   deckId: number;
+  languageCode?: string;
+  /** The word's own recording (a media asset), when its list has one. */
+  audioMediaId?: string | null;
   partOfSpeech: 'noun' | 'verb' | 'adjective' | 'adverb' | 'phrase';
   gender: 'masculine' | 'feminine' | 'neuter' | null;
   ordbokenUrl: string | null;
@@ -54,7 +57,8 @@ export async function getNextWord(
   // reviewed), now expressed in the card's own terms.
   const result = await db.execute(
     `SELECT
-       w.id, w.word, w.partOfSpeech, w.gender, w.ordbokenUrl, w.imageUrl,
+       w.id, w.word, w.languageCode, w.audioMediaId,
+       w.partOfSpeech, w.gender, w.ordbokenUrl, w.imageUrl,
        t.translation,
        wp.status,
        wp.reviewCount,
@@ -93,6 +97,8 @@ export async function getNextWord(
     translation: row.translation as string,
     status: (row.status ?? 'new') as Word['status'],
     deckId,
+    languageCode: row.languageCode as string,
+    audioMediaId: row.audioMediaId as string | null,
     partOfSpeech: row.partOfSpeech as Word['partOfSpeech'],
     gender: row.gender as Word['gender'],
     ordbokenUrl: row.ordbokenUrl as string | null,
@@ -105,4 +111,37 @@ export async function getNextWord(
     dueAt: card?.dueAt ?? null,
     reviewCount: (row.reviewCount ?? 0) as number,
   };
+}
+
+/**
+ * The words `getNextWord` will hand out after the one on screen, as far as their sound goes —
+ * what the card screen fetches ahead (platform plan 106, Р3). The same order, the same filter.
+ */
+export async function getUpcomingSounds(
+  deckId: number,
+  excludeIds: readonly number[],
+  limit: number,
+): Promise<{ text: string; language: string; audioMediaId: string | null }[]> {
+  const db = getDatabase();
+  const placeholders = excludeIds.map(() => '?').join(', ');
+  const result = await db.execute(
+    `SELECT w.word, w.languageCode, w.audioMediaId
+     FROM ${TABLE.WORDS} w
+     JOIN ${TABLE.DECK_WORDS} dw ON dw.wordId = w.id AND dw.deckId = ?
+     LEFT JOIN ${TABLE.WORD_PROGRESS} wp
+       ON wp.wordId = w.id AND wp.deckId = ?
+     WHERE ${excludeIds.length > 0 ? `w.id NOT IN (${placeholders})` : '1 = 1'}
+       AND (wp.wordId IS NULL OR ${SQL.isNew('wp')} OR ${SQL.isDue('wp')})
+     ORDER BY
+       CASE WHEN wp.wordId IS NULL OR ${SQL.isNew('wp')} THEN 0 ELSE 1 END ASC,
+       wp.fsrsDueAt ASC,
+       COALESCE(wp.reviewCount, 0) ASC
+     LIMIT ?;`,
+    [deckId, deckId, ...excludeIds, Date.now(), limit],
+  );
+  return (result.rows ?? []).map(r => ({
+    text: r.word as string,
+    language: r.languageCode as string,
+    audioMediaId: r.audioMediaId as string | null,
+  }));
 }

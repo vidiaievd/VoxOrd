@@ -11,8 +11,8 @@ import type { NounGender, PartOfSpeech } from '../db/types';
  * database needs. Kept free of any DB access so the mapping — the part that
  * decides what lands in the user's offline data — is unit-testable in full.
  *
- * Fields the local schema has no place for (IPA, audio media ids, register,
- * false-friend warnings, definitions) are dropped rather than forced into an
+ * Fields the local schema has no place for (IPA, register, false-friend
+ * warnings, definitions) are dropped rather than forced into an
  * unrelated column.
  */
 
@@ -39,6 +39,8 @@ export interface PlannedWord {
   partOfSpeech: PartOfSpeech;
   gender: NounGender;
   level: string | null;
+  /** The word's own recording, a media asset. */
+  audioMediaId: string | null;
   translations: PlannedTranslation[];
   forms: PlannedForm[];
   examples: PlannedExample[];
@@ -214,6 +216,7 @@ export function buildImportPlan(
       partOfSpeech: mapPartOfSpeech(item.partOfSpeech),
       gender: mapGender(item.grammaticalProperties),
       level,
+      audioMediaId: item.pronunciationAudioMediaId,
       translations,
       forms: buildForms(item),
       examples: buildExamples(item, targetLanguage),

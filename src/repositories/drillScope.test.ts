@@ -28,7 +28,8 @@ import { deckOfWord, scopeKey, sessionDeckId, type DrillScope } from './drillSco
 beforeEach(() => {
   mockDb = new DatabaseSync(':memory:');
   mockDb.exec(`
-    CREATE TABLE words (id INTEGER PRIMARY KEY, word TEXT NOT NULL, partOfSpeech TEXT NOT NULL DEFAULT 'noun');
+    CREATE TABLE words (id INTEGER PRIMARY KEY, word TEXT NOT NULL, partOfSpeech TEXT NOT NULL DEFAULT 'noun',
+      languageCode TEXT NOT NULL DEFAULT 'nb', audioMediaId TEXT);
     CREATE TABLE decks (id INTEGER PRIMARY KEY, platformListId TEXT, languageCode TEXT NOT NULL DEFAULT 'nb');
     CREATE TABLE deck_words (deckId INTEGER NOT NULL, wordId INTEGER NOT NULL, PRIMARY KEY (deckId, wordId));
     CREATE TABLE translations (

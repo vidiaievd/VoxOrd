@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import Tts from 'react-native-tts';
 import { useTheme } from '../../providers/ThemeProvider';
 import { ColorScheme } from '../../theme/colors';
 import { useTranslation } from '../../i18n';
-import { useAudioPlayer } from '../../hooks/useAudioPlayer';
+import { hasWordSound } from '../../hooks/useWordSound';
+import { wordPlayer } from '../../services/wordPlayer';
 import { Button } from '../../components/ui';
 import {
   parseGrammaticalForms,
@@ -21,8 +21,8 @@ interface VocabularyItemRowProps {
   /** The word is in «My words»: the bookmark is filled. */
   mine: boolean;
   onToggleMine: () => void;
-  /** The course's TTS locale, when the phone can read it; the recording is used first. */
-  speechLocale: string | null;
+  /** The list's language; the recording is used first, then the platform's voice. */
+  language: string | null;
 }
 
 /**
@@ -37,12 +37,11 @@ export function VocabularyItemRow({
   onToggle,
   mine,
   onToggleMine,
-  speechLocale,
+  language,
 }: VocabularyItemRowProps) {
   const { colors, typography } = useTheme();
   const { t } = useTranslation();
   const styles = makeStyles(colors);
-  const player = useAudioPlayer(item.pronunciationAudioMediaId);
 
   const translation = formatTranslation(item);
   const forms = parseGrammaticalForms(item.grammaticalProperties);
@@ -55,20 +54,13 @@ export function VocabularyItemRow({
     item.translation?.usageNotes != null ||
     item.translation?.falseFriendWarning != null;
 
-  const canSpeak = item.pronunciationAudioMediaId !== null || speechLocale !== null;
-  const speak = () => {
-    if (item.pronunciationAudioMediaId !== null) {
-      player.toggle();
-      return;
-    }
-    if (!speechLocale) return;
-    Tts.setDefaultLanguage(speechLocale)
-      .catch(() => undefined)
-      .finally(() => {
-        Tts.stop();
-        Tts.speak(item.word);
-      });
+  const sound = {
+    text: item.word,
+    language,
+    audioMediaId: item.pronunciationAudioMediaId,
   };
+  const canSpeak = hasWordSound(sound);
+  const speak = () => void wordPlayer.say(sound);
 
   return (
     <View style={styles.row}>

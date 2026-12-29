@@ -15,6 +15,8 @@ class DeepSessionRepository {
       `SELECT
          w.id          AS wordId,
          w.word,
+         w.languageCode,
+         w.audioMediaId,
          t.translation
        FROM ${TABLE.WORDS}        w
        JOIN ${TABLE.DECK_WORDS}   dw ON dw.wordId = w.id AND dw.deckId = ?
@@ -28,6 +30,8 @@ class DeepSessionRepository {
       wordId: r.wordId as number,
       word: r.word as string,
       translation: r.translation as string,
+      languageCode: r.languageCode as string,
+      audioMediaId: r.audioMediaId as string | null,
     }));
   }
 
@@ -43,6 +47,8 @@ class DeepSessionRepository {
       `SELECT
          w.id          AS wordId,
          w.word,
+         w.languageCode,
+         w.audioMediaId,
          t.translation
        FROM ${TABLE.WORDS}        w
        ${translationJoin()}
@@ -55,6 +61,8 @@ class DeepSessionRepository {
       wordId: r.wordId as number,
       word: r.word as string,
       translation: r.translation as string,
+      languageCode: r.languageCode as string,
+      audioMediaId: r.audioMediaId as string | null,
     }));
   }
 }

@@ -74,6 +74,7 @@ class QuizRepository {
       `SELECT DISTINCT
          w.id     AS wordId,
          w.word,
+         w.audioMediaId,
          t.translation,
          COALESCE(wms.strength, -1.0) AS strength
        FROM ${TABLE.WORDS}        w
@@ -91,6 +92,7 @@ class QuizRepository {
     const pool = (poolResult.rows ?? []).map(row => ({
       wordId:      row.wordId      as number,
       word:        row.word        as string,
+      audioMediaId: row.audioMediaId as string | null,
       translation: row.translation as string,
     }));
 
@@ -125,6 +127,7 @@ class QuizRepository {
       questions.push({
         wordId:        target.wordId,
         word:          target.word,
+        audioMediaId:  target.audioMediaId,
         correctAnswer: target.translation,
         options,
       });

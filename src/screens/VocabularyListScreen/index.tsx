@@ -13,7 +13,6 @@ import type { Screen } from '../../navigation/screens';
 import { vocabularyImportRepository } from '../../repositories/VocabularyImportRepository';
 import type { Deck } from '../../repositories/DeckRepository';
 import { loadDeck } from '../../lib/decks';
-import { speechLocale } from '../../lib/speechLocale';
 import { Button, NavHeader, Spinner, useToast } from '../../components/ui';
 import type { VocabularyItemDisplay } from '../../api/vocabulary';
 import { VocabularyItemRow } from './VocabularyItemRow';
@@ -64,7 +63,6 @@ export function VocabularyListScreen({
   const items = useMemo(() => data?.items ?? [], [data]);
   const myWords = useListMyWords(listId, items);
   const shown = useMemo(() => filterItems(items, query), [items, query]);
-  const locale = speechLocale(myWords.targetLanguage);
   const allMine = items.length > 0 && myWords.mineCount === items.length;
 
   // Accordion: at most one item open at a time, so a long list stays scannable.
@@ -212,7 +210,7 @@ export function VocabularyListScreen({
               onToggle={() => toggle(item.itemId)}
               mine={myWords.isMine(item)}
               onToggleMine={() => myWords.toggle(item)}
-              speechLocale={locale}
+              language={myWords.targetLanguage}
             />
           )}
           ListHeaderComponent={header}

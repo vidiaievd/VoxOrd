@@ -1,5 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { getNextWord, Word } from '../db/words';
+import { getNextWord, getUpcomingSounds, Word } from '../db/words';
+import { prefetchWordSounds } from '../services/wordPlayer';
+import { PREFETCH_AHEAD } from './useWordSound';
 import { sessionRepository } from '../repositories/SessionRepository';
 import { userRepository } from '../repositories/UserRepository';
 import { activityRepository } from '../repositories/ActivityRepository';
@@ -29,6 +31,8 @@ function toWord(dsw: DeepSessionWord): Word {
     id: dsw.wordId,
     word: dsw.word,
     translation: dsw.translation,
+    languageCode: dsw.languageCode,
+    audioMediaId: dsw.audioMediaId,
     status: 'new',
     partOfSpeech: null,
     gender: null,
@@ -118,6 +122,25 @@ export function useCard(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId]);
+
+  // The sounds of the cards coming up are fetched while this one is on screen (plan 106, Р3).
+  useEffect(() => {
+    if (!word) return;
+    let cancelled = false;
+    (async () => {
+      const ahead = isDeepMode
+        ? queueRef.current.slice(0, PREFETCH_AHEAD).map(w => ({
+            text: w.word,
+            language: w.languageCode,
+            audioMediaId: w.audioMediaId,
+          }))
+        : await getUpcomingSounds(deckId, [...seenRef.current, word.id], PREFETCH_AHEAD);
+      if (!cancelled) await prefetchWordSounds(ahead);
+    })().catch(e => console.warn('[Cards] Sounds not fetched ahead:', e));
+    return () => {
+      cancelled = true;
+    };
+  }, [word, deckId, isDeepMode]);
 
   const finishSession = useCallback(
     async (sid: number) => {
