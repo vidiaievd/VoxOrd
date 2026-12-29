@@ -1,5 +1,5 @@
 import { contents, item, unit } from './__fixtures__/unitContents';
-import { itemsInOrder, nextAfterSet, nextItem } from './nextItem';
+import { exercisesInARow, itemsInOrder, nextAfterSet, nextItem, nextStep } from './nextItem';
 
 describe('itemsInOrder', () => {
   it('lists sections in order, then the ungrouped rest', () => {
@@ -72,5 +72,33 @@ describe('nextAfterSet', () => {
       [item('a', 'completed'), item('box', 'available', 'container'), item('l', 'locked', 'lesson'), item('g', 'available', 'grammar_rule')],
     ]);
     expect(nextAfterSet(c, ['c-a'])?.id).toBe('g');
+  });
+});
+
+describe('nextStep', () => {
+  const list = item('v', 'available', 'vocabulary_list');
+
+  it('follows the plan across sections, done or not', () => {
+    const c = contents([[item('g', 'completed', 'lesson'), list], [item('a', 'completed')]]);
+    expect(nextStep(c, 'lesson', 'c-g')?.id).toBe('v');
+    expect(nextStep(c, 'vocabulary_list', 'c-v')?.id).toBe('a');
+  });
+
+  it('is null at the end, before a locked step and for a material the unit does not hold', () => {
+    const c = contents([[list, item('a', 'locked')]]);
+    expect(nextStep(c, 'exercise', 'c-a')).toBeNull();
+    expect(nextStep(c, 'vocabulary_list', 'c-v')).toBeNull();
+    expect(nextStep(c, 'lesson', 'c-x')).toBeNull();
+  });
+});
+
+describe('exercisesInARow', () => {
+  it('stops at the nearest text, list or rule and at the end of the section', () => {
+    const a = item('a', 'available');
+    const c = contents([
+      [item('z', 'available'), item('t', 'available', 'lesson'), a, item('b', 'available')],
+      [item('y', 'available')],
+    ]);
+    expect(exercisesInARow(c, a).map((i) => i.id)).toEqual(['a', 'b']);
   });
 });

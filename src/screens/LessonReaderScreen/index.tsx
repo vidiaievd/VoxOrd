@@ -7,7 +7,9 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useModal } from '../../providers/ModalProvider';
 import { useLessonReader } from '../../hooks/useLessonReader';
 import { useMarkLessonRead } from '../../hooks/useMarkLessonRead';
+import { useNextStep } from '../../hooks/useNextStep';
 import { useUnitNumber } from '../../hooks/useUnitNumber';
+import type { Screen } from '../../navigation/screens';
 import { buildGlossaryIndex } from '../../utils/tokenizeGlossary';
 import { ParagraphView } from './ParagraphView';
 import { AudioLessonView } from './AudioLessonView';
@@ -53,6 +55,8 @@ interface LessonReaderScreenProps {
   onOpenRule: (ruleId: string, unitId: string) => void;
   /** Runs the exercises written to this text. */
   onOpenExercises: (exerciseIds: string[]) => void;
+  /** Opens the unit's next step — «Next» under an explanation. */
+  onOpen: (screen: Screen) => void;
 }
 
 const NO_IDS: readonly string[] = [];
@@ -67,6 +71,7 @@ export function LessonReaderScreen({
   alreadyRead = false,
   onOpenRule,
   onOpenExercises,
+  onOpen,
 }: LessonReaderScreenProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
@@ -75,6 +80,10 @@ export function LessonReaderScreen({
   const unitNumber = useUnitNumber(courseId, unitId);
   const { status, data, error, refresh } = useLessonReader(lessonId, courseId);
   const { status: markStatus, error: markError, markAsRead } = useMarkLessonRead(lessonId);
+  // An explanation is about the course, not a text to study: no recording, no pronunciation,
+  // and it leads to the unit's next step rather than to exercises.
+  const isGuide = data?.kind === 'guide';
+  const next = useNextStep({ unitId, courseId }, 'lesson', lessonId);
   // A text's recording, when it has one (plan 74 narrates texts into it). Looked for only on
   // a text: an audio lesson's whole screen is its recording already.
   const narrationId = useNarrationId(data?.kind === 'text' ? data.mediaIds : []);
@@ -151,6 +160,11 @@ export function LessonReaderScreen({
     the learner from the practice. Closing does wait, so a failure is shown where it happened.
   */
   const handleFinish = async () => {
+    if (isGuide && next.screen) {
+      markAsRead().catch(() => undefined);
+      onOpen(next.screen);
+      return;
+    }
     if (onPractice) {
       markAsRead().catch(() => undefined);
       onPractice();
@@ -185,7 +199,13 @@ export function LessonReaderScreen({
         block
         size={48}
         variant="primary"
-        label={onPractice ? t('lessonReader.toExercises') : t('lessonReader.finish')}
+        label={
+          isGuide
+            ? next.label
+            : onPractice
+              ? t('lessonReader.toExercises')
+              : t('lessonReader.finish')
+        }
         disabled={markStatus === 'submitting'}
         onPress={handleFinish}
       />
@@ -201,7 +221,7 @@ export function LessonReaderScreen({
         parentLabel={unitNumber ? t('lessonReader.back', { n: unitNumber }) : t('lessonReader.title')}
         onBack={onBack}
         right={
-          data?.kind === 'text'
+          data?.kind === 'text' || isGuide
             ? {
                 icon: 'TextAa',
                 accessibilityLabel: t('lessonReader.textSize'),
@@ -211,7 +231,7 @@ export function LessonReaderScreen({
         }
       />
 
-      {teachesTheory(data?.targetLanguage) ? (
+      {!isGuide && teachesTheory(data?.targetLanguage) ? (
         <View style={{ paddingHorizontal: 16, paddingBottom: 6 }}>
           <TheoryButton />
         </View>
@@ -235,7 +255,7 @@ export function LessonReaderScreen({
         </View>
       )}
 
-      {status === 'loaded' && data && data.kind !== 'text' && data.kind !== 'audio' && (
+      {status === 'loaded' && data && data.kind !== 'text' && data.kind !== 'audio' && !isGuide && (
         <View style={centered}>
           <Text style={[typography.cardTitleMedium, { color: colors.text, textAlign: 'center' }]}>
             {t('lessonReader.unsupportedKind')}
@@ -247,7 +267,7 @@ export function LessonReaderScreen({
         <AudioLessonView lessonId={lessonId} data={data} onFinished={onBack} related={related} />
       )}
 
-      {status === 'loaded' && data && data.kind === 'text' && (
+      {status === 'loaded' && data && (data.kind === 'text' || isGuide) && (
         <>
           {narrationId ? <NarrationBar narration={narration} /> : null}
           <ReaderCaptureContext.Provider value={capture}>
@@ -304,11 +324,11 @@ export function LessonReaderScreen({
                   {t('lessonReader.noContent')}
                 </Text>
               )}
-              {related}
-              {!alreadyRead && <View style={{ marginTop: 14 }}>{finishControls}</View>}
+              {isGuide ? null : related}
+              {!alreadyRead && !isGuide && <View style={{ marginTop: 14 }}>{finishControls}</View>}
             </ScrollView>
           </ReaderCaptureContext.Provider>
-          {alreadyRead && (
+          {(alreadyRead || isGuide) && (
             <View
               style={{
                 paddingHorizontal: 18,

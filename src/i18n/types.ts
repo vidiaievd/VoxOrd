@@ -840,6 +840,7 @@ export interface Translations {
     nextUnit: string; // '{unit}'
     kindText: string;
     kindAudio: string;
+    kindGuide: string;
     kindWords: string;
     kindRule: string;
     kindExercise: string;
@@ -1130,6 +1131,9 @@ export interface Translations {
     };
     /** The button at the end of a text that leads into its exercises. */
     toExercises: string;
+    /** On to the unit's next step, whatever it is; `nextStep` names it. */
+    next: string;
+    nextStep: string; // '{item}'
     /** The same button when the text leads into none: it closes the reader. */
     finish: string;
     /** Parent label of the header: 'Unit {n}'. */

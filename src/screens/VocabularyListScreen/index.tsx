@@ -6,7 +6,10 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useVocabularyList } from '../../hooks/useVocabularyList';
 import { useVocabularyImport } from '../../hooks/useVocabularyImport';
 import { useListMyWords } from '../../hooks/useListMyWords';
+import { useMarkStepDone } from '../../hooks/useMarkLessonRead';
+import { useNextStep } from '../../hooks/useNextStep';
 import { useUnitNumber } from '../../hooks/useUnitNumber';
+import type { Screen } from '../../navigation/screens';
 import { vocabularyImportRepository } from '../../repositories/VocabularyImportRepository';
 import type { Deck } from '../../repositories/DeckRepository';
 import { loadDeck } from '../../lib/decks';
@@ -24,6 +27,8 @@ interface VocabularyListScreenProps {
   onBack: () => void;
   /** Opens the list's deck, the way a deck is opened from the Practice tab. */
   onLearn: (deck: Deck) => void;
+  /** Opens the unit's next step — «Next» under the list. */
+  onOpen: (screen: Screen) => void;
 }
 
 /** A course vocabulary list (Courses §8.4): read it, bookmark words, study it with cards. */
@@ -33,6 +38,7 @@ export function VocabularyListScreen({
   courseId,
   onBack,
   onLearn,
+  onOpen,
 }: VocabularyListScreenProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
@@ -40,6 +46,16 @@ export function VocabularyListScreen({
   const unitNumber = useUnitNumber(courseId, unitId);
   const { status, data, error, refreshing, refresh } = useVocabularyList(listId);
   const importer = useVocabularyImport(listId);
+  const next = useNextStep({ unitId, courseId }, 'vocabulary_list', listId);
+  const { markAsRead: markDone } = useMarkStepDone('VOCABULARY_LIST', listId);
+
+  // Going on is what marks the list done; a failed mark never keeps the learner here.
+  const goOn = () => {
+    markDone().catch(() => undefined);
+    if (next.screen) onOpen(next.screen);
+    else onBack();
+  };
+
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
@@ -212,6 +228,20 @@ export function VocabularyListScreen({
             <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentBase} />
           }
         />
+      )}
+
+      {status === 'loaded' && !searching && (
+        <View
+          style={{
+            paddingHorizontal: 18,
+            paddingTop: 12,
+            paddingBottom: 14,
+            borderTopWidth: 1,
+            borderTopColor: colors.neutral800,
+          }}
+        >
+          <Button block size={48} variant="primary" label={next.label} onPress={goOn} />
+        </View>
       )}
     </SafeAreaView>
   );

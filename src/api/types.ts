@@ -87,7 +87,8 @@ export interface ContainerSection {
   createdAt: string;
 }
 
-export type LessonKind = 'text' | 'video' | 'audio' | 'live';
+/** `guide`: an explanation in the learner's language — read, not listened to, and followed by «Next». */
+export type LessonKind = 'text' | 'video' | 'audio' | 'live' | 'guide';
 
 export interface Lesson {
   id: string;

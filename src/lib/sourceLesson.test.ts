@@ -113,6 +113,13 @@ describe('exercisesForLesson', () => {
     expect(result).toEqual(['c-e1', 'c-e2']);
   });
 
+  it('leaves out the exercises standing before the text in its section', () => {
+    const section = [item({ id: 'e1' }), text('t1'), item({ id: 'e2' }), text('t2'), item({ id: 'e3' })];
+    const c = contents({ sections: [{ id: 's1', title: 'Dialog', items: section }] });
+    expect(exercisesForLesson(c, 'c-t1')).toEqual(['c-e2']);
+    expect(exercisesForLesson(c, 'c-t2')).toEqual(['c-e3']);
+  });
+
   it('is empty for a unit with no exercises at all', () => {
     const result = exercisesForLesson(
       contents({ sections: [{ id: 's1', title: 'Tekst', items: [text('t1')] }] }),

@@ -44,7 +44,11 @@ function useMeta(item: UnitContentsItem): string {
   switch (item.contentType) {
     case 'lesson':
       return withMinutes(
-        item.lessonKind === 'audio' ? t('unitContents.kindAudio') : t('unitContents.kindText'),
+        item.lessonKind === 'guide'
+          ? t('unitContents.kindGuide')
+          : item.lessonKind === 'audio'
+            ? t('unitContents.kindAudio')
+            : t('unitContents.kindText'),
       );
     case 'vocabulary_list':
       return t('unitContents.kindWords');

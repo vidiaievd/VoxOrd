@@ -447,6 +447,7 @@ function Navigator() {
             courseId={screen.courseId}
             onBack={goBack}
             onLearn={deck => navigateTo({ name: 'ModeSelector', deck })}
+            onOpen={navigateTo}
           />
         );
 
@@ -463,6 +464,7 @@ function Navigator() {
             onBack={goBack}
             alreadyRead={screen.alreadyRead === true}
             practiceIds={screen.exerciseIds}
+            onOpen={navigateTo}
             onOpenRule={(ruleId, unitId) =>
               navigateTo({
                 name: 'GrammarRuleReader',

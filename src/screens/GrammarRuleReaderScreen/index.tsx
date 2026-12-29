@@ -8,6 +8,7 @@ import { ColorScheme } from '../../theme/colors';
 import { Typography } from '../../theme/typography';
 import { radii } from '../../theme/spacing';
 import { useGrammarRuleReader } from '../../hooks/useGrammarRuleReader';
+import { useMarkStepDone } from '../../hooks/useMarkLessonRead';
 import { useUnitContents } from '../../hooks/useUnitContents';
 import { useUnitNumber } from '../../hooks/useUnitNumber';
 import { getGrammarRulePoolExerciseIds } from '../../api/grammarRules';
@@ -34,6 +35,7 @@ export function GrammarRuleReaderScreen({
   const { colors, typography } = useTheme();
   const unitNumber = useUnitNumber(courseId, unitId);
   const { status, data, error, refresh } = useGrammarRuleReader(ruleId, courseId);
+  const { markAsRead: markDone } = useMarkStepDone('GRAMMAR_RULE', ruleId);
   const markdownStyle = useMemo(() => makeMarkdownStyle(colors, typography), [colors, typography]);
   const [practiceStatus, setPracticeStatus] = useState<'idle' | 'loading' | 'empty' | 'error'>(
     'idle',
@@ -68,6 +70,8 @@ export function GrammarRuleReaderScreen({
         return;
       }
       setPracticeStatus('idle');
+      // Going on to the practice is what marks the rule read.
+      markDone().catch(() => undefined);
       onPracticePress(exerciseIds);
     } catch {
       setPracticeStatus('error');
