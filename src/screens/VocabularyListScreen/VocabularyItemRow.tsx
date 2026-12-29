@@ -21,7 +21,7 @@ interface VocabularyItemRowProps {
   /** The word is in «My words»: the bookmark is filled. */
   mine: boolean;
   onToggleMine: () => void;
-  /** The list's language; the recording is used first, then the platform's voice. */
+  /** The list's language, for the phone's voice; a word's own recording is used first. */
   language: string | null;
 }
 

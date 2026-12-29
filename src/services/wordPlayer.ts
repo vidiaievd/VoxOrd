@@ -82,14 +82,16 @@ export const wordPlayer = new WordPlayer({
 });
 
 /**
- * Fetches sounds ahead, one at a time, so the next cards speak at once. `pace` is awaited before
- * each — the course walk keeps to the gateway's limit with it.
+ * Fetches the recordings ahead, one at a time, so the next cards speak at once; a word without
+ * one has nothing to fetch. `pace` is awaited before each — the course walk keeps to the
+ * gateway's limit with it.
  */
 export async function prefetchWordSounds(
   sources: readonly WordSoundSource[],
   pace?: () => Promise<void>,
 ): Promise<void> {
   for (const source of sources) {
+    if (!source.audioMediaId) continue;
     if (connectivity.getState() === 'offline') return;
     await pace?.();
     await wordAudio.resolve(source).catch(() => null);

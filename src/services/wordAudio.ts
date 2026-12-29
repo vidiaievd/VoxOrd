@@ -1,18 +1,16 @@
 import { createAsyncStorage } from '@react-native-async-storage/async-storage';
 import { fetchMediaAsset, type MediaAsset } from '../api/media';
-import { getPronunciationUrl } from '../api/pronunciation';
-import { spokenText } from '../lib/spokenText';
 import { blobFiles } from './blobFiles';
 import { fileNameFor, type MediaFiles } from './mediaCache';
 
 /**
  * The sound of a word, kept on the phone (platform plan 106, Р3).
  *
- * Where it comes from, first that answers: the word's own recording (a media asset), else the
- * platform's voice. The phone's voice is the player's business when neither can be had.
- * A file once fetched stays — a word is ~10 KB — so a card reviewed offline still speaks in the
- * same voice. Kept apart from `mediaCache`, whose sweep drops what the course window no longer
- * names, and whose public-URL clips are not media assets anyway.
+ * A file here is the word's own recording (a media asset). A word without one is said by the
+ * phone's voice, which is the player's business: it needs no file, no network and costs nothing
+ * (owner's choice 29.12, over the platform's voice). A file once fetched stays, so a card
+ * reviewed offline still speaks with it. Kept apart from `mediaCache`, whose sweep drops what
+ * the course window no longer names.
  */
 
 export interface WordSoundSource {
@@ -27,7 +25,6 @@ export interface WordSoundSource {
 export interface WordAudioDeps {
   files: MediaFiles;
   fetchAsset(id: string): Promise<MediaAsset>;
-  synthesize(text: string, lang: string): Promise<{ url: string }>;
   readIndex(): Promise<string | null>;
   writeIndex(raw: string): Promise<void>;
 }
@@ -35,45 +32,19 @@ export interface WordAudioDeps {
 /** Index key → file name inside `files.dir()`. */
 type Index = Record<string, string>;
 
-/** The platform names Norwegian Bokmål `nb`; decks and courses may say `no`. */
-const platformLanguage = (code: string) => {
-  const base = code.toLowerCase().split(/[-_]/)[0]!;
-  return base === 'no' ? 'nb' : base;
-};
-
 export class WordAudio {
   private index: Promise<Index> | null = null;
   private inFlight = new Map<string, Promise<string | null>>();
-  /** Texts the platform refused (no voice, too long): not asked again until the app restarts. */
-  private refused = new Set<string>();
 
   constructor(private readonly deps: WordAudioDeps) {}
 
-  /** A `file://` URL of the word's sound, fetching it when allowed; null when there is none. */
+  /** A `file://` URL of the word's recording, fetching it when allowed; null without one. */
   async resolve(source: WordSoundSource, network = true): Promise<string | null> {
-    if (source.audioMediaId) {
-      const id = source.audioMediaId;
-      const own = await this.keep(`media:${id}`, network, async () => {
-        const asset = await this.deps.fetchAsset(id);
-        return { url: asset.url, file: fileNameFor(id, asset.mimeType) };
-      });
-      if (own) return own;
-    }
-
-    const text = spokenText(source.text);
-    if (!text || !source.language) return null;
-    const lang = platformLanguage(source.language);
-    const key = `tts:${lang}:${text}`;
-    if (this.refused.has(key)) return null;
-    return this.keep(key, network, async () => {
-      try {
-        const { url } = await this.deps.synthesize(text, lang);
-        // The clip is named by a hash of voice and text, so the name is unique already.
-        return { url, file: url.split('?')[0]!.split('/').pop()! };
-      } catch (e) {
-        if ((e as { status?: number }).status === 422) this.refused.add(key);
-        throw e;
-      }
+    const id = source.audioMediaId;
+    if (!id) return null;
+    return this.keep(`media:${id}`, network, async () => {
+      const asset = await this.deps.fetchAsset(id);
+      return { url: asset.url, file: fileNameFor(id, asset.mimeType) };
     });
   }
 
@@ -150,7 +121,6 @@ const storage = createAsyncStorage('voxord_word_audio');
 export const wordAudio = new WordAudio({
   files: blobFiles('word-audio'),
   fetchAsset: fetchMediaAsset,
-  synthesize: getPronunciationUrl,
   readIndex: () => storage.getItem('index'),
   writeIndex: raw => storage.setItem('index', raw),
 });

@@ -17,71 +17,58 @@ function make(over: Partial<WordAudioDeps> = {}) {
         disk.add(path);
         return 1;
       },
-      remove: async path => void disk.delete(path),
+      remove: async path => {
+        disk.delete(path);
+      },
     },
     fetchAsset: jest.fn(async id => ({ id, mimeType: 'audio/mpeg', url: `https://media/${id}` })),
-    synthesize: jest.fn(async () => ({ url: 'https://public/tts/piper/abc.mp3' })),
     readIndex: async () => index,
-    writeIndex: async raw => void (index = raw),
+    writeIndex: async raw => {
+      index = raw;
+    },
     ...over,
   };
   return { deps, disk, audio: new WordAudio(deps) };
 }
 
+const hus = { text: 'hus', language: 'no', audioMediaId: 'm1' };
+
 describe('WordAudio', () => {
-  it("takes the word's own recording first", async () => {
+  it("fetches the word's own recording once", async () => {
     const { audio, deps } = make();
-    await expect(audio.resolve({ text: 'hus', language: 'no', audioMediaId: 'm1' })).resolves.toBe(
-      'file:///words/m1.mp3',
-    );
-    expect(deps.synthesize).not.toHaveBeenCalled();
+    await expect(audio.resolve(hus)).resolves.toBe('file:///words/m1.mp3');
+    await audio.resolve(hus);
+    expect(deps.fetchAsset).toHaveBeenCalledTimes(1);
   });
 
-  it("falls to the platform's voice when the recording cannot be had", async () => {
-    const { audio, deps } = make({
+  it("has nothing for a word without a recording: the phone's voice says it", async () => {
+    const { audio, deps } = make();
+    await expect(audio.resolve({ text: 'hus', language: 'no' })).resolves.toBeNull();
+    expect(deps.fetchAsset).not.toHaveBeenCalled();
+  });
+
+  it('has nothing when the recording cannot be had', async () => {
+    const { audio } = make({
       fetchAsset: jest.fn(async () => {
         throw new Error('403');
       }),
     });
-    await expect(audio.resolve({ text: 'hus', language: 'no', audioMediaId: 'm1' })).resolves.toBe(
-      'file:///words/abc.mp3',
-    );
-    expect(deps.synthesize).toHaveBeenCalledWith('hus', 'nb');
-  });
-
-  it('sends the voice only what is said, and fetches it once', async () => {
-    const { audio, deps } = make();
-    await audio.resolve({ text: 'passe på ...', language: 'nb' });
-    await audio.resolve({ text: 'passe på ...', language: 'nb' });
-    expect(deps.synthesize).toHaveBeenCalledTimes(1);
-    expect(deps.synthesize).toHaveBeenCalledWith('passe på', 'nb');
+    await expect(audio.resolve(hus)).resolves.toBeNull();
   });
 
   it('without the network gives the kept file, or nothing', async () => {
     const { audio, deps } = make();
-    await expect(audio.resolve({ text: 'hus', language: 'nb' }, false)).resolves.toBeNull();
-    expect(deps.synthesize).not.toHaveBeenCalled();
-    await audio.resolve({ text: 'hus', language: 'nb' });
-    await expect(audio.resolve({ text: 'hus', language: 'nb' }, false)).resolves.toBe(
-      'file:///words/abc.mp3',
-    );
-  });
-
-  it('does not ask again for a text the platform refused', async () => {
-    const synthesize = jest.fn(async () => {
-      throw Object.assign(new Error('LANGUAGE_NOT_SUPPORTED'), { status: 422 });
-    });
-    const { audio } = make({ synthesize });
-    await audio.resolve({ text: 'Haus', language: 'de' });
-    await audio.resolve({ text: 'Haus', language: 'de' });
-    expect(synthesize).toHaveBeenCalledTimes(1);
+    await expect(audio.resolve(hus, false)).resolves.toBeNull();
+    expect(deps.fetchAsset).not.toHaveBeenCalled();
+    await audio.resolve(hus);
+    await expect(audio.resolve(hus, false)).resolves.toBe('file:///words/m1.mp3');
   });
 
   it('forgets everything on clear', async () => {
     const { audio, disk } = make();
-    await audio.resolve({ text: 'hus', language: 'nb' });
+    await audio.resolve(hus);
     await audio.clear();
     expect(disk.size).toBe(0);
-    await expect(audio.resolve({ text: 'hus', language: 'nb' }, false)).resolves.toBeNull();
+    await expect(audio.resolve(hus, false)).resolves.toBeNull();
   });
 });
