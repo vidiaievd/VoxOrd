@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import type { LessonParagraph } from '../../api/types';
 import { useDialoguePlayer } from '../../hooks/useDialoguePlayer';
@@ -98,16 +98,19 @@ const SE_UT = {
 const HEI_MAMMA = 'Hei, mamma!';
 const HEI_SARA = 'Hei, Sara.';
 const MEDIA = ['clip'];
+const TASK: LessonParagraph = { target: 'Послухайте ще раз.', translation: null };
+const HIDE = 'lessonReader.hideLineTranslation';
+const SHOW = 'lessonReader.showLineTranslation';
 
-function Screen() {
+function Screen({ paragraphs = PARAGRAPHS }: { paragraphs?: LessonParagraph[] }) {
   const narration = useNarration('clip', 200);
-  const player = useDialoguePlayer({ paragraphs: PARAGRAPHS, mediaIds: MEDIA, narration });
+  const player = useDialoguePlayer({ paragraphs, mediaIds: MEDIA, narration });
   return (
     <ReaderCaptureContext.Provider
       value={{ targetLanguage: 'nb', variantId: 'v1', paragraphIndex: null }}
     >
       <NarrationBar narration={player.bar} />
-      <DialogueView paragraphs={PARAGRAPHS} glossary={[SE_UT]} player={player} fontSize={17} />
+      <DialogueView paragraphs={paragraphs} glossary={[SE_UT]} player={player} fontSize={17} />
     </ReaderCaptureContext.Provider>
   );
 }
@@ -127,10 +130,6 @@ const press = async (label: string) => {
 const PLAY = 'lessonReader.narration.play';
 const PAUSE = 'lessonReader.narration.pause';
 const tick = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
-const offers = () =>
-  r.root.findAll(
-    n => n.type === Text && n.props.children === 'lessonReader.lineTranslation',
-  ).length;
 const shows = (text: string) =>
   r.root.findAll(n => n.type === Text && n.props.children === text).length > 0;
 
@@ -232,23 +231,46 @@ describe('DialogueView', () => {
     expect(mockSounds[0]!.calls.at(-1)).toBe('speed 0.75');
   });
 
-  it('offers the translation under the line last played; an open one stays till it is pressed', async () => {
-    // Only the line without its time has it from the start: there is no ▷ to press first.
-    expect(offers()).toBe(1);
+  it('offers the translation of every line at once; an open one stays till its button is pressed', async () => {
+    for (const line of [HEI_MAMMA, HEI_SARA, 'Du ser ganske trist ut.', 'Nei da.']) {
+      expect(button(`${SHOW}: ${line}`)).toBeDefined();
+    }
+    expect(shows('Привіт, мамо!')).toBe(false);
+    // A line without its time in the recording has no ▷; a remark has neither.
     expect(button(`${PLAY}: Nei da.`)).toBeUndefined();
+    expect(button(`${SHOW}: Klokka er åtte.`)).toBeUndefined();
 
-    await press(`${PLAY}: ${HEI_MAMMA}`);
-    expect(offers()).toBe(2);
-    await press('lessonReader.showLineTranslation');
+    await press(`${SHOW}: ${HEI_MAMMA}`);
     expect(shows('Привіт, мамо!')).toBe(true);
-
     await press(`${PLAY}: ${HEI_SARA}`);
     expect(shows('Привіт, мамо!')).toBe(true);
-    expect(offers()).toBe(2);
+    expect(shows('Привіт, Саро.')).toBe(false);
 
-    await press('lessonReader.hideLineTranslation: Привіт, мамо!');
+    await press(`${HIDE}: ${HEI_MAMMA}`);
     expect(shows('Привіт, мамо!')).toBe(false);
-    expect(offers()).toBe(2);
+  });
+
+  it('parts the task from the dialogue, and offers no word of the task', async () => {
+    const dividers = () =>
+      r.root.findAll(n => n.type === View && n.props.testID === 'wave-divider').length;
+    const words = (text: string) =>
+      r.root.findAll(n => n.type === Text && n.props.children === text && n.props.onPress).length;
+    // Nothing before the recording: nothing to part.
+    expect(dividers()).toBe(0);
+
+    await act(async () => r.update(<Screen paragraphs={[TASK, ...PARAGRAPHS]} />));
+    expect(dividers()).toBe(1);
+    expect(words('Послухайте')).toBe(0);
+    expect(words('Klokka')).toBe(1);
+  });
+
+  it('sets a remark in italics even when the author did not', async () => {
+    const remark = { ...PARAGRAPHS[1]!, target: 'Ingrid sover.' };
+    await act(async () => r.update(<Screen paragraphs={[TASK, PARAGRAPHS[0]!, remark]} />));
+    const italic = r.root.findAll(
+      n => n.type === Text && StyleSheet.flatten(n.props.style)?.fontStyle === 'italic',
+    );
+    expect(italic).toHaveLength(1);
   });
 
   it('opens one card from either piece of a split phrase, and offers any other word', async () => {
@@ -282,6 +304,5 @@ describe('DialogueView', () => {
     await press(`${PLAY}: ${HEI_SARA}`);
     expect(shows('lessonReader.narration.error')).toBe(true);
     expect(button(`${PLAY}: ${HEI_SARA}`)).toBeDefined();
-    expect(offers()).toBe(2);
   });
 });

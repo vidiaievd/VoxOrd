@@ -7,13 +7,15 @@ import type { ReaderGlossaryEntry } from '../../api/lessons';
 import type { WordCaptureSource } from '../../api/personalVocabulary';
 import type { LessonParagraph } from '../../api/types';
 import type { ColorScheme } from '../../theme/colors';
-import { Icon, Spinner } from '../../components/ui';
+import { Icon, Spinner, type IconName } from '../../components/ui';
+import { radii } from '../../theme/spacing';
 import { isTimed, type DialoguePlayer } from '../../hooks/useDialoguePlayer';
 import { lineSegments } from '../../lib/text/dialogueLine';
 import { plainText, readerBlocks, type Inline, type ReaderBlock } from '../../lib/text/readerBlocks';
 import { sentenceAt, wordRuns } from '../../lib/text/wordRuns';
 import { useReaderCapture } from './captureContext';
 import { LINE_HEIGHT, ParagraphView, speakerTone } from './ParagraphView';
+import { WaveDivider } from './WaveDivider';
 
 interface DialogueViewProps {
   paragraphs: readonly LessonParagraph[];
@@ -35,16 +37,21 @@ function lineOf(blocks: readonly ReaderBlock[]): LineBlock | null {
 
 /**
  * A dialogue lesson, laid out as in a textbook (platform plan 107): the speaker and the words on
- * one line, ▷ beside each line of the recording, the translation of a line behind a word that
- * appears once the line was played, the lesson's words underlined. Listening comes first — no
- * colours follow the recording and no pronunciation is drawn; the sounding line shows ❚❚.
+ * one line, the lesson's words underlined. At the right edge of every line stand its two buttons,
+ * always in the same place: ▷ plays the line alone, 文A opens its translation under it. No colours
+ * follow the recording and no pronunciation is drawn; the sounding line shows ❚❚.
+ *
+ * What stands before the recording's token is the task, told in the learner's language: a rule
+ * parts it from the dialogue. A remark («Ingrid sover.») is in italics and quieter than a line.
  */
 export function DialogueView({ paragraphs, glossary, player, fontSize }: DialogueViewProps) {
   const lines = useMemo(() => paragraphs.map(p => readerBlocks(p.target)), [paragraphs]);
   const entries = useMemo(() => new Map(glossary.map(e => [e.id, e])), [glossary]);
-  /** The line the learner last played or stopped: its translation is on offer. */
-  const [touched, setTouched] = useState<number | null>(null);
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
+
+  // -1 without a recording: then nothing tells the task from the dialogue.
+  const recordingAt = lines.findIndex(blocks => blocks.length === 0);
+  const hasTask = lines.slice(0, Math.max(recordingAt, 0)).some(blocks => blocks.length > 0);
 
   const toggleTranslation = (index: number) =>
     setOpened(prev => {
@@ -58,7 +65,9 @@ export function DialogueView({ paragraphs, glossary, player, fontSize }: Dialogu
       {paragraphs.map((paragraph, i) => {
         const blocks = lines[i]!;
         // The recording's token: the player above has it.
-        if (blocks.length === 0) return null;
+        if (blocks.length === 0) {
+          return hasTask && i === recordingAt ? <WaveDivider key={i} /> : null;
+        }
         const line = lineOf(blocks);
         if (!line) {
           return (
@@ -71,7 +80,6 @@ export function DialogueView({ paragraphs, glossary, player, fontSize }: Dialogu
             />
           );
         }
-        const timed = isTimed(paragraph);
         return (
           <DialogueLine
             key={i}
@@ -80,21 +88,17 @@ export function DialogueView({ paragraphs, glossary, player, fontSize }: Dialogu
             block={line}
             entries={entries}
             fontSize={fontSize}
+            isTask={i < recordingAt}
             play={
-              timed
+              isTimed(paragraph)
                 ? {
                     on: player.current === i,
                     loading: player.loading === i,
                     failed: player.failed === i,
-                    toggle: () => {
-                      setTouched(i);
-                      player.toggleLine(i);
-                    },
+                    toggle: () => player.toggleLine(i),
                   }
                 : null
             }
-            // Without ▷ there is nothing to press first.
-            translationOffered={!timed || touched === i}
             translationOpen={opened.has(i)}
             onToggleTranslation={() => toggleTranslation(i)}
           />
@@ -110,9 +114,10 @@ interface DialogueLineProps {
   block: LineBlock;
   entries: ReadonlyMap<string, ReaderGlossaryEntry>;
   fontSize: number;
+  /** Part of the task, not of the dialogue: its words are not the language being learned. */
+  isTask: boolean;
   /** Null for a line without its time in the recording, and for a remark. */
   play: { on: boolean; loading: boolean; failed: boolean; toggle: () => void } | null;
-  translationOffered: boolean;
   translationOpen: boolean;
   onToggleTranslation: () => void;
 }
@@ -123,8 +128,8 @@ function DialogueLine({
   block,
   entries,
   fontSize,
+  isTask,
   play,
-  translationOffered,
   translationOpen,
   onToggleTranslation,
 }: DialogueLineProps) {
@@ -132,36 +137,13 @@ function DialogueLine({
   const { colors, typography } = useTheme();
   const styles = makeStyles(colors, fontSize);
   const isTurn = block.kind === 'turn';
+  const isRemark = !isTurn && !isTask;
+  const words = plainText(block.inlines);
 
   return (
-    <View style={layout.line}>
-      {isTurn && (
-        <View style={layout.playColumn}>
-          {play && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${
-                play.on ? t('lessonReader.narration.pause') : t('lessonReader.narration.play')
-              }: ${plainText(block.inlines)}`}
-              hitSlop={PLAY_HIT_SLOP}
-              onPress={play.toggle}
-              style={[layout.play, { height: styles.text.lineHeight }]}
-            >
-              {play.loading ? (
-                <Spinner size={16} color={colors.neutral400} />
-              ) : (
-                <Icon
-                  name={play.on ? 'Pause' : 'Play'}
-                  size={18}
-                  color={play.on ? colors.accent300 : colors.neutral400}
-                />
-              )}
-            </Pressable>
-          )}
-        </View>
-      )}
-      <View style={layout.body}>
-        <Text style={styles.text}>
+    <View>
+      <View style={layout.line}>
+        <Text style={[styles.text, isRemark && styles.remark]}>
           {isTurn && (
             <Text style={[layout.speaker, { color: speakerTone(block.speaker, colors) }]}>
               {`${block.speaker}: `}
@@ -173,33 +155,90 @@ function DialogueLine({
             words={paragraph.words ?? NO_WORDS}
             paragraphIndex={index}
             entries={entries}
+            capturable={!isTask}
           />
         </Text>
-        {play?.failed && (
-          <Text style={[typography.meta, { color: colors.neutral400 }]}>
-            {t('lessonReader.narration.error')}
-          </Text>
+        {(isTurn || paragraph.translation) && (
+          <View style={layout.buttons}>
+            {play && (
+              <LineButton
+                icon={play.on ? 'Pause' : 'Play'}
+                label={`${
+                  play.on ? t('lessonReader.narration.pause') : t('lessonReader.narration.play')
+                }: ${words}`}
+                active={play.on}
+                loading={play.loading}
+                onPress={play.toggle}
+              />
+            )}
+            {paragraph.translation ? (
+              <LineButton
+                icon="Translate"
+                label={`${
+                  translationOpen
+                    ? t('lessonReader.hideLineTranslation')
+                    : t('lessonReader.showLineTranslation')
+                }: ${words}`}
+                active={translationOpen}
+                expanded={translationOpen}
+                onPress={onToggleTranslation}
+              />
+            ) : (
+              // Its place is kept, so every ▷ stands under the one above.
+              <View style={layout.buttonPlace} />
+            )}
+          </View>
         )}
-        {paragraph.translation && (translationOpen || translationOffered) ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              translationOpen
-                ? `${t('lessonReader.hideLineTranslation')}: ${paragraph.translation}`
-                : t('lessonReader.showLineTranslation')
-            }
-            accessibilityState={{ expanded: translationOpen }}
-            hitSlop={8}
-            onPress={onToggleTranslation}
-            style={layout.translation}
-          >
-            <Text style={translationOpen ? styles.translation : styles.translationWord}>
-              {translationOpen ? paragraph.translation : t('lessonReader.lineTranslation')}
-            </Text>
-          </Pressable>
-        ) : null}
       </View>
+      {play?.failed && (
+        <Text style={[typography.meta, { color: colors.neutral400 }]}>
+          {t('lessonReader.narration.error')}
+        </Text>
+      )}
+      {paragraph.translation && translationOpen ? (
+        <Text style={styles.translation}>{paragraph.translation}</Text>
+      ) : null}
     </View>
+  );
+}
+
+/** One of a line's two buttons: outlined, so it reads as a button; coloured while it is on. */
+function LineButton({
+  icon,
+  label,
+  active,
+  loading = false,
+  expanded,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  active: boolean;
+  loading?: boolean;
+  expanded?: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      hitSlop={BUTTON_HIT_SLOP}
+      onPress={onPress}
+      style={({ pressed }) => [
+        layout.buttonPlace,
+        layout.button,
+        { borderColor: active ? colors.accentBase : colors.neutral700 },
+        pressed && { backgroundColor: colors.surface },
+      ]}
+    >
+      {loading ? (
+        <Spinner size={16} color={colors.neutral400} />
+      ) : (
+        <Icon name={icon} size={16} color={active ? colors.accent300 : colors.neutral400} />
+      )}
+    </Pressable>
   );
 }
 
@@ -213,16 +252,20 @@ function LineText({
   words,
   paragraphIndex,
   entries,
+  capturable,
 }: {
   markdown: string;
   inlines: Inline[];
   words: NonNullable<LessonParagraph['words']>;
   paragraphIndex: number;
   entries: ReadonlyMap<string, ReaderGlossaryEntry>;
+  /** Whether a word of it may join «My words». */
+  capturable: boolean;
 }) {
   const { colors } = useTheme();
   const { show, config } = useModal();
-  const capture = useReaderCapture();
+  const reader = useReaderCapture();
+  const capture = capturable ? reader : null;
   const line = useMemo(() => plainText(inlines), [inlines]);
   const segments = useMemo(
     () => lineSegments(markdown, inlines, words),
@@ -295,30 +338,47 @@ function LineText({
   );
 }
 
-/** ▷ is drawn as high as a line of text; the finger gets 44 points all the same. */
-const PLAY_HIT_SLOP = { top: 8, bottom: 8, left: 12, right: 4 };
+const BUTTON_SIZE = 32;
+const BUTTON_GAP = 8;
+/** The finger gets 42 points in height and 40 in width, and never the neighbour's. */
+const BUTTON_HIT_SLOP = { top: 5, bottom: 5, left: 4, right: 4 };
 
 const layout = StyleSheet.create({
   lines: { gap: 10 },
-  line: { flexDirection: 'row' },
-  // Kept empty beside a line without its time, so the lines stand under one another.
-  playColumn: { width: 30 },
-  play: { justifyContent: 'center', alignItems: 'flex-start' },
-  body: { flex: 1 },
+  line: { flexDirection: 'row', alignItems: 'flex-start' },
+  buttons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: BUTTON_GAP,
+    width: BUTTON_SIZE * 2 + BUTTON_GAP,
+    marginLeft: 12,
+  },
+  buttonPlace: { width: BUTTON_SIZE, height: BUTTON_SIZE },
+  button: {
+    borderWidth: 1,
+    borderRadius: radii.plate,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   speaker: { fontWeight: '700' },
   bold: { fontWeight: '700' },
   italic: { fontStyle: 'italic' },
   lessonWord: { textDecorationLine: 'underline' },
-  translation: { alignSelf: 'flex-start', paddingVertical: 2 },
 });
 
-const makeStyles = (colors: ColorScheme, fontSize: number) =>
-  StyleSheet.create({
+const makeStyles = (colors: ColorScheme, fontSize: number) => {
+  const lineHeight = LINE_HEIGHT[fontSize] ?? Math.round(fontSize * 1.65);
+  return StyleSheet.create({
     text: {
+      flex: 1,
       fontSize,
-      lineHeight: LINE_HEIGHT[fontSize] ?? Math.round(fontSize * 1.65),
+      lineHeight,
+      // The first line of words stands level with the middle of the buttons.
+      paddingTop: Math.max(0, (BUTTON_SIZE - lineHeight) / 2),
       color: colors.neutral200,
     },
-    translationWord: { fontSize: 14, lineHeight: 20, color: colors.accent300 },
-    translation: { fontSize: 15, lineHeight: 22, color: colors.neutral400, fontStyle: 'italic' },
+    remark: { fontStyle: 'italic', color: colors.neutral500 },
+    // Upright: italics are the narrator's.
+    translation: { marginTop: 2, fontSize: 15, lineHeight: 22, color: colors.neutral400 },
   });
+};
