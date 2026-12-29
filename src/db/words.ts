@@ -34,6 +34,13 @@ export interface Word {
 }
 
 /**
+ * When the word was last answered on this phone, never first. A platform word's `word_progress`
+ * row stays as imported — the server schedules it — so without this the same words would lead
+ * every sitting and «Cards per session» would never let the rest of a set be seen.
+ */
+const LAST_SHOWN = `(SELECT MAX(sr.answeredAt) FROM ${TABLE.SESSION_RESULTS} sr WHERE sr.wordId = w.id)`;
+
+/**
  * The next word to show in a flashcard session.
  *
  * `excludeIds` is a *set*, not a single id, and that matters since Step 9.5:
@@ -75,7 +82,8 @@ export async function getNextWord(
      ORDER BY
        CASE WHEN wp.wordId IS NULL OR ${SQL.isNew('wp')} THEN 0 ELSE 1 END ASC,
        wp.fsrsDueAt ASC,
-       COALESCE(wp.reviewCount, 0) ASC
+       COALESCE(wp.reviewCount, 0) ASC,
+       ${LAST_SHOWN} ASC
      LIMIT 1;`,
     [deckId, translationLang, deckId, ...excludeIds, now],
   );
@@ -135,7 +143,8 @@ export async function getUpcomingSounds(
      ORDER BY
        CASE WHEN wp.wordId IS NULL OR ${SQL.isNew('wp')} THEN 0 ELSE 1 END ASC,
        wp.fsrsDueAt ASC,
-       COALESCE(wp.reviewCount, 0) ASC
+       COALESCE(wp.reviewCount, 0) ASC,
+       ${LAST_SHOWN} ASC
      LIMIT ?;`,
     [deckId, deckId, ...excludeIds, Date.now(), limit],
   );
