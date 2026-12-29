@@ -1,4 +1,4 @@
-import { FETCH_WAIT_MS, WordPlayer, type WordPlayerDeps } from './wordPlayer';
+import { createPhoneVoice, FETCH_WAIT_MS, WordPlayer, type WordPlayerDeps } from './wordPlayer';
 
 jest.mock('react-native-blob-util', () => ({ fs: { dirs: { DocumentDir: '/docs' } } }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -75,5 +75,27 @@ describe('WordPlayer', () => {
     await said;
     expect(phone.speak).toHaveBeenCalledWith('hus', 'no-NO');
     jest.useRealTimers();
+  });
+});
+
+describe("the phone's voice", () => {
+  it('stays silent when stopped while the engine changes its language', async () => {
+    let ready!: () => void;
+    const engine = {
+      setDefaultLanguage: jest.fn(() => new Promise<void>(r => (ready = r))),
+      speak: jest.fn(),
+      stop: jest.fn(),
+    };
+    const voice = createPhoneVoice(engine);
+    voice.speak('hus', 'no-NO');
+    voice.stop();
+    ready();
+    await new Promise<void>(r => setImmediate(r));
+    expect(engine.speak).not.toHaveBeenCalled();
+
+    voice.speak('bil', 'no-NO');
+    ready();
+    await new Promise<void>(r => setImmediate(r));
+    expect(engine.speak).toHaveBeenCalledWith('bil');
   });
 });

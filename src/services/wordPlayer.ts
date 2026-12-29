@@ -64,20 +64,43 @@ export class WordPlayer {
   }
 }
 
+/** What of the phone's speech engine is used. */
+export interface SpeechEngine {
+  setDefaultLanguage(locale: string): Promise<unknown>;
+  speak(text: string): unknown;
+  stop(): unknown;
+}
+
+/**
+ * The phone's own voice. The engine takes a moment to change its language, and a `stop` in that
+ * moment has to hold: the word would otherwise be said over the next card, or into the learner's
+ * own recording (platform plan 106, К4).
+ */
+export function createPhoneVoice(engine: SpeechEngine): PhoneVoice {
+  let turn = 0;
+  return {
+    speak(text, locale) {
+      const mine = ++turn;
+      engine
+        .setDefaultLanguage(locale)
+        .catch(() => undefined)
+        .finally(() => {
+          if (mine !== turn) return;
+          engine.stop();
+          engine.speak(text);
+        });
+    },
+    stop() {
+      turn++;
+      engine.stop();
+    },
+  };
+}
+
 export const wordPlayer = new WordPlayer({
   resolve: (source, network) => wordAudio.resolve(source, network),
   clips: createClipPlayer(),
-  phone: {
-    speak: (text, locale) => {
-      Tts.setDefaultLanguage(locale)
-        .catch(() => undefined)
-        .finally(() => {
-          Tts.stop();
-          Tts.speak(text);
-        });
-    },
-    stop: () => void Tts.stop(),
-  },
+  phone: createPhoneVoice(Tts),
   isOffline: () => connectivity.getState() === 'offline',
 });
 
