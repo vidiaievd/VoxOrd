@@ -865,6 +865,7 @@ export const uk: Translations = {
     statusSubmitted: 'Здано',
     queuedForSync: 'Надішлеться, коли з’явиться зв’язок',
     statusInProgress: 'У процесі',
+    statusMistakes: 'З помилками · {percent}%',
     statusAvailable: 'Доступно',
     statusLocked: 'Закрито',
     masteryPercent: 'Засвоєно: {percent}%',

@@ -847,6 +847,7 @@ export interface Translations {
     /** Under a row handed in offline: it goes to the server with the network (plan 91, 1.8-85). */
     queuedForSync: string;
     statusInProgress: string;
+    statusMistakes: string;
     statusAvailable: string;
     statusLocked: string;
     masteryPercent: string; // 'Mastery: {percent}%'

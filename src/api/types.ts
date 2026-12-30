@@ -128,7 +128,7 @@ export interface LessonParagraph {
   startMs?: number | null;
   endMs?: number | null;
   /**
-   * `dialogue` only: the lesson's words in the line, by offsets into `target`; the pieces of a
+   * `dialogue` and `text`: the lesson's words in the paragraph, by offsets into `target`; the pieces of a
    * split phrase («ser … ut») name one item. The items are in the glossary.
    */
   words?: { start: number; end: number; vocabularyItemId: string }[];
@@ -393,6 +393,11 @@ export interface UnitContentsItem {
   durationMinutes: number | null;
   xpReward: number | null;
   status: UnitContentsItemStatus;
+  /**
+   * `in_progress` only: the score of work handed in but not passed. Null or absent (an older
+   * learning-service) — the material was begun and not finished.
+   */
+  lastScore?: number | null;
   /** Grammar rules only — mastery %, fetched separately per-item. */
   masteryPercent: number | null;
 }

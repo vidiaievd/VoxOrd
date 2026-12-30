@@ -24,6 +24,14 @@ describe('nextItem', () => {
     expect(nextItem(course, { u0: c })?.item.id).toBe('d');
   });
 
+  it('offers an exercise done with mistakes only when nothing new is left', () => {
+    const course = { units: [unit(0, 'active')] };
+    const tried = { ...item('a', 'in_progress'), lastScore: 60 };
+    const c = contents([[tried, item('b', 'available')]]);
+    expect(nextItem(course, { u0: c })?.item.id).toBe('b');
+    expect(nextItem(course, { u0: contents([[tried, item('b', 'completed')]]) })?.item.id).toBe('a');
+  });
+
   it('never opens a container heading', () => {
     const course = { units: [unit(0, 'active')] };
     const c = contents([[item('box', 'available', 'container'), item('l', 'available', 'lesson')]]);
@@ -60,6 +68,13 @@ describe('nextAfterSet', () => {
   it('never names an exercise of the set itself, even one left open', () => {
     const c = contents([[item('a', 'available'), item('b', 'completed')]]);
     expect(nextAfterSet(c, ['c-a', 'c-b'])).toBeNull();
+  });
+
+  it('names one done with mistakes last of all', () => {
+    const tried = { ...item('x', 'in_progress'), lastScore: 40 };
+    const c = contents([[item('t', 'available', 'lesson'), item('a', 'completed'), tried]]);
+    expect(nextAfterSet(c, ['c-a'])?.id).toBe('t');
+    expect(nextAfterSet(contents([[item('a', 'completed'), tried]]), ['c-a'])?.id).toBe('x');
   });
 
   it('falls back to an open material before the set', () => {

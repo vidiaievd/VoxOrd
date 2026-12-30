@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { lightColors } from '../../theme/colors';
 import { ParagraphView } from './ParagraphView';
@@ -75,5 +75,38 @@ describe('ParagraphView translation (platform plan 107, П4)', () => {
     expect(shown()).toContain('Мене звати Анна.');
     act(() => toggle().props.onPress());
     expect(shown()).not.toContain('Мене звати Анна.');
+  });
+});
+
+describe('ParagraphView words placed by the server (platform plan 903)', () => {
+  it('underlines every piece of an inflected phrase, not only stored forms', () => {
+    const target = 'På jobben hadde alle det travelt.';
+    const entry = { id: 'w1', word: 'ha det travelt', translation: 'спешить' };
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      r = ReactTestRenderer.create(
+        <ParagraphView
+          paragraph={
+            {
+              target,
+              translation: null,
+              words: ['hadde', 'det travelt'].map(text => ({
+                start: target.indexOf(text),
+                end: target.indexOf(text) + text.length,
+                vocabularyItemId: 'w1',
+              })),
+            } as never
+          }
+          paragraphIndex={0}
+          glossaryIndex={new Map([['ha det travelt', entry as never]])}
+          textStyle={{ fontSize: 17, tone: 'plain' }}
+        />,
+      );
+    });
+    const underlined = r.root
+      .findAllByType(Text)
+      .filter(node => StyleSheet.flatten(node.props.style)?.textDecorationLine === 'underline')
+      .map(node => node.props.children);
+    expect(underlined).toEqual(['hadde', 'det travelt']);
   });
 });

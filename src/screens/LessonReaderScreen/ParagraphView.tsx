@@ -20,6 +20,7 @@ import {
 import { useTranslation } from '../../i18n';
 import { readerBlocks, type Inline, type ReaderBlock } from '../../lib/text/readerBlocks';
 import { inlineOffsets, inlinesText } from '../../lib/prosody/blockOffsets';
+import { LineText } from './LineText';
 import { ProsodyText } from '../../components/prosody/ProsodyText';
 import type { TextProsody } from '../../api/prosody';
 import type { ProsodyLens } from '../../store/settingsStore';
@@ -104,6 +105,18 @@ export function ParagraphView({
     [prosody, paragraph.target, blocks],
   );
 
+  // Words the server places itself («hadde … det travelt») are drawn where it says; a glossary
+  // word is otherwise found by its stored form, which an inflected one is not.
+  const [only] = blocks;
+  const marked =
+    paragraph.words?.length && blocks.length === 1 && only?.kind === 'text'
+      ? { inlines: only.inlines, words: paragraph.words }
+      : null;
+  const entries = useMemo(
+    () => new Map([...glossaryIndex.values()].map(entry => [entry.id, entry])),
+    [glossaryIndex],
+  );
+
   // A paragraph that held only media the reader plays elsewhere — the narration's token.
   if (blocks.length === 0) return null;
 
@@ -118,9 +131,22 @@ export function ParagraphView({
           textStyle.tone === 'current' && styles.paragraphCurrent,
         ]}
       >
-        {blocks.map((block, i) => (
-          <BlockView key={i} block={block} glossaryIndex={glossaryIndex} />
-        ))}
+        {marked ? (
+          <DrawnRun inlines={marked.inlines} textStyle={styles.target} wrapStyle={styles.gap}>
+            <Text style={[styles.target, styles.gap]}>
+              <LineText
+                markdown={paragraph.target}
+                inlines={marked.inlines}
+                words={marked.words}
+                paragraphIndex={paragraphIndex}
+                entries={entries}
+                capturable
+              />
+            </Text>
+          </DrawnRun>
+        ) : (
+          blocks.map((block, i) => <BlockView key={i} block={block} glossaryIndex={glossaryIndex} />)
+        )}
 
         {paragraph.translation && (
           <>

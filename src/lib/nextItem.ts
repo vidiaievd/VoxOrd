@@ -17,12 +17,22 @@ export function itemsInOrder(contents: UnitContentsResult): UnitContentsItem[] {
 /** A container is a heading the learner cannot open; everything else opens on its own. */
 const opensOnItsOwn = (i: UnitContentsItem) => i.contentType !== 'container';
 
-/** In one unit: the material already begun, else the first open one. Handed-in work waits. */
+/** Done to the end, but below the pass mark: open to another try, not half-way through. */
+export const hasMistakes = (i: UnitContentsItem) =>
+  i.status === 'in_progress' && typeof i.lastScore === 'number';
+
+const isBegun = (i: UnitContentsItem) => i.status === 'in_progress' && !hasMistakes(i);
+
+/**
+ * In one unit: the material already begun, else the first open one; an exercise done with
+ * mistakes is offered again only once nothing new is left. Handed-in work waits.
+ */
 export function nextInUnit(contents: UnitContentsResult): UnitContentsItem | null {
   const items = itemsInOrder(contents).filter(opensOnItsOwn);
   return (
-    items.find((i) => i.status === 'in_progress') ??
+    items.find(isBegun) ??
     items.find((i) => i.status === 'available') ??
+    items.find(hasMistakes) ??
     null
   );
 }
@@ -91,7 +101,8 @@ export function exercisesInARow(
 /**
  * The material «Next» opens after a set of exercises (Courses spec §8.6): the first open one
  * after the set's last exercise in the unit's order, else the first open one left anywhere in
- * the unit. The set's own exercises never count — a wrong one is reopened from its own row.
+ * the unit, else one done with mistakes. The set's own exercises never count — a wrong one is
+ * reopened from its own row.
  */
 export function nextAfterSet(
   contents: UnitContentsResult,
@@ -100,11 +111,10 @@ export function nextAfterSet(
   const items = itemsInOrder(contents).filter(opensOnItsOwn);
   const inSet = (i: UnitContentsItem) =>
     i.contentType === 'exercise' && exerciseIds.includes(i.contentId);
-  const open = (i: UnitContentsItem) =>
-    !inSet(i) && (i.status === 'in_progress' || i.status === 'available');
+  const open = (i: UnitContentsItem) => !inSet(i) && (isBegun(i) || i.status === 'available');
   let last = -1;
   items.forEach((i, at) => {
     if (inSet(i)) last = at;
   });
-  return items.slice(last + 1).find(open) ?? items.find(open) ?? null;
+  return items.slice(last + 1).find(open) ?? items.find(open) ?? items.find((i) => !inSet(i) && hasMistakes(i)) ?? null;
 }

@@ -857,6 +857,7 @@ export const en: Translations = {
     statusSubmitted: 'Submitted',
     queuedForSync: 'Will be sent once you are online',
     statusInProgress: 'In progress',
+    statusMistakes: 'Mistakes · {percent}%',
     statusAvailable: 'Available',
     statusLocked: 'Locked',
     masteryPercent: 'Mastery: {percent}%',

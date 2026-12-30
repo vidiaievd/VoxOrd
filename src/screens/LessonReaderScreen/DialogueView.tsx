@@ -1,19 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { useModal } from '../../providers/ModalProvider';
 import { useTranslation } from '../../i18n';
 import type { ReaderGlossaryEntry } from '../../api/lessons';
-import type { WordCaptureSource } from '../../api/personalVocabulary';
 import type { LessonParagraph } from '../../api/types';
 import type { ColorScheme } from '../../theme/colors';
 import { Icon, Spinner, type IconName } from '../../components/ui';
 import { radii } from '../../theme/spacing';
 import { isTimed, type DialoguePlayer } from '../../hooks/useDialoguePlayer';
-import { lineSegments } from '../../lib/text/dialogueLine';
-import { plainText, readerBlocks, type Inline, type ReaderBlock } from '../../lib/text/readerBlocks';
-import { sentenceAt, wordRuns } from '../../lib/text/wordRuns';
-import { useReaderCapture } from './captureContext';
+import { plainText, readerBlocks, type ReaderBlock } from '../../lib/text/readerBlocks';
+import { LineText } from './LineText';
 import { LINE_HEIGHT, ParagraphView, speakerTone } from './ParagraphView';
 import { WaveDivider } from './WaveDivider';
 
@@ -242,102 +238,6 @@ function LineButton({
   );
 }
 
-/**
- * The words of a line. A lesson word opens its card — either piece of a split phrase the same
- * one; any other word offers «Add to my words», as in a text (plan 75).
- */
-function LineText({
-  markdown,
-  inlines,
-  words,
-  paragraphIndex,
-  entries,
-  capturable,
-}: {
-  markdown: string;
-  inlines: Inline[];
-  words: NonNullable<LessonParagraph['words']>;
-  paragraphIndex: number;
-  entries: ReadonlyMap<string, ReaderGlossaryEntry>;
-  /** Whether a word of it may join «My words». */
-  capturable: boolean;
-}) {
-  const { colors } = useTheme();
-  const { show, config } = useModal();
-  const reader = useReaderCapture();
-  const capture = capturable ? reader : null;
-  const line = useMemo(() => plainText(inlines), [inlines]);
-  const segments = useMemo(
-    () => lineSegments(markdown, inlines, words),
-    [markdown, inlines, words],
-  );
-
-  const sourceAt = (offset: number): WordCaptureSource | null =>
-    capture
-      ? {
-          targetLanguage: capture.targetLanguage,
-          sourceVariantId: capture.variantId,
-          sourceParagraph: paragraphIndex,
-          contextSentence: sentenceAt(line, offset) || null,
-        }
-      : null;
-
-  return (
-    <>
-      {segments.map(segment => {
-        const emphasis = [segment.bold && layout.bold, segment.italic && layout.italic];
-        const entry = segment.itemId === null ? undefined : entries.get(segment.itemId);
-        if (entry) {
-          const source = sourceAt(segment.start);
-          const selected = config?.type === 'glossary' && config.entry === entry;
-          return (
-            <Text
-              key={segment.start}
-              style={[
-                emphasis,
-                selected
-                  ? { backgroundColor: colors.accent800, color: colors.accent100 }
-                  : layout.lessonWord,
-              ]}
-              onPress={() =>
-                show({
-                  type: 'glossary',
-                  entry,
-                  // The item's own form: a piece of a phrase («ser») is another word.
-                  ...(source ? { capture: { surfaceForm: entry.word, source } } : {}),
-                })
-              }
-            >
-              {segment.text}
-            </Text>
-          );
-        }
-        return (
-          <Text key={segment.start} style={emphasis}>
-            {capture
-              ? wordRuns(segment.text).map(run =>
-                  run.isWord ? (
-                    <Text
-                      key={run.start}
-                      onPress={() => {
-                        const source = sourceAt(segment.start + run.start);
-                        if (source) show({ type: 'addWord', surfaceForm: run.text, source });
-                      }}
-                    >
-                      {run.text}
-                    </Text>
-                  ) : (
-                    run.text
-                  ),
-                )
-              : segment.text}
-          </Text>
-        );
-      })}
-    </>
-  );
-}
-
 const BUTTON_SIZE = 32;
 const BUTTON_GAP = 8;
 /** The finger gets 42 points in height and 40 in width, and never the neighbour's. */
@@ -361,9 +261,6 @@ const layout = StyleSheet.create({
     justifyContent: 'center',
   },
   speaker: { fontWeight: '700' },
-  bold: { fontWeight: '700' },
-  italic: { fontStyle: 'italic' },
-  lessonWord: { textDecorationLine: 'underline' },
 });
 
 const makeStyles = (colors: ColorScheme, fontSize: number) => {

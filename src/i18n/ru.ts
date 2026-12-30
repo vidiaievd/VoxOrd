@@ -865,6 +865,7 @@ export const ru: Translations = {
     statusSubmitted: 'Сдано',
     queuedForSync: 'Уйдёт, когда появится связь',
     statusInProgress: 'В процессе',
+    statusMistakes: 'С ошибками · {percent}%',
     statusAvailable: 'Доступно',
     statusLocked: 'Закрыто',
     masteryPercent: 'Освоено: {percent}%',
