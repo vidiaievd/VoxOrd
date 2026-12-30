@@ -1404,9 +1404,10 @@
    {
     "status": 200,
     "body": {
-     "attemptId": "45e99e0a-df94-4539-87d9-886ad16adefe",
+     "attemptId": "8e4f9a2c-798f-48df-aad3-483fb7a4a395",
      "correct": false,
      "score": 71,
+     "passed": true,
      "requiresReview": false,
      "feedback": {
       "summary": "Следите за формой слова: некоторые пропуски требуют множественного числа."
@@ -1418,49 +1419,56 @@
        {
         "gapKey": "s1#8",
         "correct": false,
+        "filled": true,
         "explanation": "«Erfaring» — опыт, его не читают в интернете."
        },
        {
         "gapKey": "s2#5",
         "correct": true,
+        "filled": true,
         "explanation": "Selvstendig — самостоятельный; фирме нужен электрик, который может вести проекты сам."
        },
        {
         "gapKey": "s2#7",
         "correct": true,
+        "filled": true,
         "explanation": "Nøyaktig — аккуратный, точный: второе требуемое качество."
        },
        {
         "gapKey": "s3#7",
         "correct": true,
+        "filled": true,
         "explanation": "Fagbrev — свидетельство о профессиональной квалификации: «ha fagbrev som elektriker»."
        },
        {
         "gapKey": "s3#14",
         "correct": false,
+        "filled": true,
         "explanation": "После «minst tre års» стоит слово «опыт»."
        },
        {
         "gapKey": "s4#3",
         "correct": true,
+        "filled": true,
         "explanation": "Skrivefeil — опечатки и ошибки в написанном тексте."
        },
        {
         "gapKey": "s4#8",
         "correct": true,
+        "filled": true,
         "explanation": "Å rette — исправлять; в презенсе retter."
        }
       ]
-     },
-     "passed": true
+     }
     }
    },
    {
     "status": 200,
     "body": {
-     "attemptId": "45e99e0a-df94-4539-87d9-886ad16adefe",
+     "attemptId": "8e4f9a2c-798f-48df-aad3-483fb7a4a395",
      "correct": true,
      "score": 100,
+     "passed": true,
      "requiresReview": false,
      "feedback": {
       "summary": "Correct!"
@@ -1472,47 +1480,53 @@
        {
         "gapKey": "s1#8",
         "correct": true,
+        "filled": true,
         "explanation": "Stillingsannonser — объявления о вакансиях; их читают на сайтах."
        },
        {
         "gapKey": "s2#5",
         "correct": true,
+        "filled": true,
         "explanation": "Selvstendig — самостоятельный; фирме нужен электрик, который может вести проекты сам."
        },
        {
         "gapKey": "s2#7",
         "correct": true,
+        "filled": true,
         "explanation": "Nøyaktig — аккуратный, точный: второе требуемое качество."
        },
        {
         "gapKey": "s3#7",
         "correct": true,
+        "filled": true,
         "explanation": "Fagbrev — свидетельство о профессиональной квалификации: «ha fagbrev som elektriker»."
        },
        {
         "gapKey": "s3#14",
         "correct": true,
+        "filled": true,
         "explanation": "«Tre års erfaring» — три года опыта работы."
        },
        {
         "gapKey": "s4#3",
         "correct": true,
+        "filled": true,
         "explanation": "Skrivefeil — опечатки и ошибки в написанном тексте."
        },
        {
         "gapKey": "s4#8",
         "correct": true,
+        "filled": true,
         "explanation": "Å rette — исправлять; в презенсе retter."
        }
       ]
-     },
-     "passed": true
+     }
     }
    },
    {
     "status": 200,
     "body": {
-     "attemptId": "45e99e0a-df94-4539-87d9-886ad16adefe",
+     "attemptId": "8e4f9a2c-798f-48df-aad3-483fb7a4a395",
      "templateCode": "word_bank_gap_fill",
      "answers": [
       {
@@ -2032,9 +2046,10 @@
    {
     "status": 200,
     "body": {
-     "attemptId": "46704462-d036-4161-88c4-dbfcffc1b114",
+     "attemptId": "62194b55-b8a2-434a-b683-c5b46f15bc81",
      "correct": false,
      "score": 71,
+     "passed": true,
      "requiresReview": false,
      "feedback": {
       "summary": "Следите за формой слова: некоторые пропуски требуют множественного числа."
@@ -2046,47 +2061,53 @@
        {
         "gapKey": "s1#8",
         "correct": false,
+        "filled": true,
         "explanation": "«Erfaring» — опыт, его не читают в интернете."
        },
        {
         "gapKey": "s2#5",
         "correct": true,
+        "filled": true,
         "explanation": "Selvstendig — самостоятельный; фирме нужен электрик, который может вести проекты сам."
        },
        {
         "gapKey": "s2#7",
         "correct": true,
+        "filled": true,
         "explanation": "Nøyaktig — аккуратный, точный: второе требуемое качество."
        },
        {
         "gapKey": "s3#7",
         "correct": true,
+        "filled": true,
         "explanation": "Fagbrev — свидетельство о профессиональной квалификации: «ha fagbrev som elektriker»."
        },
        {
         "gapKey": "s3#14",
         "correct": false,
+        "filled": true,
         "explanation": "После «minst tre års» стоит слово «опыт»."
        },
        {
         "gapKey": "s4#3",
         "correct": true,
+        "filled": true,
         "explanation": "Skrivefeil — опечатки и ошибки в написанном тексте."
        },
        {
         "gapKey": "s4#8",
         "correct": true,
+        "filled": true,
         "explanation": "Å rette — исправлять; в презенсе retter."
        }
       ]
-     },
-     "passed": true
+     }
     }
    },
    {
     "status": 200,
     "body": {
-     "attemptId": "46704462-d036-4161-88c4-dbfcffc1b114",
+     "attemptId": "62194b55-b8a2-434a-b683-c5b46f15bc81",
      "templateCode": "word_bank_gap_fill",
      "answers": [
       {
@@ -12405,5 +12426,555 @@
     }
    ]
   }
+ },
+ {
+  "name": "gapfill checked with gaps left empty",
+  "templateCode": "word_bank_gap_fill",
+  "key": {
+   "templateCode": "word_bank_gap_fill",
+   "content": {
+    "settings": {
+     "input": "bank",
+     "shuffle": true,
+     "allowReuse": false,
+     "caseSensitive": false,
+     "showBankCount": true
+    },
+    "sentences": [
+     {
+      "id": "s1",
+      "gaps": [
+       8
+      ],
+      "text": "En kveld sitter Bartek foran datamaskinen og leser stillingsannonser på nettet."
+     },
+     {
+      "id": "s2",
+      "gaps": [
+       5,
+       7
+      ],
+      "text": "Nordby Elektro AS trenger en selvstendig og nøyaktig elektriker som kan lede mindre prosjekter."
+     },
+     {
+      "id": "s3",
+      "gaps": [
+       7,
+       14
+      ],
+      "text": "For å få stillingen må du ha fagbrev som elektriker og minst tre års erfaring."
+     },
+     {
+      "id": "s4",
+      "gaps": [
+       3,
+       8
+      ],
+      "text": "Anne finner noen skrivefeil i søknaden, og Bartek retter dem før han sender den."
+     }
+    ],
+    "distractors": [
+     "arbeidsmiljø",
+     "førerkort"
+    ]
+   },
+   "expectedAnswers": {
+    "feedback": {
+     "s1#8": {
+      "why": "Stillingsannonser — объявления о вакансиях; их читают на сайтах.",
+      "pairs": {
+       "erfaring": {
+        "text": "«Erfaring» — опыт, его не читают в интернете.",
+        "origin": "author"
+       }
+      },
+      "fallback": "Bartek читает в интернете именно объявления о работе — нужно существительное во множественном числе."
+     },
+     "s2#5": {
+      "why": "Selvstendig — самостоятельный; фирме нужен электрик, который может вести проекты сам.",
+      "pairs": {
+       "førerkort": {
+        "text": "«Førerkort» — существительное, а после «en» здесь идут два прилагательных.",
+        "origin": "author"
+       }
+      },
+      "fallback": "Здесь описывают качество работника: умение работать самостоятельно."
+     },
+     "s2#7": {
+      "why": "Nøyaktig — аккуратный, точный: второе требуемое качество.",
+      "pairs": {},
+      "fallback": "Второе прилагательное в паре описывает точность в работе."
+     },
+     "s3#7": {
+      "why": "Fagbrev — свидетельство о профессиональной квалификации: «ha fagbrev som elektriker».",
+      "pairs": {
+       "førerkort": {
+        "text": "Førerkort — водительские права; для этой вакансии нужен профессиональный документ.",
+        "origin": "author"
+       }
+      },
+      "fallback": "Чтобы получить эту должность, нужен документ о профессии."
+     },
+     "s4#3": {
+      "why": "Skrivefeil — опечатки и ошибки в написанном тексте.",
+      "pairs": {
+       "erfaring": {
+        "text": "«Erfaring» не находят в заявлении; речь об ошибках в тексте.",
+        "origin": "author"
+       }
+      },
+      "fallback": "Anne находит в тексте ошибки — нужно существительное во множественном числе."
+     },
+     "s4#8": {
+      "why": "Å rette — исправлять; в презенсе retter.",
+      "pairs": {
+       "skrivefeil": {
+        "text": "«Skrivefeil» уже стоит в первой части предложения; здесь нужно действие.",
+        "origin": "author"
+       }
+      },
+      "fallback": "Здесь нужен глагол: что Bartek делает с ошибками перед отправкой."
+     },
+     "s3#14": {
+      "why": "«Tre års erfaring» — три года опыта работы.",
+      "pairs": {},
+      "fallback": "После «minst tre års» стоит слово «опыт»."
+     }
+    }
+   },
+   "answerCheckSettings": null,
+   "instructions": [
+    {
+     "id": "a04c0520-9741-59fd-b105-2c902e0c14ff",
+     "exerciseId": "d21ea8ea-3693-57bf-82ff-709667fc48df",
+     "instructionLanguage": "ru",
+     "instructionText": "Заполните пропуски словами из банка (текст 1A — Bartek søker ny jobb). Два слова лишние.",
+     "hintText": "Следите за формой слова: некоторые пропуски требуют множественного числа.",
+     "textOverrides": null,
+     "createdAt": "2026-08-01T19:35:34.771Z",
+     "updatedAt": "2026-09-02T16:11:35.518Z"
+    }
+   ]
+  },
+  "projection": {
+   "sentences": [
+    {
+     "id": "s1",
+     "tokens": [
+      {
+       "kind": "text",
+       "text": "En"
+      },
+      {
+       "kind": "text",
+       "text": "kveld"
+      },
+      {
+       "kind": "text",
+       "text": "sitter"
+      },
+      {
+       "kind": "text",
+       "text": "Bartek"
+      },
+      {
+       "kind": "text",
+       "text": "foran"
+      },
+      {
+       "kind": "text",
+       "text": "datamaskinen"
+      },
+      {
+       "kind": "text",
+       "text": "og"
+      },
+      {
+       "kind": "text",
+       "text": "leser"
+      },
+      {
+       "kind": "gap",
+       "gapKey": "s1#8",
+       "label": "G1",
+       "before": "",
+       "after": ""
+      },
+      {
+       "kind": "text",
+       "text": "på"
+      },
+      {
+       "kind": "text",
+       "text": "nettet."
+      }
+     ]
+    },
+    {
+     "id": "s2",
+     "tokens": [
+      {
+       "kind": "text",
+       "text": "Nordby"
+      },
+      {
+       "kind": "text",
+       "text": "Elektro"
+      },
+      {
+       "kind": "text",
+       "text": "AS"
+      },
+      {
+       "kind": "text",
+       "text": "trenger"
+      },
+      {
+       "kind": "text",
+       "text": "en"
+      },
+      {
+       "kind": "gap",
+       "gapKey": "s2#5",
+       "label": "G2",
+       "before": "",
+       "after": ""
+      },
+      {
+       "kind": "text",
+       "text": "og"
+      },
+      {
+       "kind": "gap",
+       "gapKey": "s2#7",
+       "label": "G3",
+       "before": "",
+       "after": ""
+      },
+      {
+       "kind": "text",
+       "text": "elektriker"
+      },
+      {
+       "kind": "text",
+       "text": "som"
+      },
+      {
+       "kind": "text",
+       "text": "kan"
+      },
+      {
+       "kind": "text",
+       "text": "lede"
+      },
+      {
+       "kind": "text",
+       "text": "mindre"
+      },
+      {
+       "kind": "text",
+       "text": "prosjekter."
+      }
+     ]
+    },
+    {
+     "id": "s3",
+     "tokens": [
+      {
+       "kind": "text",
+       "text": "For"
+      },
+      {
+       "kind": "text",
+       "text": "å"
+      },
+      {
+       "kind": "text",
+       "text": "få"
+      },
+      {
+       "kind": "text",
+       "text": "stillingen"
+      },
+      {
+       "kind": "text",
+       "text": "må"
+      },
+      {
+       "kind": "text",
+       "text": "du"
+      },
+      {
+       "kind": "text",
+       "text": "ha"
+      },
+      {
+       "kind": "gap",
+       "gapKey": "s3#7",
+       "label": "G4",
+       "before": "",
+       "after": ""
+      },
+      {
+       "kind": "text",
+       "text": "som"
+      },
+      {
+       "kind": "text",
+       "text": "elektriker"
+      },
+      {
+       "kind": "text",
+       "text": "og"
+      },
+      {
+       "kind": "text",
+       "text": "minst"
+      },
+      {
+       "kind": "text",
+       "text": "tre"
+      },
+      {
+       "kind": "text",
+       "text": "års"
+      },
+      {
+       "kind": "gap",
+       "gapKey": "s3#14",
+       "label": "G5",
+       "before": "",
+       "after": "."
+      }
+     ]
+    },
+    {
+     "id": "s4",
+     "tokens": [
+      {
+       "kind": "text",
+       "text": "Anne"
+      },
+      {
+       "kind": "text",
+       "text": "finner"
+      },
+      {
+       "kind": "text",
+       "text": "noen"
+      },
+      {
+       "kind": "gap",
+       "gapKey": "s4#3",
+       "label": "G6",
+       "before": "",
+       "after": ""
+      },
+      {
+       "kind": "text",
+       "text": "i"
+      },
+      {
+       "kind": "text",
+       "text": "søknaden,"
+      },
+      {
+       "kind": "text",
+       "text": "og"
+      },
+      {
+       "kind": "text",
+       "text": "Bartek"
+      },
+      {
+       "kind": "gap",
+       "gapKey": "s4#8",
+       "label": "G7",
+       "before": "",
+       "after": ""
+      },
+      {
+       "kind": "text",
+       "text": "dem"
+      },
+      {
+       "kind": "text",
+       "text": "før"
+      },
+      {
+       "kind": "text",
+       "text": "han"
+      },
+      {
+       "kind": "text",
+       "text": "sender"
+      },
+      {
+       "kind": "text",
+       "text": "den."
+      }
+     ]
+    }
+   ],
+   "bank": [
+    "nøyaktig",
+    "skrivefeil",
+    "førerkort",
+    "fagbrev",
+    "erfaring",
+    "stillingsannonser",
+    "selvstendig",
+    "arbeidsmiljø",
+    "retter"
+   ],
+   "settings": {
+    "allowReuse": false,
+    "showBankCount": true,
+    "input": "bank"
+   }
+  },
+  "ops": [
+   {
+    "op": "submit",
+    "body": {
+     "submittedAnswer": {
+      "placements": [
+       {
+        "gapKey": "s1#8",
+        "word": "erfaring"
+       },
+       {
+        "gapKey": "s2#5",
+        "word": "selvstendig"
+       },
+       {
+        "gapKey": "s2#7",
+        "word": "nøyaktig"
+       }
+      ]
+     },
+     "timeSpentSeconds": 5,
+     "locale": "ru"
+    }
+   },
+   {
+    "op": "reveal"
+   }
+  ],
+  "responses": [
+   {
+    "status": 200,
+    "body": {
+     "attemptId": "66e39edb-d6b8-4602-845b-7cf7f9228ef9",
+     "correct": false,
+     "score": 29,
+     "passed": false,
+     "requiresReview": false,
+     "feedback": {
+      "summary": "Следите за формой слова: некоторые пропуски требуют множественного числа."
+     },
+     "details": {
+      "totalGaps": 7,
+      "correctGaps": 2,
+      "gaps": [
+       {
+        "gapKey": "s1#8",
+        "correct": false,
+        "filled": true,
+        "explanation": "«Erfaring» — опыт, его не читают в интернете."
+       },
+       {
+        "gapKey": "s2#5",
+        "correct": true,
+        "filled": true,
+        "explanation": "Selvstendig — самостоятельный; фирме нужен электрик, который может вести проекты сам."
+       },
+       {
+        "gapKey": "s2#7",
+        "correct": true,
+        "filled": true,
+        "explanation": "Nøyaktig — аккуратный, точный: второе требуемое качество."
+       },
+       {
+        "gapKey": "s3#7",
+        "correct": false,
+        "filled": false,
+        "explanation": "Чтобы получить эту должность, нужен документ о профессии."
+       },
+       {
+        "gapKey": "s3#14",
+        "correct": false,
+        "filled": false,
+        "explanation": "После «minst tre års» стоит слово «опыт»."
+       },
+       {
+        "gapKey": "s4#3",
+        "correct": false,
+        "filled": false,
+        "explanation": "Anne находит в тексте ошибки — нужно существительное во множественном числе."
+       },
+       {
+        "gapKey": "s4#8",
+        "correct": false,
+        "filled": false,
+        "explanation": "Здесь нужен глагол: что Bartek делает с ошибками перед отправкой."
+       }
+      ]
+     }
+    }
+   },
+   {
+    "status": 200,
+    "body": {
+     "attemptId": "66e39edb-d6b8-4602-845b-7cf7f9228ef9",
+     "templateCode": "word_bank_gap_fill",
+     "answers": [
+      {
+       "gapKey": "s1#8",
+       "label": "G1",
+       "word": "stillingsannonser",
+       "why": "Stillingsannonser — объявления о вакансиях; их читают на сайтах."
+      },
+      {
+       "gapKey": "s2#5",
+       "label": "G2",
+       "word": "selvstendig",
+       "why": "Selvstendig — самостоятельный; фирме нужен электрик, который может вести проекты сам."
+      },
+      {
+       "gapKey": "s2#7",
+       "label": "G3",
+       "word": "nøyaktig",
+       "why": "Nøyaktig — аккуратный, точный: второе требуемое качество."
+      },
+      {
+       "gapKey": "s3#7",
+       "label": "G4",
+       "word": "fagbrev",
+       "why": "Fagbrev — свидетельство о профессиональной квалификации: «ha fagbrev som elektriker»."
+      },
+      {
+       "gapKey": "s3#14",
+       "label": "G5",
+       "word": "erfaring",
+       "why": "«Tre års erfaring» — три года опыта работы."
+      },
+      {
+       "gapKey": "s4#3",
+       "label": "G6",
+       "word": "skrivefeil",
+       "why": "Skrivefeil — опечатки и ошибки в написанном тексте."
+      },
+      {
+       "gapKey": "s4#8",
+       "label": "G7",
+       "word": "retter",
+       "why": "Å rette — исправлять; в презенсе retter."
+      }
+     ],
+     "attemptClosed": true
+    }
+   }
+  ]
  }
 ]

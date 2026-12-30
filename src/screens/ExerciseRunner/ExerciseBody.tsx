@@ -136,6 +136,11 @@ export interface ExerciseBodyProps {
    */
   openAttempt: () => Promise<string>;
   /**
+   * Send the next check onto an attempt already checked on an earlier visit, or let go of it with
+   * `null` — `word_bank_gap_fill` putting the last board back (platform plan 903).
+   */
+  adoptAttempt?: (attemptId: string | null) => void;
+  /**
    * What the start of that attempt answered as the exercise's content — `read_aloud` reads from
    * it the prompts carried from the try before, which the plain display does not know.
    */

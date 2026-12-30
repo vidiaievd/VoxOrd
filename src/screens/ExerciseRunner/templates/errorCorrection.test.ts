@@ -9,6 +9,11 @@ import {
   rewriteWord,
   wordState,
   words,
+  correctedWords,
+  ecDraft,
+  editedSentence,
+  isAccepted,
+  readEcDraft,
 } from './errorCorrection';
 
 // The display document of a seeded exercise, verbatim.
@@ -108,5 +113,40 @@ describe('answer', () => {
     expect(ecCanSubmit(items, { 's-0': one })).toBe(false);
     expect(ecCanSubmit(items, { 's-0': one, 's-2': one })).toBe(true);
     expect(ecCanSubmit([], {})).toBe(false);
+  });
+});
+
+describe('the answer written into the sentence (platform plan 903)', () => {
+  const line = (wrong: string, right: string) =>
+    correctedWords(wrong, right).map((w) => (w.kind === 'same' ? w.text : `${w.kind === 'gone' ? '-' : '+'}${w.text}`));
+
+  it('strikes the words out of place and puts the right ones in', () => {
+    expect(line('Jeg tror at er du utslitt.', 'Jeg tror at du er utslitt.').filter((w) => /^[+-]/.test(w))).toHaveLength(2);
+    expect(line('Sara er lei av mamma jobber.', 'Sara er lei av at mamma jobber.')).toEqual([
+      'Sara', 'er', 'lei', 'av', '+at', 'mamma', 'jobber.',
+    ]);
+    expect(line('Han er er glad.', 'Han er glad.')).toEqual(['Han', 'er', '-er', 'glad.']);
+  });
+
+  it('knows the learner\'s own sentence among the accepted ones, case and punctuation aside', () => {
+    const item = { id: 's', wrong: 'Jeg tror at er du utslitt.', words: ['Jeg', 'tror', 'at', 'er', 'du', 'utslitt.'] };
+    const edits = { marked: { 3: true, 4: true }, fix: { 3: 'du', 4: 'er' }, ins: {} };
+    expect(editedSentence(item, edits)).toBe('Jeg tror at du er utslitt.');
+    expect(editedSentence(item, { marked: { 2: true }, fix: { 2: '' }, ins: { 6: 'nå' } })).toBe('Jeg tror er du utslitt. nå');
+    expect(isAccepted('jeg tror at du er utslitt', ['Jeg tror du er utslitt.', 'Jeg tror at du er utslitt.'])).toBe(true);
+    expect(isAccepted(item.wrong, ['Jeg tror at du er utslitt.'])).toBe(false);
+  });
+
+  it('keeps the corrections and puts them back only where they fit', () => {
+    const items = [
+      { id: 'a', wrong: 'Han er glad.', words: ['Han', 'er', 'glad.'] },
+      { id: 'b', wrong: 'Hun går.', words: ['Hun', 'går.'] },
+    ];
+    const value = { a: { marked: { 1: true }, fix: { 1: 'var' }, ins: { 3: 'nå' } } };
+    const kept = JSON.parse(JSON.stringify(ecDraft(items, value)));
+    expect(readEcDraft(kept, items)).toEqual(value);
+    expect(readEcDraft(kept, [{ ...items[0], wrong: 'Han er lei.' }])).toBeNull();
+    expect(readEcDraft({ value: { a: { fix: { 9: 'x' }, ins: {} } } }, items)).toBeNull();
+    expect(readEcDraft(null, items)).toBeNull();
   });
 });

@@ -44,6 +44,8 @@ export interface WorkOutcomeProps {
    * (the passage is its own example and is on the screen).
    */
   showKey?: boolean;
+  /** The answer is written into the work above (`error_correction`): not repeated, but it is there. */
+  keyInPlace?: boolean;
   /**
    * A monologue or a dialogue (plan 104): what the screen knows of its prompts, so the review is
    * drawn prompt by prompt. Absent for every text work and for a passage read aloud.
@@ -66,7 +68,7 @@ export interface WorkOutcomeProps {
  * chosen for them, and the buttons work while the model still reads or when its review never
  * comes. Work handed in offline gets its review once the hand-in reaches the server.
  */
-export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true, speech }: WorkOutcomeProps) {
+export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true, keyInPlace = false, speech }: WorkOutcomeProps) {
   const [read, setRead] = useState<AttemptKey | null>(null);
   const [rating, setRating] = useState<SelfRating | null>(null);
 
@@ -120,7 +122,7 @@ export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true, s
   }, [cards, redoShown, onShown]);
 
   if (read === null) return null;
-  const keyShown = showKey && read.key !== null;
+  const keyShown = showKey && !keyInPlace && read.key !== null;
   if (!keyShown && !selfRated) return null;
   const advisory = review;
   const rated = rating !== null;
@@ -162,7 +164,7 @@ export function WorkOutcome({ exerciseId, attemptId, revision, showKey = true, s
           exerciseId={exerciseId}
           attemptId={attemptId}
           rating={rating}
-          hasKey={keyShown}
+          hasKey={keyShown || keyInPlace}
           suggested={suggested}
           bringsRules={advisory?.remarks.some(r => !r.disputed) === true}
           onRated={setRating}

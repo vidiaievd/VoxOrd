@@ -1585,16 +1585,19 @@ export interface Translations {
       startOver: string;
       remaining: string; // '{count}'
       check: string;
-      checkAgain: string; // '{n}'
-      fillEveryGap: string;
       checkFailed: string;
       revealFailed: string;
       showAnswers: string;
       wrong: string;
-      answer: string; // '{word}'
       emptyGap: string; // '{label}'
+      showHint: string;
+      hideHint: string;
+      showWhy: string;
+      summary: string; // '{correct}', '{total}'
     };
     errorCorrection: {
+      yours: string; // '{text}'
+      askAi: string;
       selfCheck: {
         button: string;
         spent: string;

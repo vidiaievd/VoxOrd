@@ -129,8 +129,20 @@ export function buildGapFillAnswer(
   };
 }
 
-export function gapFillCanSubmit(gapKeys: GapKey[], values: Record<GapKey, string>): boolean {
-  return gapKeys.length > 0 && gapKeys.every((gapKey) => (values[gapKey] ?? '').trim() !== '');
+const wordIn = (values: Record<GapKey, string>, gapKey: GapKey): string => (values[gapKey] ?? '').trim();
+
+/**
+ * Whether there is anything to check (platform plan 903): a word somewhere, and a change since
+ * the last check — `checked` is the words that check was given, null before the first. Gaps may
+ * be left empty: the check marks them, and the engine takes them for no evidence.
+ */
+export function gapFillCanCheck(
+  gapKeys: GapKey[],
+  values: Record<GapKey, string>,
+  checked: Record<GapKey, string> | null,
+): boolean {
+  if (!gapKeys.some((gapKey) => wordIn(values, gapKey) !== '')) return false;
+  return checked === null || gapKeys.some((gapKey) => wordIn(values, gapKey) !== wordIn(checked, gapKey));
 }
 
 /**
@@ -188,8 +200,61 @@ export function readRevealedGaps(response: unknown): Record<GapKey, RevealedGap>
   return out;
 }
 
+/**
+ * The words that can still stand where they stood: the gap exists and, in bank mode, the bank
+ * has a copy left for it — an exercise edited since cannot be restored into an impossible board.
+ */
+function placeable(
+  entries: ReadonlyArray<readonly [GapKey, string]>,
+  task: Pick<GapFillTask, 'gapKeys' | 'bank' | 'allowReuse'>,
+): Record<GapKey, string> {
+  const known = new Set(task.gapKeys);
+  const left = new Map<string, number>();
+  for (const word of task.bank ?? []) left.set(word, (left.get(word) ?? 0) + 1);
+
+  const values: Record<GapKey, string> = {};
+  for (const [gapKey, word] of entries) {
+    if (!known.has(gapKey) || word.trim() === '' || values[gapKey] !== undefined) continue;
+    if (task.bank !== null) {
+      const n = left.get(word) ?? 0;
+      if (n === 0) continue;
+      if (!task.allowReuse) left.set(word, n - 1);
+    }
+    values[gapKey] = word;
+  }
+  return values;
+}
+
+/**
+ * The words kept on the phone and not checked yet, laid over the last check (platform plan 903).
+ * A gap that check found right keeps its word: it is settled. `null` — nothing to put back.
+ */
+export function draftGapFill(
+  work: unknown,
+  task: Pick<GapFillTask, 'gapKeys' | 'bank' | 'allowReuse'>,
+  restored: RestoredGapFill | null,
+): Record<GapKey, string> | null {
+  const kept = asRecord(asRecord(work).values);
+  const settled = task.gapKeys.filter((gapKey) => restored?.verdicts[gapKey]?.correct === true);
+  const values = placeable(
+    [
+      ...settled.map((gapKey) => [gapKey, restored?.values[gapKey] ?? ''] as const),
+      ...task.gapKeys
+        .filter((gapKey) => !settled.includes(gapKey))
+        .map((gapKey) => [gapKey, asString(kept[gapKey])] as const),
+    ],
+    task,
+  );
+  return Object.keys(values).length === 0 ? null : values;
+}
+
 /** A board put back from the learner's last check, when there is one worth putting back. */
 export interface RestoredGapFill {
+  /** The attempt that check was made on — the next one goes onto it. */
+  attemptId: string | null;
+  score: number | null;
+  /** Whether that check passed by the exercise's own mark. */
+  passed: boolean;
   values: Record<GapKey, string>;
   verdicts: Record<GapKey, GapVerdict>;
   correct: number;
@@ -201,12 +266,9 @@ export interface RestoredGapFill {
 /**
  * The last check of this exercise as a board to resume, or `null`.
  *
- * The engine does not resume a checked gap-fill — checks are unlimited, so a fresh attempt
- * costs nothing — but the learner's work does not have to go with it: the web puts the last
- * answer back, and so does this. Only a check that is still worth working from: scored, not
- * all right, answers not shown. Placements are kept only where the gap still exists and, in
- * bank mode, the word is still in the bank (once per copy unless reuse is allowed), so an
- * exercise edited since cannot be restored into an impossible board.
+ * Only a check that is still worth working from: scored, not all right, answers not shown. The
+ * next check goes onto the same attempt (`attemptId`): on a fresh one the words already known to
+ * be right would count as a first, unaided answer (platform plan 903).
  */
 export function restoreGapFill(
   row: unknown,
@@ -218,31 +280,29 @@ export function restoreGapFill(
   if (r.answersRevealed === true) return null;
   if (typeof r.score === 'number' && r.score >= 100) return null;
 
-  const known = new Set(task.gapKeys);
-  const left = new Map<string, number>();
-  for (const word of task.bank ?? []) left.set(word, (left.get(word) ?? 0) + 1);
-
-  const values: Record<GapKey, string> = {};
   const placements = asRecord(r.submittedAnswer).placements;
-  for (const raw of Array.isArray(placements) ? placements : []) {
-    const p = asRecord(raw);
-    const gapKey = asString(p.gapKey);
-    const word = asString(p.word);
-    if (!known.has(gapKey) || word === '' || values[gapKey] !== undefined) continue;
-    if (task.bank !== null) {
-      const n = left.get(word) ?? 0;
-      if (n === 0) continue;
-      if (!task.allowReuse) left.set(word, n - 1);
-    }
-    values[gapKey] = word;
-  }
+  const values = placeable(
+    (Array.isArray(placements) ? placements : []).map((raw) => {
+      const p = asRecord(raw);
+      return [asString(p.gapKey), asString(p.word)] as const;
+    }),
+    task,
+  );
   if (Object.keys(values).length === 0) return null;
 
+  const known = new Set(task.gapKeys);
+  const sent = new Set(
+    (Array.isArray(placements) ? placements : []).map((raw) => asString(asRecord(raw).gapKey)),
+  );
   const verdicts: Record<GapKey, GapVerdict> = {};
   for (const [gapKey, verdict] of Object.entries(readGapVerdicts(r.validationDetails))) {
-    if (values[gapKey] !== undefined) verdicts[gapKey] = verdict;
+    // A gap the check found empty is still marked; one whose word is gone from the bank is not.
+    if (values[gapKey] !== undefined || (known.has(gapKey) && !sent.has(gapKey))) verdicts[gapKey] = verdict;
   }
   return {
+    attemptId: asString(r.id) || null,
+    score: typeof r.score === 'number' ? r.score : null,
+    passed: r.passed === true,
     values,
     verdicts,
     correct: Object.values(verdicts).filter((v) => v.correct).length,
