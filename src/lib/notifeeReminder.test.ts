@@ -59,7 +59,12 @@ describe('createNotifeeReminderScheduler', () => {
         id: REMINDER_NOTIFICATION_ID,
         title: 'Пора позаниматься',
         body: '15 минут сегодня',
-        android: { channelId: REMINDER_CHANNEL_ID, pressAction: { id: 'default' } },
+        android: {
+          channelId: REMINDER_CHANNEL_ID,
+          pressAction: { id: 'default' },
+          smallIcon: 'ic_notification',
+          color: '#017c5d',
+        },
       },
       {
         type: TriggerType.TIMESTAMP,

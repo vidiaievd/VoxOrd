@@ -7,6 +7,7 @@ import notifee, {
   TriggerType,
 } from '@notifee/react-native';
 import type { ReminderScheduler } from './reminder';
+import { LOGO_COLORS } from '../components/ui/logoShapes';
 
 /*
  * The daily study reminder on top of notifee (plan 97, step 16b, OQ-132 (a)). One trigger
@@ -55,7 +56,13 @@ export function createNotifeeReminderScheduler(now: () => Date = () => new Date(
           id: REMINDER_NOTIFICATION_ID,
           title: text.title,
           body: text.body,
-          android: { channelId, pressAction: { id: 'default' } },
+          android: {
+            channelId,
+            pressAction: { id: 'default' },
+            // Without its own shape the status bar would draw the launcher icon as a blank disc.
+            smallIcon: 'ic_notification',
+            color: LOGO_COLORS.bubble,
+          },
         },
         {
           type: TriggerType.TIMESTAMP,
