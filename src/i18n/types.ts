@@ -1157,6 +1157,11 @@ export interface Translations {
       error: string;
     };
     /** The button at the end of a text that leads into its exercises. */
+    annotationPhrase: string;
+    annotationGrammar: string;
+    showNote: string;
+    showRule: string;
+    openRule: string;
     toExercises: string;
     /** On to the unit's next step, whatever it is; `nextStep` names it. */
     next: string;

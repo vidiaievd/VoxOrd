@@ -1,16 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { TextGrammarExample } from '../api/lessons';
 import {
-  courseHomeResource,
   lessonExercisesResource,
   lessonGrammarResource,
-  unitContentsResource,
-  type CourseResource,
 } from '../lib/courseResources';
-import { readCachedAny } from '../lib/swrCache';
-import { ruleIdsOf, unitExercisesOf, unitsBeside } from '../lib/textRelated';
+import { unitExercisesOf } from '../lib/textRelated';
 import { useUiLanguage } from '../i18n';
 import { useSwrResource } from './useSwrResource';
+import { useRuleUnits } from './useRuleUnits';
 import { useUnitContents } from './useUnitContents';
 
 export interface TextGrammarLink {
@@ -24,11 +21,6 @@ export interface TextRelated {
   grammar: TextGrammarLink[];
   /** The exercises written to the text that stand in its unit. */
   exerciseIds: string[];
-}
-
-/** The cached copy when there is one: this only looks for where a rule stands. */
-async function cachedOrLoaded<T>(resource: CourseResource<T>): Promise<T> {
-  return (await readCachedAny<T>([resource.key])) ?? resource.load();
 }
 
 /**
@@ -56,49 +48,24 @@ export function useTextRelated(lessonId: string, unitId: string, courseId: strin
     [grammar],
   );
 
-  // Rules standing in another unit of the level, looked for only when this one lacks them.
-  const [elsewhere, setElsewhere] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (!contents) return;
-    const here = new Set(ruleIdsOf(contents));
-    const missing = new Set(
-      examples.flatMap(e => e.rules.map(r => r.ruleId)).filter(id => !here.has(id)),
-    );
-    if (missing.size === 0) return;
-    let cancelled = false;
-    (async () => {
-      const course = await cachedOrLoaded(courseHomeResource(courseId));
-      for (const unit of unitsBeside(course, unitId)) {
-        const other = await cachedOrLoaded(unitContentsResource(unit.id)).catch(() => null);
-        if (cancelled) return;
-        for (const ruleId of other ? ruleIdsOf(other) : []) {
-          if (missing.delete(ruleId)) setElsewhere(found => ({ ...found, [ruleId]: unit.id }));
-        }
-        if (missing.size === 0) return;
-      }
-    })().catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [contents, examples, courseId, unitId]);
+  const ruleUnits = useRuleUnits(
+    examples.flatMap(e => e.rules.map(r => r.ruleId)),
+    unitId,
+    courseId,
+  );
 
-  return useMemo(() => {
-    const here = new Set(contents ? ruleIdsOf(contents) : []);
-    return {
+  return useMemo(
+    () => ({
       grammar: examples.map(example => {
-        const rule = example.rules.find(r => here.has(r.ruleId) || elsewhere[r.ruleId]);
+        const rule = example.rules.find(r => ruleUnits.has(r.ruleId));
         return {
           atomId: example.atomId,
           title: example.title!,
-          rule: rule
-            ? {
-                ruleId: rule.ruleId,
-                unitId: here.has(rule.ruleId) ? unitId : elsewhere[rule.ruleId]!,
-              }
-            : null,
+          rule: rule ? { ruleId: rule.ruleId, unitId: ruleUnits.get(rule.ruleId)! } : null,
         };
       }),
       exerciseIds: contents && linked ? unitExercisesOf(contents, linked) : [],
-    };
-  }, [contents, examples, elsewhere, linked, unitId]);
+    }),
+    [contents, examples, ruleUnits, linked],
+  );
 }

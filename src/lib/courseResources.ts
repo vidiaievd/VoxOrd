@@ -8,8 +8,10 @@ import {
   getLessonExerciseIds,
   getLessonGrammarExamples,
   getLessonReaderContent,
+  getLessonTextSpans,
   type LessonReaderContent,
   type TextGrammarExample,
+  type LessonTextSpan,
 } from '../api/lessons';
 import type { Container, CourseHomePayload, ExerciseDisplay, UnitContentsResult } from '../api/types';
 import { getUnitContents } from '../api/unitContents';
@@ -115,6 +117,17 @@ export function lessonGrammarResource(
     key: keyFor(uiLanguage),
     fallbackKeys: otherLanguageKeys(uiLanguage, keyFor),
     load: () => getLessonGrammarExamples(lessonId, uiLanguage),
+  };
+}
+
+/** The author's notes on the text of one variant; they are written in no interface language. */
+export function lessonSpansResource(
+  lessonId: string,
+  variantId: string,
+): CourseResource<LessonTextSpan[]> {
+  return {
+    key: `lesson-spans:${lessonId}:${variantId}`,
+    load: () => getLessonTextSpans(lessonId, variantId),
   };
 }
 

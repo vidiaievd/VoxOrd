@@ -4,7 +4,8 @@ import { ColorScheme } from '../../theme/colors';
 import { useTheme } from '../../providers/ThemeProvider';
 import { useModal } from '../../providers/ModalProvider';
 import type { LessonParagraph } from '../../api/types';
-import type { ReaderGlossaryEntry } from '../../api/lessons';
+import type { LessonTextSpan, ReaderGlossaryEntry } from '../../api/lessons';
+import { placeSpanMarks } from '../../lib/text/spanMarks';
 import { getMediaAsset } from '../../api/media';
 import { tokenizeGlossary } from '../../utils/tokenizeGlossary';
 import { sentenceAt, wordRuns } from '../../lib/text/wordRuns';
@@ -21,6 +22,7 @@ import { useTranslation } from '../../i18n';
 import { readerBlocks, type Inline, type ReaderBlock } from '../../lib/text/readerBlocks';
 import { inlineOffsets, inlinesText } from '../../lib/prosody/blockOffsets';
 import { LineText } from './LineText';
+import { NotedText, SpanRunContext, type SpanRun } from './NotedText';
 import { ProsodyText } from '../../components/prosody/ProsodyText';
 import type { TextProsody } from '../../api/prosody';
 import type { ProsodyLens } from '../../store/settingsStore';
@@ -74,6 +76,9 @@ interface ParagraphViewProps {
   prosody?: ParagraphProsody | null;
   /** Paragraphs one under another with a single gap — an explanation page. */
   compact?: boolean;
+  /** The author's notes anchored to this paragraph. */
+  spans?: readonly LessonTextSpan[];
+  onOpenSpan?: (span: LessonTextSpan) => void;
 }
 
 /**
@@ -88,6 +93,8 @@ export function ParagraphView({
   textStyle,
   prosody = null,
   compact = false,
+  spans,
+  onOpenSpan,
 }: ParagraphViewProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -117,6 +124,14 @@ export function ParagraphView({
     [glossaryIndex],
   );
 
+  const spanRun = useMemo<SpanRun | null>(
+    () =>
+      spans && spans.length > 0 && onOpenSpan
+        ? { placed: placeSpanMarks(paragraph.target, blocks, spans), open: onOpenSpan }
+        : null,
+    [spans, onOpenSpan, paragraph.target, blocks],
+  );
+
   // A paragraph that held only media the reader plays elsewhere — the narration's token.
   if (blocks.length === 0) return null;
 
@@ -124,6 +139,7 @@ export function ParagraphView({
     <ReaderCaptureContext.Provider value={capture}>
       <ReaderTextStyleContext.Provider value={textStyle}>
       <ProsodyRunContext.Provider value={run}>
+      <SpanRunContext.Provider value={spanRun}>
       <View
         style={[
           styles.paragraph,
@@ -168,6 +184,7 @@ export function ParagraphView({
           </>
         )}
       </View>
+      </SpanRunContext.Provider>
       </ProsodyRunContext.Provider>
       </ReaderTextStyleContext.Provider>
     </ReaderCaptureContext.Provider>
@@ -301,6 +318,53 @@ function Inlines({
         }
       : null;
 
+  /** One piece of a token: a glossary word, or words each opening «Add to my words». */
+  const drawPiece = (
+    text: string,
+    offset: number,
+    entry: ReaderGlossaryEntry | null | undefined,
+    tapped: string,
+  ) => {
+    if (entry) {
+      const source = sourceAt(offset);
+      const selected = config?.type === 'glossary' && config.entry === entry;
+      return (
+        <Text
+          style={selected ? styles.glossaryWordSelected : styles.glossaryWord}
+          onPress={() =>
+            show({
+              type: 'glossary',
+              entry,
+              ...(source ? { capture: { surfaceForm: tapped, source } } : {}),
+            })
+          }
+        >
+          {text}
+        </Text>
+      );
+    }
+    if (!capture) return <Text>{text}</Text>;
+    return (
+      <Text>
+        {wordRuns(text).map((run, k) =>
+          run.isWord ? (
+            <Text
+              key={k}
+              onPress={() => {
+                const source = sourceAt(offset + run.start);
+                if (source) show({ type: 'addWord', surfaceForm: run.text, source });
+              }}
+            >
+              {run.text}
+            </Text>
+          ) : (
+            run.text
+          ),
+        )}
+      </Text>
+    );
+  };
+
   let inlineStart = 0;
   return (
     <>
@@ -314,44 +378,14 @@ function Inlines({
             {tokenizeGlossary(inline.text, glossaryIndex).map((token, j) => {
               const offset = tokenStart;
               tokenStart += token.text.length;
-              if (token.entry) {
-                const source = sourceAt(offset);
-                const selected = config?.type === 'glossary' && config.entry === token.entry;
-                return (
-                  <Text
-                    key={j}
-                    style={selected ? styles.glossaryWordSelected : styles.glossaryWord}
-                    onPress={() =>
-                      show({
-                        type: 'glossary',
-                        entry: token.entry!,
-                        ...(source ? { capture: { surfaceForm: token.text, source } } : {}),
-                      })
-                    }
-                  >
-                    {token.text}
-                  </Text>
-                );
-              }
-              if (!capture) return <Text key={j}>{token.text}</Text>;
               return (
-                <Text key={j}>
-                  {wordRuns(token.text).map((run, k) =>
-                    run.isWord ? (
-                      <Text
-                        key={k}
-                        onPress={() => {
-                          const source = sourceAt(offset + run.start);
-                          if (source) show({ type: 'addWord', surfaceForm: run.text, source });
-                        }}
-                      >
-                        {run.text}
-                      </Text>
-                    ) : (
-                      run.text
-                    ),
-                  )}
-                </Text>
+                <NotedText
+                  key={j}
+                  inlines={inlines}
+                  text={token.text}
+                  offset={offset}
+                  draw={(piece, from) => drawPiece(piece, from, token.entry, token.text)}
+                />
               );
             })}
           </Text>

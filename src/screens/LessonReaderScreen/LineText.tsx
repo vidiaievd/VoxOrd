@@ -9,6 +9,7 @@ import { lineSegments } from '../../lib/text/dialogueLine';
 import { plainText, type Inline } from '../../lib/text/readerBlocks';
 import { sentenceAt, wordRuns } from '../../lib/text/wordRuns';
 import { useReaderCapture } from './captureContext';
+import { NotedText } from './NotedText';
 
 /**
  * The words of a line. A lesson word opens its card — either piece of a split phrase the same
@@ -59,47 +60,62 @@ export function LineText({
           const source = sourceAt(segment.start);
           const selected = config?.type === 'glossary' && config.entry === entry;
           return (
-            <Text
+            <NotedText
               key={segment.start}
-              style={[
-                emphasis,
-                selected
-                  ? { backgroundColor: colors.accent800, color: colors.accent100 }
-                  : layout.lessonWord,
-              ]}
-              onPress={() =>
-                show({
-                  type: 'glossary',
-                  entry,
-                  // The item's own form: a piece of a phrase («ser») is another word.
-                  ...(source ? { capture: { surfaceForm: entry.word, source } } : {}),
-                })
-              }
-            >
-              {segment.text}
-            </Text>
+              inlines={inlines}
+              text={segment.text}
+              offset={segment.start}
+              draw={text => (
+                <Text
+                  style={[
+                    emphasis,
+                    selected
+                      ? { backgroundColor: colors.accent800, color: colors.accent100 }
+                      : layout.lessonWord,
+                  ]}
+                  onPress={() =>
+                    show({
+                      type: 'glossary',
+                      entry,
+                      // The item's own form: a piece of a phrase («ser») is another word.
+                      ...(source ? { capture: { surfaceForm: entry.word, source } } : {}),
+                    })
+                  }
+                >
+                  {text}
+                </Text>
+              )}
+            />
           );
         }
         return (
-          <Text key={segment.start} style={emphasis}>
-            {capture
-              ? wordRuns(segment.text).map(run =>
-                  run.isWord ? (
-                    <Text
-                      key={run.start}
-                      onPress={() => {
-                        const source = sourceAt(segment.start + run.start);
-                        if (source) show({ type: 'addWord', surfaceForm: run.text, source });
-                      }}
-                    >
-                      {run.text}
-                    </Text>
-                  ) : (
-                    run.text
-                  ),
-                )
-              : segment.text}
-          </Text>
+          <NotedText
+            key={segment.start}
+            inlines={inlines}
+            text={segment.text}
+            offset={segment.start}
+            draw={(text, start) => (
+              <Text style={emphasis}>
+                {capture
+                  ? wordRuns(text).map(run =>
+                      run.isWord ? (
+                        <Text
+                          key={run.start}
+                          onPress={() => {
+                            const from = sourceAt(start + run.start);
+                            if (from) show({ type: 'addWord', surfaceForm: run.text, source: from });
+                          }}
+                        >
+                          {run.text}
+                        </Text>
+                      ) : (
+                        run.text
+                      ),
+                    )
+                  : text}
+              </Text>
+            )}
+          />
         );
       })}
     </>

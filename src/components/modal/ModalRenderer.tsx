@@ -4,6 +4,7 @@ import { ConfirmSheet } from './sheets/ConfirmSheet';
 import { BottomSheetPicker } from './sheets/BottomSheetPicker';
 import { GlossarySheet } from './sheets/GlossarySheet';
 import { AddWordSheet } from './sheets/AddWordSheet';
+import { AnnotationSheet } from './sheets/AnnotationSheet';
 
 interface ModalRendererProps {
   config: ModalConfig | null;
@@ -50,6 +51,25 @@ export function ModalRenderer({ config, onClose }: ModalRendererProps) {
       return (
         <GlossarySheet visible entry={config.entry} capture={config.capture} onClose={onClose} />
       );
+
+    case 'annotation': {
+      const { onOpenRule } = config;
+      return (
+        <AnnotationSheet
+          span={config.span}
+          courseId={config.courseId}
+          onOpenRule={
+            onOpenRule
+              ? () => {
+                  onClose();
+                  onOpenRule();
+                }
+              : undefined
+          }
+          onClose={onClose}
+        />
+      );
+    }
 
     case 'addWord':
       return (
