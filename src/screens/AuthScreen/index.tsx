@@ -7,6 +7,7 @@ import { ColorScheme } from '../../theme/colors';
 import { useAuth } from '../../hooks/useAuth';
 import { usePendingSyncOf } from '../../hooks/usePendingSync';
 import { authService } from '../../api/auth';
+import { Logo } from '../../components/ui/Logo';
 import { LoginForm } from './LoginForm';
 import { RegisterForm } from './RegisterForm';
 import { VerifyEmailForm } from './VerifyEmailForm';
@@ -50,7 +51,7 @@ export function AuthScreen() {
     <SafeAreaView style={styles.container}>
       {/* The longer forms keep the brand small, so the fields fit above the keyboard. */}
       <View style={[styles.brand, mode.kind !== 'signIn' && styles.brandCompact]}>
-        <Text style={styles.title}>Voxamica</Text>
+        <Logo height={mode.kind === 'signIn' ? 48 : 36} />
         <Text style={styles.subtitle}>{t('auth.subtitle')}</Text>
       </View>
 
@@ -143,13 +144,8 @@ const makeStyles = (colors: ColorScheme) =>
     brandCompact: {
       paddingTop: 24,
     },
-    title: {
-      fontSize: 34,
-      fontWeight: '800',
-      color: colors.textPrimary,
-    },
     subtitle: {
-      marginTop: 8,
+      marginTop: 12,
       fontSize: 15,
       color: colors.textSecondary,
       textAlign: 'center',
