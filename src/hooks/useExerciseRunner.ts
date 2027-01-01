@@ -19,7 +19,8 @@ import {
   HANDED_IN_TEMPLATES,
   handedInAttempt,
 } from '../screens/ExerciseRunner/templates/handedIn';
-import { DRAFT_TEMPLATES, resumesWork } from '../screens/ExerciseRunner/templates/draft';
+import { DRAFT_TEMPLATES, KEPT_ON_PHONE, resumesWork } from '../screens/ExerciseRunner/templates/draft';
+import { draftIsNewer, readLocalDraft } from '../screens/ExerciseRunner/localDraft';
 import { exerciseOutboxStore } from '../store/exerciseOutboxStore';
 import type { ExerciseDisplay } from '../api/types';
 import {
@@ -115,6 +116,13 @@ export interface ExerciseRunnerController {
    */
   openAttempt: () => Promise<string>;
   /**
+   * Go on with an attempt already checked: the next check is sent onto it, as a re-check, instead
+   * of a fresh attempt whose first check would count words already marked right as unaided
+   * (`word_bank_gap_fill`, platform plan 903). Ignored once an attempt is open here; `null` lets
+   * go of an adopted one. When the engine will not take it, `checkTable` opens a fresh attempt.
+   */
+  adoptAttempt: (attemptId: string | null) => void;
+  /**
    * The exercise as the attempt's start answered it — the projection with what only an attempt
    * knows (`read_aloud`: the prompts carried from the try before). Null until an attempt was
    * opened through `openAttempt`.
@@ -165,6 +173,12 @@ async function reopenOn(exerciseId: string, templateCode: string): Promise<Reope
     const rows = await recentAttempts(exerciseId, HANDED_IN_LOOKBACK);
     const handedIn = handedInAttempt(templateCode, rows);
     if (handedIn === null) return null;
+    // Corrections begun again after that hand-in and kept on the phone are what the learner left
+    // (platform plan 903): the body opens on them.
+    if (KEPT_ON_PHONE.has(templateCode)) {
+      const draft = await readLocalDraft(exerciseId);
+      if (draft !== null && draftIsNewer(draft, handedIn.submittedAt)) return null;
+    }
     // The phone's own copy (read offline): still queued, or already sent (1.4.8).
     const local = isLocalAttempt(handedIn.id);
     const waiting = local && exerciseOutboxStore.isWaiting(handedIn.id);
@@ -228,6 +242,8 @@ export function useExerciseRunner(
   // same attempt, or the questions already handed in would be left on an
   // abandoned row (plan 51 §3.3). Cleared when a fresh item loads and on a retry.
   const attemptIdRef = useRef<string | null>(null);
+  /** The id `adoptAttempt` put there, while no attempt was opened by this screen itself. */
+  const adoptedRef = useRef<string | null>(null);
   const startedContentRef = useRef<Record<string, unknown> | null>(null);
   // Serialises the lazy open, so two quick taps cannot start two attempts.
   const openingRef = useRef<Promise<string> | null>(null);
@@ -283,6 +299,7 @@ export function useExerciseRunner(
     }
     // A fresh item is a fresh attempt; the previous one is closed or abandoned.
     attemptIdRef.current = null;
+    adoptedRef.current = null;
     openingRef.current = null;
     const resource = exerciseDisplayResource(exerciseId, uiLanguage);
     const cacheKey = resource.key;
@@ -409,18 +426,42 @@ export function useExerciseRunner(
       }
       // Joins an attempt left in progress rather than failing on 409, as the web's attempt
       // route does: the check is a submit, so the orphan is simply closed by it.
-      const attemptId = await openAttempt(openExerciseId, openDisplay);
-      return submitAttempt(openExerciseId, attemptId, {
-        submittedAnswer,
-        timeSpentSeconds: Math.max(
-          0,
-          Math.round((Date.now() - answeringStartedAtRef.current) / 1000),
-        ),
-        locale: uiLanguage,
-      });
+      const send = async () =>
+        submitAttempt(openExerciseId, await openAttempt(openExerciseId, openDisplay), {
+          submittedAnswer,
+          timeSpentSeconds: Math.max(
+            0,
+            Math.round((Date.now() - answeringStartedAtRef.current) / 1000),
+          ),
+          locale: uiLanguage,
+        });
+      if (adoptedRef.current === null) return send();
+      try {
+        const verdict = await send();
+        adoptedRef.current = null;
+        return verdict;
+      } catch {
+        // The adopted attempt is not to be had — closed elsewhere, or out of reach while the
+        // phone can work on its own: a fresh one takes the check.
+        attemptIdRef.current = null;
+        adoptedRef.current = null;
+        return send();
+      }
     },
     [openExerciseId, openDisplay, openAttempt, uiLanguage],
   );
+
+  const adoptAttempt = useCallback((attemptId: string | null) => {
+    if (attemptId === null) {
+      if (adoptedRef.current === null) return;
+      attemptIdRef.current = null;
+      adoptedRef.current = null;
+      return;
+    }
+    if (attemptIdRef.current !== null || openingRef.current !== null) return;
+    attemptIdRef.current = attemptId;
+    adoptedRef.current = attemptId;
+  }, []);
 
   const openedContent = useCallback(() => startedContentRef.current, []);
 
@@ -507,6 +548,7 @@ export function useExerciseRunner(
     // A retry is a new attempt: the one just submitted is closed, and reusing
     // its id would be submitting twice.
     attemptIdRef.current = null;
+    adoptedRef.current = null;
     openingRef.current = null;
     dispatch({ type: 'RETRY_ITEM' });
   }, []);
@@ -526,6 +568,7 @@ export function useExerciseRunner(
     checkTable,
     finishTable,
     openAttempt: openForBody,
+    adoptAttempt,
     openedContent,
     saveDraft,
     check,

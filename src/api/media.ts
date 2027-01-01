@@ -103,18 +103,22 @@ export class RecordingUploadError extends Error {
   }
 }
 
-export interface UploadRecordingOptions {
+/**
+ * What a recording belongs to — the asset's `entityId`: the attempt it answers (RA-U2), or the
+ * dictionary word it says on its card (platform plan 106, К4).
+ */
+export type RecordingOwner = { attemptId: string } | { vocabularyItemId: string };
+
+export type UploadRecordingOptions = RecordingOwner & {
   /** Absolute path of the take on the device. */
   path: string;
   /** As the recorder produced it; the codec parameter is dropped for storage. */
   mimeType: string;
   /** Bytes on disk — declared on the slot request, where the 8 MB ceiling is first applied. */
   size: number;
-  /** The attempt the recording answers — the asset's `entityId` (RA-U2). */
-  attemptId: string;
   /** A file name for the asset row, e.g. `p1-take-2.m4a`. */
   filename: string;
-}
+};
 
 interface RequestUploadResponse {
   assetId: string;
@@ -131,8 +135,8 @@ export async function uploadRecording({
   path,
   mimeType,
   size,
-  attemptId,
   filename,
+  ...owner
 }: UploadRecordingOptions): Promise<{ assetId: string }> {
   const type = (mimeType.split(';')[0] ?? '').trim().toLowerCase() || 'audio/mp4';
 
@@ -143,7 +147,7 @@ export async function uploadRecording({
       sizeBytes: size,
       originalFilename: filename,
       entityType: RECORDING_ENTITY_TYPE,
-      entityId: attemptId,
+      entityId: 'attemptId' in owner ? owner.attemptId : owner.vocabularyItemId,
     });
   } catch (e) {
     throw asUploadError(e);

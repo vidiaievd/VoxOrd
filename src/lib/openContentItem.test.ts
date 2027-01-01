@@ -28,11 +28,10 @@ describe('openContentItem', () => {
     expect(target).toMatchObject({ name: 'LessonReader', alreadyRead: true, exerciseIds: [] });
   });
 
-  it('an exercise opens the whole set of the unit at its place, ungrouped ones last', () => {
+  it('an exercise opens the set standing in a row with it, at its place', () => {
     const b = item('b', 'in_progress');
     const c = contents(
-      [[item('a', 'completed'), item('v', 'available', 'vocabulary_list')], [b]],
-      [item('u', 'available')],
+      [[item('z', 'completed'), text('t'), item('a', 'completed'), b, item('u', 'available')], [item('y', 'available')]],
     );
     expect(openContentItem(b, c, place)).toEqual({
       name: 'ExerciseRunner',
@@ -40,6 +39,7 @@ describe('openContentItem', () => {
       startIndex: 1,
       unitId: 'u0',
       courseId: 'course',
+      sourceLessonId: 'c-t',
     });
   });
 

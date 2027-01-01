@@ -30,11 +30,12 @@ describe('contentIcon', () => {
   it('maps lessons by kind', () => {
     expect(contentIcon({ contentType: 'lesson', lessonKind: 'text' })).toBe('BookOpenText');
     expect(contentIcon({ contentType: 'lesson', lessonKind: 'audio' })).toBe('Headphones');
+    expect(contentIcon({ contentType: 'lesson', lessonKind: 'dialogue' })).toBe('ChatsCircle');
     expect(contentIcon({ contentType: 'lesson', lessonKind: null })).toBe('BookOpenText');
   });
 
   it('maps vocabulary and grammar', () => {
-    expect(contentIcon({ contentType: 'vocabulary_list', lessonKind: null })).toBe('Translate');
+    expect(contentIcon({ contentType: 'vocabulary_list', lessonKind: null })).toBe('Cards');
     expect(contentIcon({ contentType: 'grammar_rule', lessonKind: null })).toBe('TreeStructure');
   });
 

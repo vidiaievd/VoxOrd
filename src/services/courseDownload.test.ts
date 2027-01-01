@@ -5,6 +5,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('@react-native-community/netinfo', () => ({ fetch: jest.fn() }));
 jest.mock('../repositories/VocabularyImportRepository', () => ({ vocabularyImportRepository: {} }));
 jest.mock('./mediaCache', () => ({ mediaCache: {} }));
+jest.mock('./wordAudio', () => ({ wordAudio: {} }));
+jest.mock('./wordPlayer', () => ({ prefetchWordSounds: jest.fn() }));
 
 const mockApi = {
   courseHome: jest.fn(),
@@ -291,6 +293,18 @@ describe('CourseDownloader', () => {
 
     await downloader.run(true);
     expect(mockApi.unitContents).toHaveBeenCalled();
+  });
+
+  it('fetches the sounds of the course words, but not when media are not allowed', async () => {
+    const wordSounds = jest.fn(async () => undefined);
+    await new CourseDownloader(makeDeps({ wordSounds }).deps).run();
+    expect(wordSounds).toHaveBeenCalledWith('vl-1');
+
+    wordSounds.mockClear();
+    await new CourseDownloader(
+      makeDeps({ wordSounds, mediaAllowed: async () => false }).deps,
+    ).run();
+    expect(wordSounds).not.toHaveBeenCalled();
   });
 
   it('puts the course vocabulary lists into the decks', async () => {

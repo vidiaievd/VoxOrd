@@ -3,7 +3,7 @@ import renderer, { act } from 'react-test-renderer';
 import { StyleSheet } from 'react-native';
 import { ThemeProvider } from '../../providers/ThemeProvider';
 import { Button } from './Button';
-import { splitPressableStyle } from './PressableScale';
+import { PressableScale, splitPressableStyle } from './PressableScale';
 
 jest.mock('../../hooks/useSettings', () => ({
   useSettings: () => ({ theme: 'dark' }),
@@ -47,5 +47,24 @@ describe('Button in a row', () => {
       n => typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.height === 48,
     );
     expect(StyleSheet.flatten(drawn.props.style).flex).toBeUndefined();
+  });
+});
+
+describe('the Android ripple', () => {
+  const ripple = (style: object) => {
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(
+        <ThemeProvider>
+          <PressableScale style={style} />
+        </ThemeProvider>,
+      );
+    });
+    return tree.root.findAll(n => 'android_ripple' in n.props)[0]!.props.android_ripple;
+  };
+
+  it('is not drawn behind a rounded control, where it would show as a square', () => {
+    expect(ripple({ height: 46, borderRadius: 23 })).toBeUndefined();
+    expect(ripple({ height: 46 })).toBeDefined();
   });
 });

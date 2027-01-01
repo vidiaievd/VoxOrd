@@ -51,6 +51,11 @@ describe('findSourceLessonId', () => {
     expect(result).toBe('c-t1');
   });
 
+  it('takes a dialogue for a text (platform plan 107)', () => {
+    const dialogue = item({ id: 'd1', contentType: 'lesson', lessonKind: 'dialogue' });
+    expect(findSourceLessonId(contents({ ungroupedItems: [dialogue] }))).toBe('c-d1');
+  });
+
   it('has nothing to offer a unit with no text', () => {
     const result = findSourceLessonId(
       contents({
@@ -111,6 +116,21 @@ describe('exercisesForLesson', () => {
       'c-t1',
     );
     expect(result).toEqual(['c-e1', 'c-e2']);
+  });
+
+  it('leaves out the exercises standing before the text in its section', () => {
+    const section = [item({ id: 'e1' }), text('t1'), item({ id: 'e2' }), text('t2'), item({ id: 'e3' })];
+    const c = contents({ sections: [{ id: 's1', title: 'Dialog', items: section }] });
+    expect(exercisesForLesson(c, 'c-t1')).toEqual(['c-e2']);
+    expect(exercisesForLesson(c, 'c-t2')).toEqual(['c-e3']);
+  });
+
+  it('a dialogue leads into its exercises and ends those of the text before it (plan 107)', () => {
+    const dialogue = item({ id: 'd1', contentType: 'lesson', lessonKind: 'dialogue' });
+    const section = [text('t1'), item({ id: 'e1' }), dialogue, item({ id: 'e2' })];
+    const c = contents({ sections: [{ id: 's1', title: 'Dag 1', items: section }] });
+    expect(exercisesForLesson(c, 'c-t1')).toEqual(['c-e1']);
+    expect(exercisesForLesson(c, 'c-d1')).toEqual(['c-e2']);
   });
 
   it('is empty for a unit with no exercises at all', () => {

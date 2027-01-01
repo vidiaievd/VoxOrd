@@ -87,7 +87,11 @@ export interface ContainerSection {
   createdAt: string;
 }
 
-export type LessonKind = 'text' | 'video' | 'audio' | 'live';
+/**
+ * `guide`: an explanation in the learner's language — read, not listened to, and followed by «Next».
+ * `dialogue`: a conversation to understand by ear, played line by line (platform plan 107).
+ */
+export type LessonKind = 'text' | 'video' | 'audio' | 'live' | 'guide' | 'dialogue';
 
 export interface Lesson {
   id: string;
@@ -120,6 +124,14 @@ export interface LessonVariant {
 export interface LessonParagraph {
   target: string;
   translation: string | null;
+  /** `dialogue` only: where the line sounds in the recording; null when it is not timed. */
+  startMs?: number | null;
+  endMs?: number | null;
+  /**
+   * `dialogue` and `text`: the lesson's words in the paragraph, by offsets into `target`; the pieces of a
+   * split phrase («ser … ut») name one item. The items are in the glossary.
+   */
+  words?: { start: number; end: number; vocabularyItemId: string }[];
 }
 
 /** Ordered transcript cue for a VIDEO lesson variant. Phase 7 (out of MVP scope). */
@@ -381,6 +393,11 @@ export interface UnitContentsItem {
   durationMinutes: number | null;
   xpReward: number | null;
   status: UnitContentsItemStatus;
+  /**
+   * `in_progress` only: the score of work handed in but not passed. Null or absent (an older
+   * learning-service) — the material was begun and not finished.
+   */
+  lastScore?: number | null;
   /** Grammar rules only — mastery %, fetched separately per-item. */
   masteryPercent: number | null;
 }

@@ -191,6 +191,8 @@ export interface SubmitAttemptResponse {
    * through `ratesOwnWork`.
    */
   reviewer?: 'teacher' | 'ai' | 'advisory' | 'none';
+  /** The author's answer when this hand-in already opens it (`readLearnerKey`); absent otherwise. */
+  key?: unknown;
   /** With `reviewer: 'advisory'`: the model's review as it stands — `pending` at hand-in. */
   advisory?: unknown;
   /**
@@ -717,6 +719,8 @@ export interface AttemptRow {
   status: string;
   /** When the attempt began, ISO 8601 — read by the offline replay to tell its own from another's. */
   startedAt?: string;
+  /** When it was handed in or last checked; null while in progress. */
+  submittedAt?: string | null;
   templateCode: string;
   submittedAnswer: unknown;
   draftAnswer: unknown;

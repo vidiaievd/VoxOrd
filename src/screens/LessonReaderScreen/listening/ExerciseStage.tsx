@@ -54,6 +54,7 @@ export function ExerciseStage({
     checkTable,
     finishTable,
     openAttempt,
+    adoptAttempt,
     openedContent,
     saveDraft,
     check,
@@ -110,6 +111,7 @@ export function ExerciseStage({
               checkTable={checkTable}
               finishTable={finishTable}
               openAttempt={openAttempt}
+              adoptAttempt={adoptAttempt}
               openedContent={openedContent}
               saveDraft={saveDraft}
               resumedDraft={state.resumedDraft}

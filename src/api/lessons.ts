@@ -152,6 +152,27 @@ export function getLessonGrammarExamples(
   });
 }
 
+/**
+ * A note the author anchored to a place in a TEXT variant (spec 16): a phrase, a piece of
+ * grammar with its rule, or a word. Offsets are into the paragraph's Markdown. Spans whose
+ * anchor no longer holds are not sent.
+ */
+export interface LessonTextSpan {
+  id: string;
+  paragraphIndex: number;
+  charStart: number;
+  charEnd: number;
+  kind: 'vocab' | 'grammar' | 'chunk';
+  /** The grammar rule of a `grammar` span, the vocabulary item of a `vocab` one. */
+  refId: string | null;
+  textSnapshot: string;
+  note: string | null;
+}
+
+export function getLessonTextSpans(lessonId: string, variantId: string): Promise<LessonTextSpan[]> {
+  return apiClient.get<LessonTextSpan[]>(`${LESSON_VARIANT_PATH(lessonId, variantId)}/spans`);
+}
+
 /** The ids of the exercises written to a text — not its listening stages. */
 export async function getLessonExerciseIds(lessonId: string): Promise<string[]> {
   const links = await apiClient.get<{ exerciseId: string }[]>(

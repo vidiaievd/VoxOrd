@@ -216,7 +216,7 @@ export function QuizPhase({
               iconOnly
               icon="SpeakerHigh"
               accessibilityLabel={t('reviewSession.listen')}
-              onPress={() => speak(question.word)}
+              onPress={() => speak(question.word, question.audioMediaId)}
             />
           ) : null}
         </View>

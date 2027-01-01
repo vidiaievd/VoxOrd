@@ -32,9 +32,22 @@ export function buildLessonCompletionRequest(
   startedAtMs: number,
   nowMs: number = Date.now(),
 ): UpsertProgressRequest {
+  return buildStepCompletionRequest('LESSON', lessonId, startedAtMs, nowMs);
+}
+
+/** The materials that are done by being gone through; an exercise's progress is the engine's. */
+export type ReadableContentType = 'LESSON' | 'VOCABULARY_LIST' | 'GRAMMAR_RULE';
+
+/** A text, a word list or a rule the learner moved on from — the web reader's «Next» posts the same. */
+export function buildStepCompletionRequest(
+  contentType: ReadableContentType,
+  contentId: string,
+  startedAtMs: number,
+  nowMs: number = Date.now(),
+): UpsertProgressRequest {
   return {
-    contentType: 'LESSON',
-    contentId: lessonId,
+    contentType,
+    contentId,
     timeSpentSeconds: Math.max(0, Math.round((nowMs - startedAtMs) / 1000)),
     completed: true,
   };

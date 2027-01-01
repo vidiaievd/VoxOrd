@@ -20,6 +20,9 @@ const mockGetMediaAsset = jest.fn();
 const mockUploadRecording = jest.fn();
 const mockDeleteMediaAsset = jest.fn();
 
+import { TakeRow } from './ReadAloudParts';
+import type { SpeechScreen } from './SpeechReview';
+
 jest.mock('../../api/exercises', () => ({
   recentAttempts: (...a: unknown[]) => mockRecentAttempts(...a),
   saveDraft: (...a: unknown[]) => mockSaveDraft(...a),
@@ -668,6 +671,30 @@ describe('ReadAloudBody after the hand-in (plan 82)', () => {
     await m.press('readAloud.submit');
     return m;
   }
+
+  it('a monologue’s AI review draws the recordings and «record again» itself (platform plan 104)', async () => {
+    const monologue = display();
+    (monologue.content as Record<string, unknown>).mode = 'monologue';
+    const m = await mount({ overrides: { display: monologue } });
+    await m.press('readAloud.card.start');
+    await recordTake(m);
+    await m.flush();
+    m.checkTable.mockResolvedValue(handedIn('none'));
+    await m.press('readAloud.submit');
+
+    const props = () => mockWorkOutcome.mock.lastCall![0] as { speech?: SpeechScreen };
+    expect(props().speech?.prompts).toEqual([{ id: 'p1', label: 'Avsnitt 1', partner: null }]);
+    expect(props().speech?.renderTake('p1')).not.toBeNull();
+    expect(props().speech?.renderTake('p9')).toBeNull();
+    expect(m.renderer.root.findAllByType(TakeRow)).toHaveLength(1);
+    expect(m.button('readAloud.graded.redo')).toBeDefined();
+
+    await act(async () => {
+      props().speech?.onShown?.({ takes: true, redo: true });
+    });
+    expect(m.renderer.root.findAllByType(TakeRow)).toHaveLength(0);
+    expect(m.button('readAloud.graded.redo')).toBeUndefined();
+  });
 
   /** As the engine answers once the machine has ruled. */
   const ruled = (over: Record<string, unknown>) => ({

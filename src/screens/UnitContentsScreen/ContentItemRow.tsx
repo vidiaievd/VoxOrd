@@ -8,6 +8,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { Tag, type TagVariant } from '../../components/ui/Tag';
 import type { UnitContentsItem } from '../../api/types';
 import { contentIcon } from './contentIcon';
+import { hasMistakes } from '../../lib/nextItem';
 import type { OfflineBlock } from '../../lib/offlineAvailability';
 
 interface ContentItemRowProps {
@@ -44,7 +45,13 @@ function useMeta(item: UnitContentsItem): string {
   switch (item.contentType) {
     case 'lesson':
       return withMinutes(
-        item.lessonKind === 'audio' ? t('unitContents.kindAudio') : t('unitContents.kindText'),
+        item.lessonKind === 'guide'
+          ? t('unitContents.kindGuide')
+          : item.lessonKind === 'audio'
+            ? t('unitContents.kindAudio')
+            : item.lessonKind === 'dialogue'
+              ? t('unitContents.kindDialogue')
+              : t('unitContents.kindText'),
       );
     case 'vocabulary_list':
       return t('unitContents.kindWords');
@@ -63,7 +70,8 @@ export function ContentItemRow({ item, onPress, onLockedPress, download, queued,
   const { colors, typography } = useTheme();
   const { t } = useTranslation();
   const locked = item.status === 'locked';
-  const active = item.status === 'in_progress';
+  const mistakes = hasMistakes(item);
+  const active = item.status === 'in_progress' && !mistakes;
   const kind = useMeta(item);
   const meta = queued
     ? t('unitContents.queuedForSync')
@@ -74,7 +82,7 @@ export function ContentItemRow({ item, onPress, onLockedPress, download, queued,
         : kind;
   const inactive = locked || Boolean(offline);
 
-  const statusLabel = {
+  const statusLabel = mistakes ? t('unitContents.statusMistakes', { percent: Math.round(item.lastScore ?? 0) }) : {
     completed: t('unitContents.statusCompleted'),
     submitted: t('unitContents.statusSubmitted'),
     in_progress: t('unitContents.statusInProgress'),
@@ -117,7 +125,7 @@ export function ContentItemRow({ item, onPress, onLockedPress, download, queued,
       </View>
       {download === 'fetching' && <Spinner size={16} color={colors.neutral400} />}
       {(download === 'failed' || offline) && <Icon name="CloudSlash" size={16} color={colors.neutral500} />}
-      <Tag label={statusLabel} variant={TAG_BY_STATUS[item.status]} />
+      <Tag label={statusLabel} variant={mistakes ? 'outline' : TAG_BY_STATUS[item.status]} />
     </Pressable>
   );
 }

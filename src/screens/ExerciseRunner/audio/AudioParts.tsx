@@ -19,10 +19,13 @@ export function AudioGateScreen({
   eng,
   interactive = true,
   onStart,
+  task = '',
 }: {
   eng: ExerciseAudioEngine;
   interactive?: boolean;
   onStart: () => void;
+  /** What to listen for, in the learner's language — the exercise's instruction. */
+  task?: string;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -36,6 +39,9 @@ export function AudioGateScreen({
           ? t('exerciseRunner.audio.gate.title')
           : eng.audio.title}
       </Text>
+      {task.trim() !== '' && task.trim() !== eng.audio.title.trim() ? (
+        <Text style={styles.gateTask}>{task}</Text>
+      ) : null}
       <Text style={styles.gateLede}>
         {locked
           ? t('exerciseRunner.audio.gate.ledeLocked')
@@ -217,6 +223,12 @@ const makeStyles = (colors: ColorScheme) =>
       fontSize: 17,
       fontWeight: '500',
       color: colors.text,
+      textAlign: 'center',
+    },
+    gateTask: {
+      fontSize: 15,
+      lineHeight: 22,
+      color: colors.neutral200,
       textAlign: 'center',
     },
     gateLede: {

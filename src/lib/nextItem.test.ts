@@ -1,5 +1,5 @@
 import { contents, item, unit } from './__fixtures__/unitContents';
-import { itemsInOrder, nextAfterSet, nextItem } from './nextItem';
+import { exercisesInARow, itemsInOrder, nextAfterSet, nextItem, nextStep } from './nextItem';
 
 describe('itemsInOrder', () => {
   it('lists sections in order, then the ungrouped rest', () => {
@@ -22,6 +22,14 @@ describe('nextItem', () => {
       [item('c', 'locked'), item('d', 'available')],
     ]);
     expect(nextItem(course, { u0: c })?.item.id).toBe('d');
+  });
+
+  it('offers an exercise done with mistakes only when nothing new is left', () => {
+    const course = { units: [unit(0, 'active')] };
+    const tried = { ...item('a', 'in_progress'), lastScore: 60 };
+    const c = contents([[tried, item('b', 'available')]]);
+    expect(nextItem(course, { u0: c })?.item.id).toBe('b');
+    expect(nextItem(course, { u0: contents([[tried, item('b', 'completed')]]) })?.item.id).toBe('a');
   });
 
   it('never opens a container heading', () => {
@@ -62,6 +70,13 @@ describe('nextAfterSet', () => {
     expect(nextAfterSet(c, ['c-a', 'c-b'])).toBeNull();
   });
 
+  it('names one done with mistakes last of all', () => {
+    const tried = { ...item('x', 'in_progress'), lastScore: 40 };
+    const c = contents([[item('t', 'available', 'lesson'), item('a', 'completed'), tried]]);
+    expect(nextAfterSet(c, ['c-a'])?.id).toBe('t');
+    expect(nextAfterSet(contents([[item('a', 'completed'), tried]]), ['c-a'])?.id).toBe('x');
+  });
+
   it('falls back to an open material before the set', () => {
     const c = contents([[item('t', 'available', 'lesson'), item('a', 'completed')]]);
     expect(nextAfterSet(c, ['c-a'])?.id).toBe('t');
@@ -72,5 +87,33 @@ describe('nextAfterSet', () => {
       [item('a', 'completed'), item('box', 'available', 'container'), item('l', 'locked', 'lesson'), item('g', 'available', 'grammar_rule')],
     ]);
     expect(nextAfterSet(c, ['c-a'])?.id).toBe('g');
+  });
+});
+
+describe('nextStep', () => {
+  const list = item('v', 'available', 'vocabulary_list');
+
+  it('follows the plan across sections, done or not', () => {
+    const c = contents([[item('g', 'completed', 'lesson'), list], [item('a', 'completed')]]);
+    expect(nextStep(c, 'lesson', 'c-g')?.id).toBe('v');
+    expect(nextStep(c, 'vocabulary_list', 'c-v')?.id).toBe('a');
+  });
+
+  it('is null at the end, before a locked step and for a material the unit does not hold', () => {
+    const c = contents([[list, item('a', 'locked')]]);
+    expect(nextStep(c, 'exercise', 'c-a')).toBeNull();
+    expect(nextStep(c, 'vocabulary_list', 'c-v')).toBeNull();
+    expect(nextStep(c, 'lesson', 'c-x')).toBeNull();
+  });
+});
+
+describe('exercisesInARow', () => {
+  it('stops at the nearest text, list or rule and at the end of the section', () => {
+    const a = item('a', 'available');
+    const c = contents([
+      [item('z', 'available'), item('t', 'available', 'lesson'), a, item('b', 'available')],
+      [item('y', 'available')],
+    ]);
+    expect(exercisesInARow(c, a).map((i) => i.id)).toEqual(['a', 'b']);
   });
 });

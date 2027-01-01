@@ -445,7 +445,12 @@ function MultipleChoiceSet({
   */
   if (gateShown) {
     return (
-      <AudioGateScreen eng={audio} interactive={!disabled} onStart={() => setEntered(true)} />
+      <AudioGateScreen
+        eng={audio}
+        interactive={!disabled}
+        onStart={() => setEntered(true)}
+        task={display.instructions?.[0]?.instructionText ?? set.instruction}
+      />
     );
   }
 

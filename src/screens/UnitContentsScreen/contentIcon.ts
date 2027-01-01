@@ -36,9 +36,11 @@ export function contentIcon(
 ): IconName {
   switch (item.contentType) {
     case 'lesson':
+      if (item.lessonKind === 'guide') return 'Info';
+      if (item.lessonKind === 'dialogue') return 'ChatsCircle';
       return item.lessonKind === 'audio' ? 'Headphones' : 'BookOpenText';
     case 'vocabulary_list':
-      return 'Translate';
+      return 'Cards';
     case 'grammar_rule':
       return 'TreeStructure';
     case 'exercise':

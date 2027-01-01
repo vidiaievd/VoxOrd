@@ -333,6 +333,7 @@ function DictationRunner({
         eng={audio}
         interactive={!disabled}
         onStart={() => setEntered(true)}
+        task={instructionOf(display, projection)}
       />
     );
   }

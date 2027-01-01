@@ -15,6 +15,7 @@ import { IntakeEditScreen } from '../screens/OnboardingScreen/IntakeEditScreen';
 import { SchoolScreen } from '../screens/SchoolScreen';
 import { SubscriptionScreen } from '../screens/SubscriptionScreen';
 import { AppLanguageScreen } from '../screens/AppLanguageScreen';
+import { ExperimentsScreen } from '../screens/ExperimentsScreen';
 import { ModeSelector } from '../screens/LearningScreen/ModeSelector';
 import { MatchingExercise } from '../screens/LearningScreen/exercises/MatchingExercise';
 import { QuizExercise } from '../screens/LearningScreen/exercises/QuizExercise';
@@ -295,8 +296,6 @@ function Navigator() {
           <PronunciationExercise
             deckId={screen.deck.id}
             onBack={goBack}
-            // It shows its own result and has no stored session to open.
-            onSessionDone={goBack}
           />
         );
 
@@ -447,6 +446,7 @@ function Navigator() {
             courseId={screen.courseId}
             onBack={goBack}
             onLearn={deck => navigateTo({ name: 'ModeSelector', deck })}
+            onOpen={navigateTo}
           />
         );
 
@@ -463,6 +463,7 @@ function Navigator() {
             onBack={goBack}
             alreadyRead={screen.alreadyRead === true}
             practiceIds={screen.exerciseIds}
+            onOpen={navigateTo}
             onOpenRule={(ruleId, unitId) =>
               navigateTo({
                 name: 'GrammarRuleReader',
@@ -524,11 +525,15 @@ function Navigator() {
             onBack={goBack}
             onOpenLanguage={() => navigateTo({ name: 'AppLanguage' })}
             onOpenAccount={() => navigateTo({ name: 'Account' })}
+            onOpenExperiments={() => navigateTo({ name: 'Experiments' })}
           />
         );
 
       case 'AppLanguage':
         return <AppLanguageScreen onBack={goBack} />;
+
+      case 'Experiments':
+        return <ExperimentsScreen onBack={goBack} />;
 
       case 'Account':
         return (

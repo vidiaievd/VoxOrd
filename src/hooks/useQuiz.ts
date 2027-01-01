@@ -15,6 +15,7 @@ import { wordSetKey } from './wordSetKey';
 export interface QuizQuestion {
   wordId: number;
   word: string;
+  audioMediaId?: string | null;
   correctAnswer: string;
   options: string[];
 }

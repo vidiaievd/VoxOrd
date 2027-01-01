@@ -9,6 +9,7 @@ import { exerciseOutboxStore } from '../store/exerciseOutboxStore';
 import { notificationsStore } from '../store/notificationsStore';
 import { accountPrefsStore } from '../store/accountPrefsStore';
 import { vocabularyReplica } from './vocabularyReplica';
+import { backfillWordRecordings } from './wordSoundBackfill';
 import { courseDownloader } from './courseDownload';
 import { connectivity } from './connectivity';
 
@@ -279,6 +280,7 @@ export const sessionSync = new SessionSync({
     },
     { name: 'vocabulary replica', flush: () => vocabularyReplica.refresh() },
     // Last and longest: walks the courses, at most twice a day each (offline plan, B3).
+    { name: 'word recordings', flush: () => backfillWordRecordings() },
     { name: 'course materials', flush: () => courseDownloader.run() },
   ],
 });

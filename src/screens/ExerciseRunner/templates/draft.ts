@@ -20,6 +20,12 @@ import { readWritingTaskContent } from './writingTask';
 /** The templates whose body keeps a draft on the attempt. */
 export const DRAFT_TEMPLATES: ReadonlySet<string> = new Set(['writing_task', 'short_answer']);
 
+/**
+ * The templates whose body keeps its work on the phone instead (`localDraft.ts`, platform plan
+ * 903): words put into gaps, corrections made in sentences.
+ */
+export const KEPT_ON_PHONE: ReadonlySet<string> = new Set(['word_bank_gap_fill', 'error_correction']);
+
 /** How long the typing has to stop before the draft is sent — the web's quiet spell is 2 s too. */
 export const DRAFT_QUIET_MS = 2000;
 
@@ -102,6 +108,7 @@ export function resumesWork(templateCode: string, open: OpenAttempt | null): boo
  * mid-way may promise. `writing_task` only when the author left `autosave` on (the web's switch).
  */
 export function keepsDraft(display: ExerciseDisplay | null): boolean {
+  if (display !== null && KEPT_ON_PHONE.has(display.templateCode)) return true;
   if (display === null || !DRAFT_TEMPLATES.has(display.templateCode)) return false;
   if (display.templateCode === 'writing_task') {
     return readWritingTaskContent(display.content)?.settings.autosave ?? false;

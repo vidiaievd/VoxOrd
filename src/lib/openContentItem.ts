@@ -1,6 +1,6 @@
 import type { UnitContentsItem, UnitContentsResult } from '../api/types';
 import type { Screen } from '../navigation/screens';
-import { itemsInOrder } from './nextItem';
+import { exercisesInARow } from './nextItem';
 import { exercisesForLesson, findSourceLessonId } from './sourceLesson';
 
 export interface OpenContentPlace {
@@ -13,8 +13,8 @@ export interface OpenContentPlace {
  * and every other «Next» that names an item, so they never open the same thing two ways.
  *
  * - lesson: the reader, with the exercises the text leads into and whether it was read before;
- * - exercise: the runner over the unit's exercises as one set, at the item's place in it, with
- *   the unit's text lesson for the runners that link back to it (plan 54 Q5);
+ * - exercise: the runner over the exercises standing in a row with it, at its place, with the
+ *   unit's text lesson for the runners that link back to it (plan 54 Q5);
  * - word list and grammar rule: their own readers.
  *
  * Null for a container — a heading, nothing to open.
@@ -35,9 +35,7 @@ export function openContentItem(
         alreadyRead: item.status === 'completed',
       };
     case 'exercise': {
-      const exerciseIds = itemsInOrder(contents)
-        .filter((i) => i.contentType === 'exercise')
-        .map((i) => i.contentId);
+      const exerciseIds = exercisesInARow(contents, item).map((i) => i.contentId);
       const sourceLessonId = findSourceLessonId(contents);
       return {
         name: 'ExerciseRunner',

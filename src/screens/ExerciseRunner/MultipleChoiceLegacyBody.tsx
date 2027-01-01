@@ -4,6 +4,7 @@ import { Icon } from '../../components/ui';
 import { useTheme } from '../../providers/ThemeProvider';
 import { ColorScheme } from '../../theme/colors';
 import type { ExerciseBodyProps } from './ExerciseBody';
+import { TaskInstruction } from './TaskInstruction';
 import { buildMcqAnswer, extractCorrectOptionIds, mcqCanSubmit, type McqContent } from './templates/multipleChoice';
 
 /**
@@ -55,6 +56,7 @@ export function MultipleChoiceLegacyBody({ display, disabled, verdict, onAnswerC
 
   return (
     <View>
+      <TaskInstruction display={display} />
       {content.context ? <Text style={styles.context}>{content.context}</Text> : null}
       <Text style={styles.question}>{content.question}</Text>
       <View style={styles.options}>

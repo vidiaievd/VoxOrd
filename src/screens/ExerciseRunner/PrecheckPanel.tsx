@@ -30,6 +30,7 @@ export function PrecheckPanel({
   itemLabel,
   heardItemIds,
   ownPlan = false,
+  word = false,
 }: {
   result: PrecheckResult;
   /** Names a passage of a reading by its place in the exercise (0-based); absent for a text. */
@@ -43,6 +44,8 @@ export function PrecheckPanel({
   heardItemIds?: ReadonlySet<string>;
   /** The learner's own plan pays, not a school: a spent pool is named as the plan's (1.8-25). */
   ownPlan?: boolean;
+  /** A dictionary word: there is no hand-in to speak of. */
+  word?: boolean;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -59,7 +62,7 @@ export function PrecheckPanel({
   return (
     <View style={styles.panel} accessibilityLiveRegion="polite">
       <Text style={styles.title}>{t('exerciseRunner.precheck.title')}</Text>
-      <Text style={styles.sub}>{t('exerciseRunner.precheck.subtitle')}</Text>
+      {word ? null : <Text style={styles.sub}>{t('exerciseRunner.precheck.subtitle')}</Text>}
 
       {notice.kind === 'line' ? (
         <Text style={styles.line}>{t(`exerciseRunner.precheck.line.${notice.key}`)}</Text>

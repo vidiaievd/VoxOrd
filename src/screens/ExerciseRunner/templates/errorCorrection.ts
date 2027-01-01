@@ -181,3 +181,100 @@ export function buildEcAnswer(
 export function ecCanSubmit(items: EcItem[], value: Record<string, StudentEdits>): boolean {
   return items.length > 0 && items.every((item) => changeCount(value[item.id]) > 0);
 }
+
+/**
+ * Edits kept on the phone, as the sentence can still take them (platform plan 903): only for
+ * sentences the exercise has, and only on words and slots that exist. `null` — nothing to restore.
+ */
+export function readEcDraft(work: unknown, items: EcItem[]): Record<string, StudentEdits> | null {
+  const kept = asRecord(asRecord(work).value);
+  const out: Record<string, StudentEdits> = {};
+  for (const item of items) {
+    const raw = asRecord(kept[item.id]);
+    // A sentence reworded since would take the corrections on the wrong words.
+    if (raw.wrong !== undefined && raw.wrong !== item.wrong) continue;
+    const at = (source: unknown, last: number): Record<number, string> => {
+      const found: Record<number, string> = {};
+      for (const [key, text] of Object.entries(asRecord(source))) {
+        const index = Number(key);
+        if (Number.isInteger(index) && index >= 0 && index <= last && typeof text === 'string') found[index] = text;
+      }
+      return found;
+    };
+    const fix = at(raw.fix, item.words.length - 1);
+    const marked = Object.fromEntries(Object.keys(fix).map((index) => [index, true]));
+    const edits: StudentEdits = { marked, fix, ins: at(raw.ins, item.words.length) };
+    if (changeCount(edits) > 0) out[item.id] = edits;
+  }
+  return Object.keys(out).length === 0 ? null : out;
+}
+
+/** The draft to keep: the edits, each beside the sentence it was made in. */
+export function ecDraft(items: EcItem[], value: Record<string, StudentEdits>): unknown {
+  return {
+    value: Object.fromEntries(
+      items
+        .filter((item) => changeCount(value[item.id]) > 0)
+        .map((item) => [item.id, { wrong: item.wrong, fix: value[item.id].fix, ins: value[item.id].ins }]),
+    ),
+  };
+}
+
+/** The sentence with the learner's edits applied. */
+export function editedSentence(item: EcItem, edits: StudentEdits | undefined): string {
+  const out: string[] = [];
+  for (let slot = 0; slot <= item.words.length; slot += 1) {
+    const inserted = edits?.ins[slot]?.trim();
+    if (inserted) out.push(inserted);
+    if (slot === item.words.length) break;
+    const state = wordState(edits, slot);
+    if (state === 'edited') out.push(edits!.fix[slot].trim());
+    else if (state === 'plain') out.push(item.words[slot]);
+  }
+  return out.join(' ');
+}
+
+const plain = (text: string): string => words(text.toLowerCase().replace(/[.,!?;:«»"“”…]/g, ' ')).join(' ');
+
+/** Whether the learner's sentence is one the author accepts — case and punctuation aside. */
+export function isAccepted(sentence: string, accepted: readonly string[]): boolean {
+  return accepted.some((text) => plain(text) === plain(sentence));
+}
+
+export interface CorrectedWord {
+  text: string;
+  /** `gone` — a word of the faulty sentence the right one has no place for; `new` — put in its place. */
+  kind: 'same' | 'gone' | 'new';
+}
+
+/**
+ * The right sentence written over the faulty one, word by word (longest common run of words) —
+ * the answer shown in the sentence itself rather than in a list under the exercise.
+ */
+export function correctedWords(wrong: string, corrected: string): CorrectedWord[] {
+  const a = words(wrong);
+  const b = words(corrected);
+  const run = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i -= 1) {
+    for (let j = b.length - 1; j >= 0; j -= 1) {
+      run[i][j] = a[i] === b[j] ? run[i + 1][j + 1] + 1 : Math.max(run[i + 1][j], run[i][j + 1]);
+    }
+  }
+  const out: CorrectedWord[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) {
+      out.push({ text: a[i], kind: 'same' });
+      i += 1;
+      j += 1;
+    } else if (i < a.length && (j === b.length || run[i + 1][j] >= run[i][j + 1])) {
+      out.push({ text: a[i], kind: 'gone' });
+      i += 1;
+    } else {
+      out.push({ text: b[j], kind: 'new' });
+      j += 1;
+    }
+  }
+  return out;
+}

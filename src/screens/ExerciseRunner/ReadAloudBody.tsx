@@ -71,6 +71,7 @@ import { AiReviewPanel } from './AiReviewPanel';
 import { PronunciationTrainer } from './PronunciationTrainer';
 import { ReadAloudGraded } from './ReadAloudGraded';
 import { WorkOutcome } from './WorkOutcome';
+import type { SpeechScreen } from './SpeechReview';
 import type { ExerciseBodyProps } from './ExerciseBody';
 import {
   Clock,
@@ -1124,7 +1125,7 @@ function RecorderCard({
         <View style={styles.recHeadRow}>
           <Text style={styles.recHead}>
             {t('exerciseRunner.readAloud.idle.head', {
-              n: own.length,
+              n: rec.takes - remaining,
               total: rec.takes,
             })}
           </Text>
@@ -1425,6 +1426,9 @@ function AfterHandIn({
   const [after, setAfter] = useState<After>(
     from.kind === 'unread' ? { kind: 'unread', dropped: false } : from,
   );
+  /** The recordings of the AI review of a live answer play under their prompts (plan 104). */
+  const playback = useTakePlayback();
+  const [shown, setShown] = useState({ takes: false, redo: false });
   const revision = content.settings.revision;
   /** A school's model listens first: wait for its provisional word under «with the teacher». */
   const aiFirst = after.kind === 'teacher' && after.aiFirst === true;
@@ -1521,14 +1525,51 @@ function AfterHandIn({
   }
 
   if (after.kind === 'unread') {
+    /** A monologue or a dialogue: the AI review is drawn prompt by prompt. */
+    const speechOf = (sourceOfTake: (assetId: string) => TakeSource): SpeechScreen | undefined => {
+      if (content.mode === 'read') return undefined;
+      const labelOf = (itemId: string) => {
+        const i = content.prompts.findIndex(p => p.id === itemId);
+        return content.prompts[i]?.label.trim() || t('exerciseRunner.readAloud.promptN', { n: i + 1 });
+      };
+      return {
+        language: content.language === 'no' ? 'nb' : content.language,
+        prompts: content.prompts.map(p => ({
+          id: p.id,
+          label: labelOf(p.id),
+          partner: p.turn?.partner.trim() || null,
+        })),
+        renderTake: itemId => {
+          const i = recordings.findIndex(r => r.itemId === itemId);
+          const take = recordings[i];
+          if (take === undefined) return null;
+          return (
+            <TakeRow
+              n={i + 1}
+              label={t('exerciseRunner.readAloud.submittedTake', { label: labelOf(itemId) })}
+              seconds={take.seconds}
+              source={sourceOfTake(take.assetId)}
+              playKey={take.assetId}
+              playback={playback}
+              interactive
+            />
+          );
+        },
+        ...(disabled ? {} : { onRedo }),
+        onShown: setShown,
+      };
+    };
     return (
       <SentView
         title={title}
         recordings={recordings}
         content={content}
         sourceOf={sourceOf}
+        playback={playback}
+        takesListed={!shown.takes}
         unread
-        notice={
+        bare={shown.takes || shown.redo}
+        notice={sourceOfTake => (
           <>
             <Text style={styles.sentText}>
               <Text style={styles.bold}>
@@ -1543,8 +1584,9 @@ function AfterHandIn({
               attemptId={attemptId}
               revision={after.dropped ? 'dropped' : 'unread'}
               showKey={content.mode !== 'read'}
+              speech={speechOf(sourceOfTake)}
             />
-            {disabled ? null : (
+            {disabled || shown.redo ? null : (
               <TouchableOpacity
                 style={styles.primary}
                 onPress={onRedo}
@@ -1557,7 +1599,7 @@ function AfterHandIn({
             )}
             {skip('none')}
           </>
-        }
+        )}
         t={t}
         styles={styles}
       />
@@ -1719,6 +1761,8 @@ function SentView({
   graded,
   unread = false,
   byAi = false,
+  takesListed = true,
+  bare = false,
   notice,
   t,
   styles,
@@ -1738,8 +1782,12 @@ function SentView({
   unread?: boolean;
   /** The machine checks it, not a teacher (plan 82). */
   byAi?: boolean;
+  /** Off while the notice plays the recordings itself (plan 104). */
+  takesListed?: boolean;
+  /** The notice brings its own cards, so it is not boxed in another. */
+  bare?: boolean;
   /** In place of «Levert.»: the machine's wait, or why nobody listens. */
-  notice?: React.ReactNode;
+  notice?: React.ReactNode | ((sourceOf: (assetId: string) => TakeSource) => React.ReactNode);
   t: T;
   styles: Styles;
 }) {
@@ -1785,7 +1833,7 @@ function SentView({
         />
       )}
       <View style={styles.takes}>
-        {recordings.map((r, i) => {
+        {(takesListed ? recordings : []).map((r, i) => {
           const label = labelOf(r.itemId);
           return (
             <TakeRow
@@ -1804,7 +1852,9 @@ function SentView({
       {graded !== undefined ? (
         graded(playback, labelOf, sourceOf)
       ) : notice !== undefined ? (
-        <View style={styles.sent}>{notice}</View>
+        <View style={bare ? styles.col : styles.sent}>
+          {typeof notice === 'function' ? notice(sourceOf) : notice}
+        </View>
       ) : (
         <View style={styles.sent}>
           <Text style={styles.sentText}>

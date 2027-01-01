@@ -1,7 +1,8 @@
 import {
   buildGapFillAnswer,
   freeBankSlots,
-  gapFillCanSubmit,
+  draftGapFill,
+  gapFillCanCheck,
   readGapFillTask,
   readGapVerdicts,
   readRevealedGaps,
@@ -26,7 +27,7 @@ const SERVED = {
       tokens: [
         { kind: 'text', text: 'Anne' },
         { kind: 'text', text: 'finner' },
-        { kind: 'gap', gapKey: 's2#2', label: 'G2', before: '', after: ',' },
+        { kind: 'gap', gapKey: 's2#2', label: '2', before: '', after: ',' },
         { kind: 'text', text: 'og' },
         { kind: 'gap', gapKey: 's2#4', label: 'G3', before: '', after: '.' },
       ],
@@ -46,7 +47,7 @@ describe('readGapFillTask', () => {
     expect(task.sentences[1].tokens[2]).toEqual({
       kind: 'gap',
       gapKey: 's2#2',
-      label: 'G2',
+      label: '2',
       before: '',
       after: ',',
     });
@@ -78,11 +79,13 @@ describe('answer', () => {
     });
   });
 
-  it('can be submitted only with every gap filled', () => {
-    expect(gapFillCanSubmit(keys, { a: 'x' })).toBe(false);
-    expect(gapFillCanSubmit(keys, { a: 'x', b: '  ' })).toBe(false);
-    expect(gapFillCanSubmit(keys, { a: 'x', b: 'y' })).toBe(true);
-    expect(gapFillCanSubmit([], {})).toBe(false);
+  it('can be checked with gaps left empty, and again only once something has changed', () => {
+    expect(gapFillCanCheck(keys, {}, null)).toBe(false);
+    expect(gapFillCanCheck(keys, { a: '  ' }, null)).toBe(false);
+    expect(gapFillCanCheck(keys, { a: 'x' }, null)).toBe(true);
+    expect(gapFillCanCheck(keys, { a: 'x ' }, { a: 'x' })).toBe(false);
+    expect(gapFillCanCheck(keys, { a: 'y' }, { a: 'x' })).toBe(true);
+    expect(gapFillCanCheck(keys, { a: 'x', b: 'z' }, { a: 'x' })).toBe(true);
   });
 });
 
@@ -127,7 +130,7 @@ describe('server responses', () => {
         templateCode: 'word_bank_gap_fill',
         answers: [
           { gapKey: 'a', label: 'G1', word: 'retter', why: 'Å rette — исправлять.' },
-          { gapKey: 'b', label: 'G2', word: 'skrivefeil', why: null },
+          { gapKey: 'b', label: '2', word: 'skrivefeil', why: null },
         ],
         attemptClosed: true,
       }),
@@ -141,6 +144,7 @@ describe('server responses', () => {
 describe('restoreGapFill', () => {
   const task = { gapKeys: ['a', 'b', 'c'], bank: ['en', 'to', 'tre'], allowReuse: false };
   const row = {
+    id: 'at-1',
     status: 'SCORED',
     templateCode: 'word_bank_gap_fill',
     score: 33,
@@ -152,6 +156,9 @@ describe('restoreGapFill', () => {
 
   it('puts the last check back with its verdicts', () => {
     expect(restoreGapFill(row, task)).toEqual({
+      attemptId: 'at-1',
+      score: 33,
+      passed: false,
       values: { a: 'en', b: 'tre', c: 'to' },
       verdicts: {
         a: { correct: true, explanation: null },
@@ -178,5 +185,21 @@ describe('restoreGapFill', () => {
       task,
     );
     expect(restored?.values).toEqual({ a: 'en' });
+  });
+  it('marks a gap the check found empty', () => {
+    const restored = restoreGapFill(
+      { ...row, submittedAnswer: { placements: [{ gapKey: 'a', word: 'en' }] } },
+      task,
+    );
+    expect(restored?.values).toEqual({ a: 'en' });
+    expect(restored?.verdicts.b).toEqual({ correct: false, explanation: 'Nei.' });
+  });
+
+  it('lays the words kept on the phone over it, and leaves a right gap as it was', () => {
+    const restored = restoreGapFill(row, task);
+    expect(draftGapFill({ values: { a: 'to', b: 'to', c: '' } }, task, restored)).toEqual({ a: 'en', b: 'to' });
+    expect(draftGapFill({ values: { b: 'tre' } }, task, null)).toEqual({ b: 'tre' });
+    expect(draftGapFill({ values: { b: 'borte' } }, task, null)).toBeNull();
+    expect(draftGapFill(null, task, null)).toBeNull();
   });
 });

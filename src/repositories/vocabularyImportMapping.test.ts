@@ -290,6 +290,7 @@ describe('buildImportPlan', () => {
     const [word] = buildImportPlan(list, makeReader([item]), 'ru').words;
     expect(word).toEqual({
       platformItemId: 'item-1',
+      audioMediaId: null,
       word: 'danse',
       languageCode: 'no',
       partOfSpeech: 'verb',

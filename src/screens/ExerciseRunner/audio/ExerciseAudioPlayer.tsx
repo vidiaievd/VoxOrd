@@ -284,7 +284,8 @@ const makeStyles = (colors: ColorScheme) =>
     track: {
       height: 6,
       borderRadius: 3,
-      backgroundColor: colors.surface,
+      // One step off the card, or the unplayed part of the bar is invisible on it.
+      backgroundColor: colors.neutral800,
       overflow: 'hidden',
       justifyContent: 'center',
     },

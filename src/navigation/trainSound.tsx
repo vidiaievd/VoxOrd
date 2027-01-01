@@ -8,7 +8,8 @@ import React, { createContext, useContext } from 'react';
  * navigator's business: it provides this, and a card without it (tests, or a host that has
  * no navigator) simply draws no «Train» button.
  */
-type TrainSound = (atomId: string) => void;
+/** Without a sound — the pronunciation section as the Practice tab opens it (plan 104). */
+type TrainSound = (atomId?: string) => void;
 
 const TrainSoundContext = createContext<TrainSound | null>(null);
 

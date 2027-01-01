@@ -59,7 +59,7 @@ export interface SoundHandle {
 
 export type SoundFactory = (url: string, onLoad: (error: Error | null) => void) => SoundHandle;
 
-const nativeSound: SoundFactory = (url, onLoad) => {
+export const nativeSound: SoundFactory = (url, onLoad) => {
   const sound: Sound = new Sound(url, undefined, error => {
     onLoad(error ? new Error(error.message ?? 'Failed to load audio') : null);
   });

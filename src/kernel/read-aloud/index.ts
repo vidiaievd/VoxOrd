@@ -120,6 +120,9 @@ export {
   snapshotOf,
 } from './rubric';
 
+export type { SpeechPromptScore, SpeechReviewScore } from './speech-review';
+export { enoughReviewed, isByEar, machineCanReviewSpeech, scoreSpeechReview } from './speech-review';
+
 export type {
   Notice,
   Phase,

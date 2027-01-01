@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from '../../i18n';
@@ -7,13 +7,21 @@ import { useTheme } from '../../providers/ThemeProvider';
 import { useModal } from '../../providers/ModalProvider';
 import { useLessonReader } from '../../hooks/useLessonReader';
 import { useMarkLessonRead } from '../../hooks/useMarkLessonRead';
+import { useNextStep } from '../../hooks/useNextStep';
 import { useUnitNumber } from '../../hooks/useUnitNumber';
+import type { Screen } from '../../navigation/screens';
+import { useRuleUnits } from '../../hooks/useRuleUnits';
+import { useSwrResource } from '../../hooks/useSwrResource';
+import { lessonSpansResource } from '../../lib/courseResources';
+import type { LessonTextSpan } from '../../api/lessons';
 import { buildGlossaryIndex } from '../../utils/tokenizeGlossary';
 import { ParagraphView } from './ParagraphView';
+import { DialogueView } from './DialogueView';
 import { AudioLessonView } from './AudioLessonView';
 import { NarrationBar } from './NarrationBar';
 import { RelatedMaterial } from './RelatedMaterial';
 import { useNarration, useNarrationId } from '../../hooks/useNarration';
+import { useDialoguePlayer } from '../../hooks/useDialoguePlayer';
 import { wordCaptureQueueStore } from '../../store/wordCaptureQueueStore';
 import { settingsStore, READER_FONT_SIZES } from '../../store/settingsStore';
 import { syncMyWords } from '../../lib/myWordsSync';
@@ -53,9 +61,14 @@ interface LessonReaderScreenProps {
   onOpenRule: (ruleId: string, unitId: string) => void;
   /** Runs the exercises written to this text. */
   onOpenExercises: (exerciseIds: string[]) => void;
+  /** Opens the unit's next step — «Next» under an explanation. */
+  onOpen: (screen: Screen) => void;
 }
 
 const NO_IDS: readonly string[] = [];
+
+/** How often a dialogue asks where the recording is, to show the line sounding. */
+const DIALOGUE_POLL_MS = 200;
 
 export function LessonReaderScreen({
   lessonId,
@@ -67,6 +80,7 @@ export function LessonReaderScreen({
   alreadyRead = false,
   onOpenRule,
   onOpenExercises,
+  onOpen,
 }: LessonReaderScreenProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
@@ -75,10 +89,17 @@ export function LessonReaderScreen({
   const unitNumber = useUnitNumber(courseId, unitId);
   const { status, data, error, refresh } = useLessonReader(lessonId, courseId);
   const { status: markStatus, error: markError, markAsRead } = useMarkLessonRead(lessonId);
+  // An explanation is about the course, not a text to study: no recording, no pronunciation,
+  // and it leads to the unit's next step rather than to exercises.
+  const isGuide = data?.kind === 'guide';
+  // A conversation to understand by ear: played line by line, without pronunciation or colours.
+  const isDialogue = data?.kind === 'dialogue';
+  const next = useNextStep({ unitId, courseId }, 'lesson', lessonId);
   // A text's recording, when it has one (plan 74 narrates texts into it). Looked for only on
-  // a text: an audio lesson's whole screen is its recording already.
-  const narrationId = useNarrationId(data?.kind === 'text' ? data.mediaIds : []);
-  const narration = useNarration(narrationId);
+  // a text and a dialogue: an audio lesson's whole screen is its recording already.
+  const mediaIds = data && (data.kind === 'text' || isDialogue) ? data.mediaIds : NO_IDS;
+  const narrationId = useNarrationId(mediaIds);
+  const narration = useNarration(narrationId, isDialogue ? DIALOGUE_POLL_MS : undefined);
   // Pronunciation under the text — Norwegian only, fetched once the learner leaves «Meaning».
   const prosodySettings = useProsodySettings();
   const prosodyAvailable =
@@ -94,6 +115,47 @@ export function LessonReaderScreen({
     () => buildGlossaryIndex(data?.glossary ?? []),
     [data?.glossary],
   );
+  // The author's notes on the text's phrases and grammar; the text never waits for them.
+  const spansResource = useMemo(
+    () =>
+      data?.kind === 'text' && data.variantId
+        ? lessonSpansResource(lessonId, data.variantId)
+        : null,
+    [lessonId, data?.kind, data?.variantId],
+  );
+  const spans = useSwrResource<LessonTextSpan[]>(
+    spansResource?.key ?? null,
+    () => spansResource!.load(),
+  ).data;
+  const spansByParagraph = useMemo(() => {
+    const byIndex = new Map<number, LessonTextSpan[]>();
+    for (const span of spansResource ? (spans ?? []) : []) {
+      const list = byIndex.get(span.paragraphIndex) ?? [];
+      list.push(span);
+      byIndex.set(span.paragraphIndex, list);
+    }
+    return byIndex;
+  }, [spansResource, spans]);
+  const ruleUnits = useRuleUnits(
+    (spans ?? []).flatMap(span => (span.kind === 'grammar' && span.refId ? [span.refId] : [])),
+    unitId,
+    courseId,
+  );
+  const openSpan = useCallback(
+    (span: LessonTextSpan) => {
+      const ruleUnit = span.refId ? ruleUnits.get(span.refId) : undefined;
+      show({
+        type: 'annotation',
+        span,
+        courseId,
+        ...(span.kind === 'grammar' && ruleUnit
+          ? { onOpenRule: () => onOpenRule(span.refId!, ruleUnit) }
+          : {}),
+      });
+    },
+    [ruleUnits, show, courseId, onOpenRule],
+  );
+
   // Words can be added to «My words» once the text's language is known.
   const capture = useMemo<ReaderCapture | null>(
     () =>
@@ -108,6 +170,7 @@ export function LessonReaderScreen({
   );
 
   const paragraphs = useMemo(() => data?.paragraphs ?? [], [data?.paragraphs]);
+  const dialogue = useDialoguePlayer({ paragraphs, mediaIds, narration });
   const tones = useMemo(
     () =>
       paragraphTones(
@@ -151,6 +214,11 @@ export function LessonReaderScreen({
     the learner from the practice. Closing does wait, so a failure is shown where it happened.
   */
   const handleFinish = async () => {
+    if (isGuide && next.screen) {
+      markAsRead().catch(() => undefined);
+      onOpen(next.screen);
+      return;
+    }
     if (onPractice) {
       markAsRead().catch(() => undefined);
       onPractice();
@@ -185,7 +253,13 @@ export function LessonReaderScreen({
         block
         size={48}
         variant="primary"
-        label={onPractice ? t('lessonReader.toExercises') : t('lessonReader.finish')}
+        label={
+          isGuide
+            ? next.label
+            : onPractice
+              ? t('lessonReader.toExercises')
+              : t('lessonReader.finish')
+        }
         disabled={markStatus === 'submitting'}
         onPress={handleFinish}
       />
@@ -201,7 +275,7 @@ export function LessonReaderScreen({
         parentLabel={unitNumber ? t('lessonReader.back', { n: unitNumber }) : t('lessonReader.title')}
         onBack={onBack}
         right={
-          data?.kind === 'text'
+          data?.kind === 'text' || isGuide || isDialogue
             ? {
                 icon: 'TextAa',
                 accessibilityLabel: t('lessonReader.textSize'),
@@ -211,7 +285,7 @@ export function LessonReaderScreen({
         }
       />
 
-      {teachesTheory(data?.targetLanguage) ? (
+      {!isGuide && !isDialogue && teachesTheory(data?.targetLanguage) ? (
         <View style={{ paddingHorizontal: 16, paddingBottom: 6 }}>
           <TheoryButton />
         </View>
@@ -235,7 +309,7 @@ export function LessonReaderScreen({
         </View>
       )}
 
-      {status === 'loaded' && data && data.kind !== 'text' && data.kind !== 'audio' && (
+      {status === 'loaded' && data && data.kind !== 'text' && data.kind !== 'audio' && !isGuide && !isDialogue && (
         <View style={centered}>
           <Text style={[typography.cardTitleMedium, { color: colors.text, textAlign: 'center' }]}>
             {t('lessonReader.unsupportedKind')}
@@ -247,9 +321,9 @@ export function LessonReaderScreen({
         <AudioLessonView lessonId={lessonId} data={data} onFinished={onBack} related={related} />
       )}
 
-      {status === 'loaded' && data && data.kind === 'text' && (
+      {status === 'loaded' && data && (data.kind === 'text' || isGuide || isDialogue) && (
         <>
-          {narrationId ? <NarrationBar narration={narration} /> : null}
+          {narrationId ? <NarrationBar narration={isDialogue ? dialogue.bar : narration} /> : null}
           <ReaderCaptureContext.Provider value={capture}>
             <ScrollView
               contentContainerStyle={{
@@ -285,30 +359,45 @@ export function LessonReaderScreen({
                   <LessonSentenceDrill layers={prosodyLayers} lens={prosodySettings.lens} />
                 </>
               )}
-              {paragraphs.map((paragraph, i) => (
-                <ParagraphView
-                  key={i}
-                  paragraph={paragraph}
-                  paragraphIndex={i}
-                  glossaryIndex={glossaryIndex}
-                  textStyle={{ fontSize: readerFontSize, tone: tones[i] ?? 'plain' }}
-                  prosody={
-                    drawnLens !== null && prosodyLayers?.[i]?.text === paragraph.target
-                      ? { lens: drawnLens, data: prosodyLayers[i]! }
-                      : null
-                  }
+              {isDialogue ? (
+                <DialogueView
+                  paragraphs={paragraphs}
+                  glossary={data.glossary}
+                  player={dialogue}
+                  fontSize={readerFontSize}
                 />
-              ))}
+              ) : (
+                // Its own box, so the page's gap between sections does not part the paragraphs.
+                <View style={isGuide ? undefined : { gap: 14 }}>
+                  {paragraphs.map((paragraph, i) => (
+                    <ParagraphView
+                      compact={isGuide}
+                      key={i}
+                      paragraph={paragraph}
+                      paragraphIndex={i}
+                      glossaryIndex={glossaryIndex}
+                      spans={spansByParagraph.get(i)}
+                      onOpenSpan={openSpan}
+                      textStyle={{ fontSize: readerFontSize, tone: tones[i] ?? 'plain' }}
+                      prosody={
+                        drawnLens !== null && prosodyLayers?.[i]?.text === paragraph.target
+                          ? { lens: drawnLens, data: prosodyLayers[i]! }
+                          : null
+                      }
+                    />
+                  ))}
+                </View>
+              )}
               {paragraphs.length === 0 && (
                 <Text style={[typography.body, { color: colors.neutral400, textAlign: 'center' }]}>
                   {t('lessonReader.noContent')}
                 </Text>
               )}
-              {related}
-              {!alreadyRead && <View style={{ marginTop: 14 }}>{finishControls}</View>}
+              {isGuide ? null : related}
+              {!alreadyRead && !isGuide && <View style={{ marginTop: 14 }}>{finishControls}</View>}
             </ScrollView>
           </ReaderCaptureContext.Provider>
-          {alreadyRead && (
+          {(alreadyRead || isGuide) && (
             <View
               style={{
                 paddingHorizontal: 18,

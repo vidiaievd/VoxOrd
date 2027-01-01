@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n';
 import { useTheme } from '../../providers/ThemeProvider';
 import { ColorScheme } from '../../theme/colors';
 import type { ExerciseBodyProps } from './ExerciseBody';
+import { TaskInstruction } from './TaskInstruction';
 import {
   buildShortAnswerAnswer,
   extractReferenceAnswer,
@@ -41,6 +42,7 @@ export function ShortAnswerLegacyBody({ display, disabled, verdict, onAnswerChan
 
   return (
     <View>
+      <TaskInstruction display={display} />
       {content.context ? <Text style={styles.context}>{content.context}</Text> : null}
       <Text style={styles.question}>{content.question}</Text>
       <TextInput

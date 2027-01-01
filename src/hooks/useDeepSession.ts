@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { sessionRepository } from '../repositories/SessionRepository';
 import { deepSessionRepository } from '../repositories/DeepSessionRepository';
+import { settingsStore } from '../store/settingsStore';
 
 export type DeepPhase =
   | 'flashcard'
@@ -13,6 +14,13 @@ export interface DeepSessionWord {
   wordId: number;
   word: string;
   translation: string;
+  languageCode?: string;
+  audioMediaId?: string | null;
+  /** The platform's id of the word; null for a word only this phone has. */
+  platformItemId?: string | null;
+  /** For the card phase: what the word is and, for a noun, its gender. */
+  partOfSpeech?: string | null;
+  gender?: string | null;
 }
 
 export interface DeepSessionState {
@@ -68,7 +76,7 @@ export function useDeepSession(deckId: number): UseDeepSessionResult {
       setIsLoading(true);
       const [sid, words] = await Promise.all([
         sessionRepository.create('deep', deckId),
-        deepSessionRepository.loadWordsForDeck(deckId),
+        deepSessionRepository.loadWordsForDeck(deckId, settingsStore.get('cardsPerSession')),
       ]);
       if (!cancelled) {
         setState(prev => ({

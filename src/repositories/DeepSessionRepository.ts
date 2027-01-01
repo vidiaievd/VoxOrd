@@ -7,6 +7,7 @@ import { DeepSessionWord } from '../hooks/useDeepSession';
 class DeepSessionRepository {
   async loadWordsForDeck(
     deckId: number,
+    limit: number,
     translationLang: string = currentTranslationLanguage(),
   ): Promise<DeepSessionWord[]> {
     const db = getDatabase();
@@ -15,19 +16,29 @@ class DeepSessionRepository {
       `SELECT
          w.id          AS wordId,
          w.word,
+         w.languageCode,
+         w.audioMediaId,
+         w.platformItemId,
+         w.partOfSpeech,
+         w.gender,
          t.translation
        FROM ${TABLE.WORDS}        w
        JOIN ${TABLE.DECK_WORDS}   dw ON dw.wordId = w.id AND dw.deckId = ?
        ${translationJoin()}
        ORDER BY RANDOM()
-       LIMIT 20;`,
-      [deckId, translationLang],
+       LIMIT ?;`,
+      [deckId, translationLang, limit],
     );
 
     return (result.rows ?? []).map(r => ({
       wordId: r.wordId as number,
       word: r.word as string,
       translation: r.translation as string,
+      languageCode: r.languageCode as string,
+      audioMediaId: r.audioMediaId as string | null,
+      platformItemId: r.platformItemId as string | null,
+      partOfSpeech: r.partOfSpeech as string | null,
+      gender: r.gender as string | null,
     }));
   }
 
@@ -43,6 +54,11 @@ class DeepSessionRepository {
       `SELECT
          w.id          AS wordId,
          w.word,
+         w.languageCode,
+         w.audioMediaId,
+         w.platformItemId,
+         w.partOfSpeech,
+         w.gender,
          t.translation
        FROM ${TABLE.WORDS}        w
        ${translationJoin()}
@@ -55,6 +71,11 @@ class DeepSessionRepository {
       wordId: r.wordId as number,
       word: r.word as string,
       translation: r.translation as string,
+      languageCode: r.languageCode as string,
+      audioMediaId: r.audioMediaId as string | null,
+      platformItemId: r.platformItemId as string | null,
+      partOfSpeech: r.partOfSpeech as string | null,
+      gender: r.gender as string | null,
     }));
   }
 }

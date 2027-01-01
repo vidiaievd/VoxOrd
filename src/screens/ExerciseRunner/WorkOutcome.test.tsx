@@ -10,6 +10,9 @@ import { WorkOutcome } from './WorkOutcome';
 
 const mockGetAttemptKey = jest.fn();
 const mockSendSelfRating = jest.fn();
+const mockSendDispute = jest.fn();
+const mockNames = jest.fn();
+const mockTrain = jest.fn();
 const mockTakePlusHint = jest.fn();
 const mockClosePlusHint = jest.fn();
 let mockFreePlan = false;
@@ -18,6 +21,15 @@ jest.mock('../../api/learnerKey', () => ({
   ...jest.requireActual('../../api/learnerKey'),
   getAttemptKey: (...a: unknown[]) => mockGetAttemptKey(...a),
   sendSelfRating: (...a: unknown[]) => mockSendSelfRating(...a),
+  sendDispute: (...a: unknown[]) => mockSendDispute(...a),
+}));
+
+jest.mock('../../api/speechTasks', () => ({
+  getSpeechTaskNames: (...a: unknown[]) => mockNames(...a),
+}));
+
+jest.mock('../../navigation/trainSound', () => ({
+  useTrainSound: () => mockTrain,
 }));
 
 jest.mock('../../store/plusHintStore', () => ({
@@ -76,6 +88,10 @@ beforeEach(() => {
   mockSendSelfRating.mockReset();
   mockTakePlusHint.mockReset();
   mockClosePlusHint.mockReset();
+  mockSendDispute.mockReset();
+  mockNames.mockReset();
+  mockNames.mockResolvedValue(new Map([['a.b', 'Explain why']]));
+  mockTrain.mockReset();
   mockTakePlusHint.mockResolvedValue(true);
   mockFreePlan = false;
 });
@@ -171,11 +187,32 @@ describe('a model’s advisory review (platform plan 91, 1.8-91)', () => {
     suggestedRating: 'HARD',
     comment: 'A good translation; the verb slips once.',
     remarks: [
-      { itemId: 'i1', sentenceIndex: 0, aspect: 'grammar', fragment: 'bo', comment: 'Present tense.', suggestion: 'bor' },
+      {
+        index: 0,
+        disputed: false,
+        itemId: 'i1',
+        sentenceIndex: 0,
+        aspect: 'grammar',
+        fragment: 'bo',
+        comment: 'Present tense.',
+        suggestion: 'bor',
+      },
     ],
     marks: null,
+    speech: null,
+    speechMarks: [],
+    availableAt: null,
   };
-  const PENDING = { status: 'pending', suggestedRating: null, comment: null, remarks: [], marks: null };
+  const PENDING = {
+    status: 'pending',
+    suggestedRating: null,
+    comment: null,
+    remarks: [],
+    marks: null,
+    speech: null,
+    speechMarks: [],
+    availableAt: null,
+  };
   const read = (advisory: unknown, selfRating: string | null = null) => ({
     status: 'NO_REVIEWER',
     templateCode: 'translate_to_target',
@@ -264,5 +301,145 @@ describe('a model’s advisory review (platform plan 91, 1.8-91)', () => {
     expect(all).not.toContain('exerciseRunner.selfReview.advisory.label');
     expect(all).toContain('exerciseRunner.selfReview.askWithKey');
     expect(button(tree, 'exerciseRunner.selfReview.ratingHard')).toBeDefined();
+  });
+});
+
+describe('a live answer’s review (platform plan 104)', () => {
+  const shown = jest.fn();
+  const redo = jest.fn();
+  const SPEECH = {
+    language: 'nb',
+    prompts: [
+      { id: 'p1', label: '1. Who got it?', partner: 'Fikk alle?' },
+      { id: 'p2', label: '2. Are we done?', partner: null },
+    ],
+    renderTake: (id: string) => <Text>{`take-${id}`}</Text>,
+    onRedo: redo,
+    onShown: shown,
+  };
+  const prompt = (itemId: string, status: 'reviewed' | 'unclear') => ({
+    itemId,
+    status,
+    words: [{ text: 'nei', agreed: true }],
+    marks: [{ criterionId: 'c1', mark: 3 }],
+    points: status === 'reviewed' ? 6 : null,
+    max: status === 'reviewed' ? 9 : null,
+  });
+  const review = (statuses: ('reviewed' | 'unclear')[]) => ({
+    status: 'ready',
+    suggestedRating: statuses.includes('reviewed') ? 'GOOD' : null,
+    comment: 'You explained the reason.',
+    remarks: statuses.includes('reviewed')
+      ? [
+          {
+            index: 0,
+            disputed: false,
+            itemId: 'p1',
+            sentenceIndex: 0,
+            aspect: 'order',
+            fragment: 'på fredag vi rullet',
+            comment: 'The verb follows.',
+            suggestion: 'på fredag rullet vi',
+          },
+        ]
+      : [],
+    marks: null,
+    speech: {
+      points: 6,
+      max: 9,
+      criteria: [{ id: 'c1', name: 'Content', weight: 2, marked: true }],
+      prompts: statuses.map((s, i) => prompt(`p${i + 1}`, s)),
+    },
+    speechMarks: statuses.includes('reviewed')
+      ? [{ index: 0, itemKey: 'p1', taskKey: 'a.b', result: 'yes', reason: 'Named.', disputed: false }]
+      : [],
+    availableAt: null,
+  });
+  const read = (advisory: unknown) => ({
+    status: 'NO_REVIEWER',
+    templateCode: 'read_aloud',
+    key: null,
+    selfRating: null,
+    advisory,
+    criteria: new Map(),
+  });
+  const press = async (tree: ReactTestRenderer.ReactTestRenderer, label: string) => {
+    const found = tree.root.findAll(
+      n => n.type === TouchableOpacity && n.findAllByType(Text).some(x => x.props.children === label),
+    )[0];
+    await act(async () => {
+      found.props.onPress();
+    });
+  };
+  const T = 'exerciseRunner.selfReview.speech';
+
+  beforeEach(() => {
+    shown.mockReset();
+    redo.mockReset();
+  });
+
+  it('prompt by prompt: recording, what was heard, the task mark, the remark, the criteria', async () => {
+    mockGetAttemptKey.mockResolvedValue(read(review(['reviewed', 'unclear'])));
+    const tree = await mount({ speech: SPEECH });
+    const all = texts(tree);
+    expect(all).toContain('1. Who got it?');
+    expect(all).toContain('take-p1');
+    expect(all).toContain('Explain why');
+    expect(all).toContain('på fredag rullet vi');
+    expect(all).toContain(`${T}.criterionTwice`);
+    expect(all).toContain(`${T}.unclearBody`);
+    expect(all).toContain(`${T}.rulesSooner`);
+    expect(mockNames).toHaveBeenCalledWith('nb', 'en');
+    expect(shown).toHaveBeenLastCalledWith({ takes: true, redo: true });
+    await press(tree, `${T}.trainPronunciation`);
+    expect(mockTrain).toHaveBeenCalledWith();
+  });
+
+  it('«I said something else» and «I disagree» replace the review with the server’s answer', async () => {
+    const ready = review(['reviewed']);
+    mockGetAttemptKey.mockResolvedValue(read(ready));
+    mockSendDispute.mockResolvedValue({
+      ok: true,
+      advisory: { ...ready, remarks: [{ ...ready.remarks[0], disputed: true }] },
+    });
+    const tree = await mount({ speech: SPEECH });
+    await press(tree, `${T}.saidOther`);
+    expect(mockSendDispute).toHaveBeenCalledWith('ex-1', 'att-1', 'remarks', 0, true);
+    expect(texts(tree)).toContain(`${T}.withdrawn`);
+    expect(texts(tree)).not.toContain(`${T}.rulesSooner`);
+
+    mockSendDispute.mockResolvedValue({ ok: false, reason: 'failed' });
+    await press(tree, `${T}.disagree`);
+    expect(mockSendDispute).toHaveBeenLastCalledWith('ex-1', 'att-1', 'speech-marks', 0, true);
+    expect(texts(tree)).toContain(`${T}.disputeFailed`);
+  });
+
+  it('nothing made out: no marks, «record again», the rating still offered', async () => {
+    mockGetAttemptKey.mockResolvedValue(read(review(['unclear', 'unclear'])));
+    const tree = await mount({ speech: SPEECH });
+    expect(texts(tree)).toContain(`${T}.notMadeOutTitle`);
+    expect(texts(tree)).not.toContain(`${T}.points`);
+    expect(texts(tree)).toContain('exerciseRunner.selfReview.ratingGood');
+    expect(shown).toHaveBeenLastCalledWith({ takes: false, redo: true });
+    await press(tree, `${T}.recordAgain`);
+    expect(redo).toHaveBeenCalled();
+  });
+
+  it('the month’s reviews are spent: the day they come back', async () => {
+    mockGetAttemptKey.mockResolvedValue(
+      read({
+        status: 'unavailable',
+        suggestedRating: null,
+        comment: null,
+        remarks: [],
+        marks: null,
+        speech: null,
+        speechMarks: [],
+        availableAt: '2027-01-14T00:00:00Z',
+      }),
+    );
+    const tree = await mount({ speech: SPEECH });
+    expect(texts(tree)).toContain(`${T}.spentBody`);
+    expect(shown).toHaveBeenLastCalledWith({ takes: false, redo: false });
   });
 });

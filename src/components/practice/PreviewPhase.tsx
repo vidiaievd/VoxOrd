@@ -9,7 +9,8 @@ import { Button } from '../ui/Button';
 import { Overline } from '../ui/Overline';
 import { Skeleton } from '../ui/Skeleton';
 import { PhaseFooter } from './PhaseFooter';
-import { useSpeakWord } from './useSpeakWord';
+import { useCardSound } from '../../hooks/useWordSound';
+import { prefetchWordSounds } from '../../services/wordPlayer';
 
 export interface PreviewPhaseProps {
   deckId: number;
@@ -34,11 +35,27 @@ export function PreviewPhase({
 }: PreviewPhaseProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
-  const { speak, canSpeak } = useSpeakWord(languageCode);
   const { word, isLoading, onSwipe } = useCard(deckId, 'review', words, () => onDone());
   const [revealed, setRevealed] = useState(false);
   const [index, setIndex] = useState(0);
   const shown = useRef(new Animated.Value(0)).current;
+
+  const sound = useCardSound(
+    {
+      key: word?.id ?? '',
+      text: word?.word ?? '',
+      language: languageCode,
+      audioMediaId: word?.audioMediaId,
+    },
+    revealed,
+  );
+  // The queue is shuffled, so which words come next is not known here: the set is small
+  // (≤ 20) and all of it is wanted within minutes.
+  useEffect(() => {
+    void prefetchWordSounds(
+      words.map(w => ({ text: w.word, language: languageCode, audioMediaId: w.audioMediaId })),
+    );
+  }, [words, languageCode]);
 
   useEffect(() => {
     onProgress?.(Math.min(index + 1, words.length), words.length);
@@ -57,6 +74,8 @@ export function PreviewPhase({
 
   const next = () => {
     if (!revealed) return;
+    sound.cancel();
+    setRevealed(false);
     setIndex(i => i + 1);
     void onSwipe('right');
   };
@@ -102,14 +121,14 @@ export function PreviewPhase({
             >
               {word.word}
             </Text>
-            {canSpeak ? (
+            {sound.canSay ? (
               <Button
                 variant="ghost"
                 size={40}
                 iconOnly
                 icon="SpeakerHigh"
                 accessibilityLabel={t('reviewSession.listen')}
-                onPress={() => speak(word.word)}
+                onPress={sound.say}
               />
             ) : null}
           </View>

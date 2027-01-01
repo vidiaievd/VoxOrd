@@ -1,42 +1,110 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { getNextWord, Word } from '../db/words';
+import { countWaitingWords, getNextWord, getUpcomingSounds, getWordForms, Word } from '../db/words';
+import { prefetchWordSounds } from '../services/wordPlayer';
+import { PREFETCH_AHEAD } from './useWordSound';
 import { sessionRepository } from '../repositories/SessionRepository';
 import { userRepository } from '../repositories/UserRepository';
 import { activityRepository } from '../repositories/ActivityRepository';
 import { DeepSessionWord } from './useDeepSession';
+import { createDirectionPicker, type CardDirection } from '../lib/cardDirection';
+import { isExperimentOn } from '../lib/experiments';
+import { currentTranslationLanguage } from '../lib/translationLanguage';
+import { cardStateRepository } from '../repositories/CardStateRepository';
+import { wordExampleRepository } from '../repositories/WordExampleRepository';
+import { settingsStore } from '../store/settingsStore';
 import type { ExerciseTracking } from './exerciseTracking';
 
 export type SwipeDirection = 'left' | 'right';
 export type FlashcardMode = 'assessment' | 'review';
 
+/** The example sentence on the back of a card. */
+export interface CardExample {
+  sentence: string;
+  translation: string | null;
+}
+
+interface Card {
+  word: Word;
+  direction: CardDirection;
+  example: CardExample | null;
+}
+
 export interface UseCardResult {
   word: Word | null;
+  direction: CardDirection;
+  example: CardExample | null;
+  /** The sitting stopped at «Cards per session» with more words still waiting. */
+  limitReached: boolean;
+  /** Cards this sitting holds at most. */
+  limit: number;
   isLoading: boolean;
   isEmpty: boolean;
   isFlipped: boolean;
   sessionId: number | null;
   /** Cards decided so far this sitting. */
   answered: number;
-  /** Cards in the sitting when it is a fixed queue (the deep session's phase); else null. */
+  /** Cards in the sitting: the fixed queue's length, or the words waiting up to `limit`; null until counted. */
   total: number | null;
   onSwipe: (direction: SwipeDirection) => Promise<void>;
   onFlip: () => void;
 }
 
-// Convert DeepSessionWord to Word shape for FlipCard compatibility
+// Convert DeepSessionWord to the Word shape a card takes
 function toWord(dsw: DeepSessionWord): Word {
   return {
     id: dsw.wordId,
     word: dsw.word,
     translation: dsw.translation,
+    languageCode: dsw.languageCode,
+    audioMediaId: dsw.audioMediaId,
+    platformItemId: dsw.platformItemId ?? null,
     status: 'new',
-    partOfSpeech: null,
-    gender: null,
+    partOfSpeech: dsw.partOfSpeech ?? null,
+    gender: dsw.gender ?? null,
     level: null,
     ordbokenUrl: null,
     imageUrl: null,
     forms: [],
   } as unknown as Word;
+}
+
+/**
+ * Which way round the word goes and what its back shows. Neither is worth losing a card over:
+ * a read that fails leaves a plain forward card.
+ */
+async function toCard(
+  word: Word,
+  deckId: number,
+  pick: ReturnType<typeof createDirectionPicker>,
+): Promise<Card> {
+  const reverseAllowed = isExperimentOn('reverseCards', settingsStore.get('experiments'));
+  const [familiar, examples, forms] = await Promise.all([
+    reverseAllowed
+      ? cardStateRepository.isFamiliar(word.id, deckId).catch(e => {
+          console.warn('[Cards] State of the word not read:', e);
+          return false;
+        })
+      : false,
+    wordExampleRepository.getForWord(word.id, currentTranslationLanguage()).catch(e => {
+      console.warn('[Cards] Example not read:', e);
+      return [];
+    }),
+    // A word of the deep session's queue comes without its forms.
+    word.forms?.length
+      ? word.forms
+      : getWordForms(word.id).catch(e => {
+          console.warn('[Cards] Forms not read:', e);
+          return [];
+        }),
+  ]);
+  const example = examples[0];
+  return {
+    word: { ...word, forms },
+    direction: pick(word.id, familiar, reverseAllowed),
+    example: example
+      ? { sentence: example.sentence, translation: example.translation }
+      : null,
+  };
 }
 
 export function useCard(
@@ -46,12 +114,18 @@ export function useCard(
   onDeepDone?: (weakIds: number[], correctCount: number) => void,
   tracking?: ExerciseTracking,
 ): UseCardResult {
-  const [word, setWord] = useState<Word | null>(null);
+  const [card, setCard] = useState<Card | null>(null);
+  const word = card?.word ?? null;
+  const [limitReached, setLimitReached] = useState(false);
+  // Read once: a sitting keeps the size it started with.
+  const limit = useRef(settingsStore.get('cardsPerSession')).current;
+  const pickRef = useRef(createDirectionPicker());
   const [isLoading, setIsLoading] = useState(true);
   const [isEmpty, setIsEmpty] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [answered, setAnswered] = useState(0);
+  const [waiting, setWaiting] = useState<number | null>(null);
 
   const totalRef = useRef(0);
   const correctRef = useRef(0);
@@ -93,19 +167,29 @@ export function useCard(
           if (!first) {
             setIsEmpty(true);
           } else {
-            setWord(toWord(first));
+            const prepared = await toCard(toWord(first), deckId, pickRef.current);
+            if (cancelled) return;
+            setCard(prepared);
             shownAtRef.current = Date.now();
           }
           setIsLoading(false);
         }
       } else {
         // Normal mode — load from DB
+        countWaitingWords(deckId).then(
+          n => {
+            if (!cancelled) setWaiting(Math.min(n, limit));
+          },
+          e => console.warn('[Cards] Waiting words not counted:', e),
+        );
         const first = await getNextWord(deckId);
         if (!cancelled) {
           if (!first) {
             setIsEmpty(true);
           } else {
-            setWord(first);
+            const prepared = await toCard(first, deckId, pickRef.current);
+            if (cancelled) return;
+            setCard(prepared);
             shownAtRef.current = Date.now();
           }
           setIsLoading(false);
@@ -118,6 +202,25 @@ export function useCard(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckId]);
+
+  // The sounds of the cards coming up are fetched while this one is on screen (plan 106, Р3).
+  useEffect(() => {
+    if (!word) return;
+    let cancelled = false;
+    (async () => {
+      const ahead = isDeepMode
+        ? queueRef.current.slice(0, PREFETCH_AHEAD).map(w => ({
+            text: w.word,
+            language: w.languageCode,
+            audioMediaId: w.audioMediaId,
+          }))
+        : await getUpcomingSounds(deckId, [...seenRef.current, word.id], PREFETCH_AHEAD);
+      if (!cancelled) await prefetchWordSounds(ahead);
+    })().catch(e => console.warn('[Cards] Sounds not fetched ahead:', e));
+    return () => {
+      cancelled = true;
+    };
+  }, [word, deckId, isDeepMode]);
 
   const finishSession = useCallback(
     async (sid: number) => {
@@ -145,23 +248,25 @@ export function useCard(
           if (sessionId) await finishSession(sessionId);
           onDeepDone?.(Array.from(weakIdsRef.current), correctRef.current);
         } else {
-          setWord(toWord(next));
+          setCard(await toCard(toWord(next), deckId, pickRef.current));
           setIsFlipped(false);
           shownAtRef.current = Date.now();
         }
       } else {
         const next = await getNextWord(deckId, seenRef.current);
-        if (!next) {
+        const full = seenRef.current.length >= limit;
+        if (!next || full) {
+          setLimitReached(!!next);
           setIsEmpty(true);
           if (sessionId) await finishSession(sessionId);
         } else {
-          setWord(next);
+          setCard(await toCard(next, deckId, pickRef.current));
           setIsFlipped(false);
           shownAtRef.current = Date.now();
         }
       }
     },
-    [deckId, sessionId, isDeepMode, finishSession, onDeepDone],
+    [deckId, sessionId, isDeepMode, finishSession, onDeepDone, limit],
   );
 
   const onSwipe = useCallback(
@@ -222,12 +327,16 @@ export function useCard(
 
   return {
     word,
+    direction: card?.direction ?? 'forward',
+    example: card?.example ?? null,
+    limitReached,
+    limit,
     isLoading,
     isEmpty,
     isFlipped,
     sessionId,
     answered,
-    total: overrideWords ? overrideWords.length : null,
+    total: overrideWords ? overrideWords.length : waiting,
     onSwipe,
     onFlip,
   };

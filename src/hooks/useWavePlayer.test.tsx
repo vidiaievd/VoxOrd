@@ -69,6 +69,21 @@ describe('useWavePlayer', () => {
     expect(player().loading).toBe(false);
   });
 
+  it('changes the speed of the wave sounding, and touches nothing at rest', async () => {
+    const s = fakeSound();
+    const { player } = mount(s.factory);
+    act(() => player().setSpeed(0.75));
+    await act(async () => {
+      await player().play({ key: 'line', url: '/dialogue.mp3', speed: 1 });
+    });
+    act(() => player().setSpeed(0.75));
+    act(() => player().setSpeed(0.75));
+    expect(s.calls).toEqual(['load /dialogue.mp3', 'play', 'speed 0.75']);
+    act(() => player().stop());
+    act(() => player().setSpeed(1));
+    expect(s.calls.filter(c => c.startsWith('speed'))).toEqual(['speed 0.75']);
+  });
+
   it('on a phone that cuts, plays the stretch as a file of its own, whole (1.8-108)', async () => {
     const s = fakeSound(0.27);
     const cut = jest.fn(async (url: string, from: number, to: number) => `/cache/slice-${url}-${from}-${to}.wav`);

@@ -8,6 +8,7 @@ const mockCheckRow = jest.fn();
 const mockRecentAttempts = jest.fn();
 const mockFindOpenAttempt = jest.fn().mockResolvedValue(null);
 const mockSaveDraft = jest.fn();
+const mockSubmit = jest.fn();
 let mockTemplateCode: string | undefined;
 jest.mock('../api/exercises', () => ({
   recentAttempts: (...args: unknown[]) => mockRecentAttempts(...args),
@@ -17,7 +18,7 @@ jest.mock('../api/exercises', () => ({
   startOrJoinAttempt: (...args: unknown[]) => mockStartOrJoin(...args),
   answerQuestion: (...args: unknown[]) => mockAnswerQuestion(...args),
   checkRow: (...args: unknown[]) => mockCheckRow(...args),
-  submitAttempt: jest.fn(),
+  submitAttempt: (...args: unknown[]) => mockSubmit(...args),
 }));
 
 jest.mock('../lib/courseResources', () => ({
@@ -282,5 +283,37 @@ describe('useExerciseRunner — offline, what the phone cannot work is passed by
     expect(set.state.phase).toBe('answering');
     expect(set.state.skipped).toEqual([]);
     expect(mockCanWorkOffline).not.toHaveBeenCalled();
+  });
+});
+
+describe('useExerciseRunner — going on with an attempt already checked (platform plan 903)', () => {
+  beforeEach(() => {
+    mockStartOrJoin.mockReset().mockResolvedValue({ attemptId: 'att-new' });
+    mockSubmit.mockReset().mockResolvedValue({ attemptId: 'x', correct: true });
+    mockRecentAttempts.mockReset().mockResolvedValue([]);
+    mockTemplateCode = 'word_bank_gap_fill';
+  });
+
+  it('sends the check onto the adopted attempt', async () => {
+    await mountLoaded();
+    act(() => controller.adoptAttempt('att-old'));
+    await act(async () => void (await controller.checkTable({})));
+    expect(mockSubmit.mock.calls.map((c) => c[1])).toEqual(['att-old']);
+    expect(mockStartOrJoin).not.toHaveBeenCalled();
+  });
+
+  it('opens a fresh one when the engine will not take it, or the learner starts over', async () => {
+    await mountLoaded();
+    act(() => controller.adoptAttempt('att-old'));
+    mockSubmit.mockRejectedValueOnce(new Error('409'));
+    await act(async () => void (await controller.checkTable({})));
+    expect(mockSubmit.mock.calls.map((c) => c[1])).toEqual(['att-old', 'att-new']);
+
+    mockSubmit.mockClear();
+    await mountLoaded();
+    act(() => controller.adoptAttempt('att-old'));
+    act(() => controller.adoptAttempt(null));
+    await act(async () => void (await controller.checkTable({})));
+    expect(mockSubmit.mock.calls.map((c) => c[1])).toEqual(['att-new']);
   });
 });

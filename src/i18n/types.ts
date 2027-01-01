@@ -437,7 +437,10 @@ export interface Translations {
   };
 
   card: {
-    tapToReveal: string;
+    /** Before the answer: the button, and what the covered half asks. */
+    showTranslation: string;
+    showWord: string;
+    recallMeaning: string;
     word: string;
     translation: string;
     allDone: string;
@@ -445,7 +448,21 @@ export interface Translations {
     backToDecks: string;
     repeat: string;
     learned: string;
-    flipFirst: string;
+    sayInNorwegian: string;
+    sayInLanguage: string;
+    sessionDone: string;
+    sessionDoneDesc: string; // '{count}'
+    /** The microphone on the back (platform plan 106, К4). */
+    say: {
+      listening: string;
+      sayAndCheck: string;
+      sayIt: string;
+      score: string;
+      weakSound: string;
+      train: string;
+      wordLimit: string;
+      checksSpent: string;
+    };
     bucket: {
       new: string;
       learning: string;
@@ -553,6 +570,16 @@ export interface Translations {
       writing: string;
     };
   };
+  experiments: {
+    title: string;
+    note: string;
+    reverseCards: string;
+    reverseCardsNote: string;
+    cardPronunciation: string;
+    cardPronunciationNote: string;
+    cardHalves: string;
+    cardHalvesNote: string;
+  };
   settings: {
     title: string;
     statistics: string;
@@ -568,7 +595,6 @@ export interface Translations {
     themeLight: string;
     themeDark: string;
     themeSystem: string;
-    cardModes: string;
     cardsPerSession: string;
     showWordForms: string;
     showOrdboken: string;
@@ -576,7 +602,6 @@ export interface Translations {
     version: string;
     feedback: string;
     sectionLearning: string;
-    cardModesActive: string; 
     spellingHint: string;
     spellingHintAlways: string;
     spellingHintAfterMistake: string;
@@ -822,6 +847,7 @@ export interface Translations {
     /** Under a row handed in offline: it goes to the server with the network (plan 91, 1.8-85). */
     queuedForSync: string;
     statusInProgress: string;
+    statusMistakes: string;
     statusAvailable: string;
     statusLocked: string;
     masteryPercent: string; // 'Mastery: {percent}%'
@@ -840,6 +866,8 @@ export interface Translations {
     nextUnit: string; // '{unit}'
     kindText: string;
     kindAudio: string;
+    kindGuide: string;
+    kindDialogue: string;
     kindWords: string;
     kindRule: string;
     kindExercise: string;
@@ -1129,7 +1157,15 @@ export interface Translations {
       error: string;
     };
     /** The button at the end of a text that leads into its exercises. */
+    annotationPhrase: string;
+    annotationGrammar: string;
+    showNote: string;
+    showRule: string;
+    openRule: string;
     toExercises: string;
+    /** On to the unit's next step, whatever it is; `nextStep` names it. */
+    next: string;
+    nextStep: string; // '{item}'
     /** The same button when the text leads into none: it closes the reader. */
     finish: string;
     /** Parent label of the header: 'Unit {n}'. */
@@ -1143,6 +1179,10 @@ export interface Translations {
     addedNote: string;
     showTranslation: string;
     hideTranslation: string;
+    /** The word under a dialogue line that opens its translation. */
+    lineTranslation: string;
+    showLineTranslation: string;
+    hideLineTranslation: string;
     listenToWord: string;
     /** Before the grammar a text is there to show, each name a link to its rule. */
     inThisText: string;
@@ -1349,6 +1389,47 @@ export interface Translations {
       rateClosed: string;
       plusHint: string;
       plusHintClose: string;
+      /** A live answer's review, prompt by prompt, and the disputes (platform plan 104). */
+      speech: {
+        task: string;
+        taskYes: string;
+        taskPartly: string;
+        taskNo: string;
+        disagree: string;
+        agreeAgain: string;
+        noted: string;
+        saidOther: string;
+        notMistake: string;
+        restore: string;
+        withdrawn: string;
+        disputeRated: string;
+        disputeFailed: string;
+        points: PluralForms;
+        reviewedCount: PluralForms;
+        promptPoints: string;
+        caveatStart: string;
+        caveatDotted: string;
+        caveatEnd: string;
+        partner: string;
+        heard: string;
+        noRemarks: string;
+        criterion: string;
+        criterionTwice: string;
+        example: string;
+        collapse: string;
+        expand: string;
+        noScore: string;
+        notMadeOutTitle: string;
+        notMadeOutBody: string;
+        unclearBody: string;
+        recordAgain: string;
+        listening: string;
+        spentTitle: string;
+        spentBody: string;
+        notByEar: string;
+        trainPronunciation: string;
+        rulesSooner: string;
+      };
       /** A model's advisory review of work the learner rates (platform plan 91, 1.8-91). */
       advisory: {
         label: string;
@@ -1504,20 +1585,24 @@ export interface Translations {
       itemWithTeacher: string;
     };
     gapFill: {
+      hint: string;
       restored: string; // '{correct}', '{total}'
       startOver: string;
       remaining: string; // '{count}'
       check: string;
-      checkAgain: string; // '{n}'
-      fillEveryGap: string;
       checkFailed: string;
       revealFailed: string;
       showAnswers: string;
       wrong: string;
-      answer: string; // '{word}'
       emptyGap: string; // '{label}'
+      showHint: string;
+      hideHint: string;
+      showWhy: string;
+      summary: string; // '{correct}', '{total}'
     };
     errorCorrection: {
+      yours: string; // '{text}'
+      askAi: string;
       selfCheck: {
         button: string;
         spent: string;
@@ -2362,8 +2447,12 @@ export interface Translations {
     context: string;
     contextDesc: string;
     notEnoughWords: string;
-    itemWord: string;
-    itemPhrase: string;
+    recordYourself: string;
+    hearYourself: string;
+    byEar: string;
+    byEarOffline: string;
+    nextWord: string;
+    saidClearly: string;
   };
 
   grammarReview: {

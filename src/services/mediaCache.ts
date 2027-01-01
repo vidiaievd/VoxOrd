@@ -1,6 +1,7 @@
 import { createAsyncStorage } from '@react-native-async-storage/async-storage';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { fetchMediaAsset, setLocalMediaResolver, type MediaAsset } from '../api/media';
+import { blobFiles } from './blobFiles';
 
 /**
  * Course media kept on the phone for use without the network (offline plan, B3).
@@ -197,27 +198,8 @@ export async function freeStorageBytes(): Promise<number | null> {
   return Number.isFinite(free) ? free : null;
 }
 
-const blobFiles: MediaFiles = {
-  dir: () => `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/media`,
-  ensureDir: async path => {
-    if (!(await ReactNativeBlobUtil.fs.isDir(path))) await ReactNativeBlobUtil.fs.mkdir(path);
-  },
-  exists: path => ReactNativeBlobUtil.fs.exists(path),
-  download: async (url, path) => {
-    const response = await ReactNativeBlobUtil.config({ path }).fetch('GET', url);
-    const status = response.info().status;
-    if (status < 200 || status >= 300) {
-      await ReactNativeBlobUtil.fs.unlink(path).catch(() => undefined);
-      throw new Error(`Media download failed with status ${status}`);
-    }
-    const stat = await ReactNativeBlobUtil.fs.stat(path);
-    return Number(stat.size) || 0;
-  },
-  remove: path => ReactNativeBlobUtil.fs.unlink(path),
-};
-
 export const mediaCache = new MediaCache({
-  files: blobFiles,
+  files: blobFiles('media'),
   fetchAsset: fetchMediaAsset,
   readIndex: () => indexStorage.getItem('index'),
   writeIndex: raw => indexStorage.setItem('index', raw),

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -14,15 +14,19 @@ import { ColorScheme } from '../../theme/colors';
 import { useExerciseAudio } from '../../hooks/useExerciseAudio';
 import type { ExerciseBodyProps } from './ExerciseBody';
 import { AudioLockNote, AudioTranscript, ExerciseAudioPlayer } from './audio';
+import { HintToggle } from './HintToggle';
+import { draftIsNewer, readLocalDraft, useLocalDraft } from './localDraft';
 import {
   buildGapFillAnswer,
+  draftGapFill,
   freeBankSlots,
-  gapFillCanSubmit,
+  gapFillCanCheck,
   readGapFillTask,
   readGapVerdicts,
   readRevealedGaps,
   restoreGapFill,
   type GapFillGapToken,
+  type GapFillSentence,
   type GapKey,
   type GapVerdict,
   type RestoredGapFill,
@@ -36,11 +40,14 @@ const TAP_MIN = 44;
  * runner plays it (plan 35).
  *
  * The body owns its checks: a practice attempt is reopened on every check, so the learner
- * checks, sees which gaps are right and why the others are not, fixes those and checks again.
- * A right gap locks — its word is settled, and moving it would only undo a right answer. The
- * words themselves are never told by a check; «Show answers» asks `/reveal` for them, which is
- * recorded on the attempt and closes it. The item closes on an all-right check or on a reveal,
- * and only then does the shell's Next appear.
+ * checks, sees which gaps are right, fixes the others and checks again. «Check» wakes on any
+ * change, empty gaps included — wrong and empty ones turn red (platform plan 903, the owner's
+ * word; elsewhere the runner draws no red). A right gap locks. Why a word is wrong stays behind
+ * «Hint» under its sentence, and the words themselves are never told by a check: «Show answers»
+ * asks `/reveal` for them, puts them into the gaps and closes the attempt. The item closes on an
+ * all-right check or on a reveal, and only then does the shell's Continue appear.
+ *
+ * Words not checked yet are kept on the phone, so leaving loses nothing.
  */
 export function WordBankGapFillBody({
   display,
@@ -48,6 +55,8 @@ export function WordBankGapFillBody({
   checkTable,
   finishTable,
   openAttempt,
+  adoptAttempt,
+  setFooterAction,
   verdict: shellVerdict,
 }: ExerciseBodyProps) {
   const { t } = useTranslation();
@@ -55,57 +64,63 @@ export function WordBankGapFillBody({
   const styles = makeStyles(colors);
 
   const task = useMemo(() => readGapFillTask(display.content), [display.content]);
-  const labels = useMemo(() => {
-    const out: Record<GapKey, string> = {};
-    for (const sentence of task.sentences) {
-      for (const token of sentence.tokens) if (token.kind === 'gap') out[token.gapKey] = token.label;
-    }
-    return out;
-  }, [task]);
-
   const [values, setValues] = useState<Record<GapKey, string>>({});
   const [selected, setSelected] = useState<GapKey | null>(null);
   /** The last check's verdicts, and the words they were given for. */
   const [verdicts, setVerdicts] = useState<Record<GapKey, GapVerdict>>({});
-  const [checkedWords, setCheckedWords] = useState<Record<GapKey, string>>({});
+  const [checkedWords, setCheckedWords] = useState<Record<GapKey, string> | null>(null);
   const [lastResponse, setLastResponse] = useState<SubmitAttemptResponse | null>(null);
   const [revealed, setRevealed] = useState<Record<GapKey, RevealedGap> | null>(null);
-  const [checks, setChecks] = useState(0);
+  /** The learner has touched the board: nothing is put back over it any more. */
+  const touched = useRef(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   /*
-    The last check, put back. The engine starts a fresh attempt after a reload — checks are
-    unlimited, so nothing is lost by it — but the learner's words would be, so the board they
-    left is restored from the attempt list, the way the web restores it. Only into an untouched
-    board: a learner who has started placing words has already chosen to start over.
+    The board as it was left: the last check with its marks, and over it the words kept on the
+    phone since. Only into an untouched board. The next check goes onto the attempt that check
+    was made on (`adoptAttempt`), so words it already marked right are not a first answer again.
   */
   const [restored, setRestored] = useState<RestoredGapFill | null>(null);
   useEffect(() => {
     let live = true;
-    recentAttempts(display.id, 1).then((rows) => {
-      if (!live || rows.length === 0) return;
-      const board = restoreGapFill(rows[0], task);
-      if (board === null) return;
-      setValues((prev) => (Object.keys(prev).length > 0 ? prev : board.values));
-      setVerdicts((prev) => (Object.keys(prev).length > 0 ? prev : board.verdicts));
-      setCheckedWords((prev) => (Object.keys(prev).length > 0 ? prev : board.values));
-      setChecks((n) => (n > 0 ? n : 1));
-      setRestored(board);
-    });
+    Promise.all([recentAttempts(display.id, 1).catch(() => []), readLocalDraft(display.id)]).then(
+      ([rows, draft]) => {
+        if (!live || touched.current) return;
+        const row = rows[0];
+        const board = row === undefined ? null : restoreGapFill(row, task);
+        const kept =
+          draft !== null &&
+          (row === undefined || draftFollows(draft.work, board) || draftIsNewer(draft, row.submittedAt))
+            ? draftGapFill(draft.work, task, board)
+            : null;
+        if (board === null && kept === null) return;
+        setValues(kept ?? board!.values);
+        if (board === null) return;
+        setVerdicts(board.verdicts);
+        setCheckedWords(board.values);
+        setRestored(board);
+        if (board.attemptId !== null) adoptAttempt?.(board.attemptId);
+      },
+    );
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [display.id]);
 
+  const change = (next: (prev: Record<GapKey, string>) => Record<GapKey, string>) => {
+    touched.current = true;
+    setValues(next);
+  };
+
   const startOver = () => {
-    setValues({});
+    change(() => ({}));
     setVerdicts({});
-    setCheckedWords({});
-    setChecks(0);
+    setCheckedWords(null);
     setSelected(null);
     setRestored(null);
+    adoptAttempt?.(null);
   };
 
   const audio = useExerciseAudio(display.content);
@@ -113,14 +128,18 @@ export function WordBankGapFillBody({
   const audioLocked = audioOn && audio.gated;
 
   const closed = disabled || revealed !== null;
+  useLocalDraft(display.id, touched.current ? { values, checked: checkedWords } : null, {
+    open: !disabled,
+    closed: shellVerdict !== null || revealed !== null,
+  });
   const locked = useCallback((gapKey: GapKey) => verdicts[gapKey]?.correct === true, [verdicts]);
   const canEdit = !closed && !sending && !audioLocked;
 
   /** A verdict counts only while the gap still holds the word it was given for. */
   const verdictFor = (gapKey: GapKey): GapVerdict | null => {
     const v = verdicts[gapKey];
-    if (v === undefined) return null;
-    return checkedWords[gapKey] === (values[gapKey] ?? '') ? v : null;
+    if (v === undefined || checkedWords === null) return null;
+    return (checkedWords[gapKey] ?? '').trim() === (values[gapKey] ?? '').trim() ? v : null;
   };
 
   const free = useMemo(
@@ -128,7 +147,8 @@ export function WordBankGapFillBody({
     [task, values],
   );
   const remaining = free.filter(Boolean).length;
-  const allFilled = gapFillCanSubmit(task.gapKeys, values);
+  const canCheck = gapFillCanCheck(task.gapKeys, values, checkedWords);
+  const rightCount = task.gapKeys.filter((gapKey) => verdicts[gapKey]?.correct === true).length;
 
   // Keep the selection on a gap that can take a word.
   useEffect(() => {
@@ -142,7 +162,7 @@ export function WordBankGapFillBody({
       task.gapKeys.find((gapKey) => !locked(gapKey) && (values[gapKey] ?? '') === '') ??
       null;
     if (target === null) return;
-    setValues((prev) => ({ ...prev, [target]: word }));
+    change((prev) => ({ ...prev, [target]: word }));
     // Move on to the next empty gap, the way a learner reads.
     const next = task.gapKeys.find(
       (gapKey) => gapKey !== target && !locked(gapKey) && (values[gapKey] ?? '') === '',
@@ -154,7 +174,7 @@ export function WordBankGapFillBody({
     if (!canEdit || locked(gapKey)) return;
     if ((values[gapKey] ?? '') !== '' && task.bank !== null) {
       // A filled gap gives its word back to the bank and becomes the target.
-      setValues((prev) => ({ ...prev, [gapKey]: '' }));
+      change((prev) => ({ ...prev, [gapKey]: '' }));
       setSelected(gapKey);
       return;
     }
@@ -162,7 +182,7 @@ export function WordBankGapFillBody({
   };
 
   const check = async () => {
-    if (!allFilled || sending || closed) return;
+    if (!canCheck || sending || closed || audioLocked) return;
     setSending(true);
     setError(null);
     try {
@@ -170,7 +190,6 @@ export function WordBankGapFillBody({
       setVerdicts(readGapVerdicts(response.details));
       setCheckedWords({ ...values });
       setLastResponse(response);
-      setChecks((n) => n + 1);
       setSelected(null);
       if (response.correct) finishTable(response);
     } catch {
@@ -181,7 +200,8 @@ export function WordBankGapFillBody({
   };
 
   const reveal = async () => {
-    if (sending || closed || lastResponse === null) return;
+    const last = lastResponse ?? (restored === null ? null : verdictOf(restored));
+    if (sending || closed || last === null) return;
     setSending(true);
     setError(null);
     try {
@@ -189,7 +209,7 @@ export function WordBankGapFillBody({
       const answers = readRevealedGaps(await revealAnswers(display.id, attemptId));
       setRevealed(answers);
       setSelected(null);
-      finishTable(lastResponse);
+      finishTable(last);
     } catch {
       setError(t('exerciseRunner.gapFill.revealFailed'));
     } finally {
@@ -197,19 +217,44 @@ export function WordBankGapFillBody({
     }
   };
 
-  const wrongNotes = task.gapKeys.flatMap((gapKey) => {
-    const v = verdictFor(gapKey);
-    return v !== null && !v.correct && revealed === null
-      ? [{ gapKey, text: v.explanation }]
-      : [];
-  });
-  const revealNotes =
-    revealed === null
-      ? []
-      : task.gapKeys.flatMap((gapKey) => {
-          const r = revealed[gapKey];
-          return r !== undefined && r.why !== null ? [{ gapKey, text: r.why }] : [];
-        });
+  /** What the author wrote about the gaps of one sentence that are wrong, or were shown. */
+  const notesOf = (sentence: GapFillSentence): string[] => {
+    const notes = sentence.tokens.flatMap((token) => {
+      if (token.kind !== 'gap') return [];
+      const v = verdictFor(token.gapKey);
+      if (v?.correct === true) return [];
+      const note = revealed !== null ? revealed[token.gapKey]?.why : v?.explanation;
+      return note ? [note] : [];
+    });
+    // The gaps of one phrase usually carry the same note.
+    return [...new Set(notes)];
+  };
+
+  /*
+    The buttons live in the runner's footer, above the keyboard; the listening lesson has no such
+    footer, and there they are drawn under the exercise.
+  */
+  const canReveal = lastResponse !== null || restored !== null;
+  const checkLabel = t('exerciseRunner.gapFill.check');
+  const revealLabel = t('exerciseRunner.gapFill.showAnswers');
+  const act = useRef({ check, reveal });
+  act.current = { check, reveal };
+  useEffect(() => {
+    if (!setFooterAction) return;
+    if (closed) {
+      setFooterAction(null);
+      return;
+    }
+    setFooterAction({
+      label: checkLabel,
+      disabled: !canCheck || audioLocked,
+      busy: sending,
+      error,
+      onPress: () => void act.current.check(),
+      ...(canReveal ? { secondary: { label: revealLabel, onPress: () => void act.current.reveal() } } : {}),
+    });
+  }, [setFooterAction, closed, canCheck, audioLocked, sending, error, canReveal, checkLabel, revealLabel]);
+  useEffect(() => () => setFooterAction?.(null), [setFooterAction]);
 
   const renderGap = (token: GapFillGapToken) => {
     const gapKey = token.gapKey;
@@ -217,54 +262,49 @@ export function WordBankGapFillBody({
     const word = values[gapKey] ?? '';
     const v = verdictFor(gapKey);
     const wasRight = v?.correct === true;
-    const tone =
-      shown !== undefined && !wasRight
-        ? colors.neutral300
-        : v === null
-          ? selected === gapKey
-            ? colors.accentBase
-            : colors.neutral500
-          : v.correct
-            ? colors.accent300
-            : colors.neutral400;
+    const wrong = v !== null && !v.correct && shown === undefined;
+    const tone = wrong
+      ? colors.danger
+      : wasRight || shown !== undefined
+        ? colors.accentBase
+        : selected === gapKey
+          ? colors.accentBase
+          : colors.neutral500;
+    const said = (what: string) =>
+      wrong ? `${what}. ${t('exerciseRunner.gapFill.wrong')}` : what;
 
     const box =
       task.bank === null && shown === undefined && !wasRight ? (
         <TextInput
-          style={[styles.typedGap, { borderColor: tone }]}
+          style={[styles.typedGap, { borderColor: tone }, wrong && { color: colors.danger }]}
           value={word}
-          onChangeText={(text) => setValues((prev) => ({ ...prev, [gapKey]: text }))}
+          onChangeText={(text) => change((prev) => ({ ...prev, [gapKey]: text }))}
           editable={canEdit}
           autoCapitalize="none"
           autoCorrect={false}
           spellCheck={false}
           placeholder={token.label}
-          placeholderTextColor={colors.neutral500}
-          accessibilityLabel={token.label}
+          placeholderTextColor={wrong ? colors.danger : colors.neutral500}
+          accessibilityLabel={said(token.label)}
         />
       ) : (
         <TouchableOpacity
-          style={[styles.gap, { borderColor: tone }, word === '' && styles.gapEmpty]}
+          style={[styles.gap, { borderColor: tone }, word === '' && shown === undefined && styles.gapEmpty]}
           onPress={() => pressGap(gapKey)}
           disabled={!canEdit || wasRight}
           accessibilityRole="button"
           accessibilityLabel={
             word === ''
-              ? t('exerciseRunner.gapFill.emptyGap', { label: token.label })
-              : `${token.label}: ${shown?.word ?? word}`
+              ? shown !== undefined
+                ? `${token.label}: ${shown.word}`
+                : said(t('exerciseRunner.gapFill.emptyGap', { label: token.label }))
+              : said(`${token.label}: ${shown?.word ?? word}`)
           }
         >
           <Text
             style={[
               styles.gapText,
-              {
-                color:
-                  shown !== undefined || v !== null
-                    ? tone
-                    : word === ''
-                      ? colors.neutral500
-                      : colors.text,
-              },
+              { color: wrong || wasRight || shown !== undefined ? tone : word === '' ? colors.neutral500 : colors.text },
             ]}
           >
             {shown !== undefined && !wasRight ? shown.word : word === '' ? token.label : word}
@@ -320,8 +360,17 @@ export function WordBankGapFillBody({
             )}
           </View>
           {sentence.hint !== undefined && !closed ? (
-            <Text style={styles.hint}>{sentence.hint}</Text>
+            <Text style={styles.hint}>
+              {t('exerciseRunner.gapFill.hint', { hint: sentence.hint })}
+            </Text>
           ) : null}
+          <HintToggle
+            // A new note is a new hint: it starts closed.
+            key={notesOf(sentence).join('|')}
+            lines={notesOf(sentence)}
+            show={revealed === null ? t('exerciseRunner.gapFill.showHint') : t('exerciseRunner.gapFill.showWhy')}
+            hide={t('exerciseRunner.gapFill.hideHint')}
+          />
         </View>
       ))}
 
@@ -352,48 +401,38 @@ export function WordBankGapFillBody({
         </View>
       ) : null}
 
-      {[...wrongNotes, ...revealNotes].map((note) => (
-        <View key={note.gapKey} style={styles.note}>
-          <Text style={styles.noteLabel}>
-            {labels[note.gapKey]} ·{' '}
-            {revealed === null
-              ? t('exerciseRunner.gapFill.wrong')
-              : t('exerciseRunner.gapFill.answer', { word: revealed[note.gapKey]?.word ?? '' })}
-          </Text>
-          {note.text ? <Text style={styles.noteText}>{note.text}</Text> : null}
-        </View>
-      ))}
+      {lastResponse !== null && !lastResponse.correct && revealed === null ? (
+        <Text style={styles.summary} accessibilityLiveRegion="polite">
+          {t('exerciseRunner.gapFill.summary', {
+            correct: String(rightCount),
+            total: String(task.gapKeys.length),
+          })}
+        </Text>
+      ) : null}
 
-      {error !== null ? <Text style={styles.error}>{error}</Text> : null}
-
-      {!closed ? (
+      {!closed && !setFooterAction ? (
         <View style={styles.actions}>
+          {error !== null ? <Text style={styles.error}>{error}</Text> : null}
           <TouchableOpacity
-            style={[styles.primaryBtn, (!allFilled || sending || audioLocked) && styles.btnDim]}
+            style={[styles.primaryBtn, (!canCheck || sending || audioLocked) && styles.btnDim]}
             onPress={() => void check()}
-            disabled={!allFilled || sending || audioLocked}
+            disabled={!canCheck || sending || audioLocked}
             accessibilityRole="button"
           >
             {sending ? (
               <ActivityIndicator size="small" color={colors.accent300} />
             ) : (
-              <Text style={styles.primaryBtnText}>
-                {allFilled
-                  ? checks > 0
-                    ? t('exerciseRunner.gapFill.checkAgain', { n: String(checks + 1) })
-                    : t('exerciseRunner.gapFill.check')
-                  : t('exerciseRunner.gapFill.fillEveryGap')}
-              </Text>
+              <Text style={styles.primaryBtnText}>{checkLabel}</Text>
             )}
           </TouchableOpacity>
-          {lastResponse !== null ? (
+          {canReveal ? (
             <TouchableOpacity
               style={[styles.ghostBtn, sending && styles.btnDim]}
               onPress={() => void reveal()}
               disabled={sending}
               accessibilityRole="button"
             >
-              <Text style={styles.ghostBtnText}>{t('exerciseRunner.gapFill.showAnswers')}</Text>
+              <Text style={styles.ghostBtnText}>{revealLabel}</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -408,6 +447,28 @@ export function WordBankGapFillBody({
       ) : null}
     </View>
   );
+}
+
+/** The words kept on the phone were typed after that very check: the draft goes on from it. */
+function draftFollows(work: unknown, board: RestoredGapFill | null): boolean {
+  if (board === null || typeof work !== 'object' || work === null) return false;
+  const checked = (work as { checked?: unknown }).checked;
+  if (typeof checked !== 'object' || checked === null) return false;
+  const before = checked as Record<GapKey, string>;
+  const keys = new Set([...Object.keys(before), ...Object.keys(board.values)]);
+  return [...keys].every((key) => (before[key] ?? '').trim() === (board.values[key] ?? '').trim());
+}
+
+/** The verdict of a check made on an earlier visit, for closing the item without a new one. */
+function verdictOf(board: RestoredGapFill): SubmitAttemptResponse {
+  return {
+    attemptId: board.attemptId ?? '',
+    correct: false,
+    score: board.score,
+    passed: board.passed,
+    requiresReview: false,
+    feedback: { summary: '' },
+  };
 }
 
 const makeStyles = (colors: ColorScheme) =>
@@ -524,25 +585,13 @@ const makeStyles = (colors: ColorScheme) =>
       color: colors.neutral500,
       textDecorationLine: 'line-through',
     },
-    note: {
+    summary: {
       marginTop: 10,
-      padding: 12,
-      borderRadius: 12,
-      backgroundColor: colors.surface,
-    },
-    noteLabel: {
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: '500',
       color: colors.neutral400,
-      marginBottom: 4,
-    },
-    noteText: {
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.text,
     },
     error: {
-      marginTop: 12,
       fontSize: 13,
       color: colors.neutral400,
     },
