@@ -50,7 +50,7 @@ export function AuthScreen() {
     <SafeAreaView style={styles.container}>
       {/* The longer forms keep the brand small, so the fields fit above the keyboard. */}
       <View style={[styles.brand, mode.kind !== 'signIn' && styles.brandCompact]}>
-        <Text style={styles.title}>VoxOrd</Text>
+        <Text style={styles.title}>Voxamica</Text>
         <Text style={styles.subtitle}>{t('auth.subtitle')}</Text>
       </View>
 

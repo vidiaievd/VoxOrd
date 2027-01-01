@@ -12,7 +12,7 @@ export const en: Translations = {
   },
   auth: {
     biometric: {
-      promptTitle: 'Sign in to VoxOrd',
+      promptTitle: 'Sign in to Voxamica',
       lockedTitle: 'Sign-in is locked',
       lockedBody: 'Confirm it is you to open the app.',
       unlock: 'Unlock',
@@ -178,7 +178,7 @@ export const en: Translations = {
     noCoursesDesc: 'When a school or a teacher enrolls you in a course, it shows up here.',
     dayLine: {
       offline: 'Working with what is saved on your phone',
-      welcome: 'Welcome to VoxOrd',
+      welcome: 'Welcome to Voxamica',
       reviewsAndClassToday: {
         one: '{count} card to review and a class today',
         few: '{count} cards to review and a class today',
@@ -473,7 +473,7 @@ export const en: Translations = {
     },
   },
   account: {
-    kicker: 'VoxOrd account',
+    kicker: 'Voxamica account',
     groupData: 'Details',
     name: 'Name',
     nameEmpty: 'Not set',
@@ -500,7 +500,7 @@ export const en: Translations = {
   dataExport: {
     group: 'My data',
     request: 'Download my data',
-    requestSub: 'An archive of what VoxOrd keeps about you. We\'ll email you when it\'s ready.',
+    requestSub: 'An archive of what Voxamica keeps about you. We\'ll email you when it\'s ready.',
     requested: 'Preparing your archive — we\'ll email you',
     preparing: 'Preparing…',
     preparingSub: 'Usually under a minute.',
@@ -1226,8 +1226,8 @@ export const en: Translations = {
     posParticle: 'particle',
     posPhrase: 'phrase',
     posOther: 'other',
-    saveToDeck: 'Save to VoxOrd deck',
-    updateDeck: 'Update VoxOrd deck',
+    saveToDeck: 'Save to Voxamica deck',
+    updateDeck: 'Update Voxamica deck',
     updateDeckTitle: 'Update the deck?',
     updateDeckMessage:
       'The deck will be re-synced with this list. Words removed from the course will also be removed from the deck; your progress on the remaining words is kept.',

@@ -24,7 +24,7 @@ describe('buildDayLine', () => {
   });
 
   it('welcomes a learner with no courses', () => {
-    expect(line({ hasCourses: false, dueCount: 5 })).toBe('Добро пожаловать в VoxOrd');
+    expect(line({ hasCourses: false, dueCount: 5 })).toBe('Добро пожаловать в Voxamica');
   });
 
   it('names reviews and a class today together', () => {

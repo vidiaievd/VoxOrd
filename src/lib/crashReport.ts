@@ -43,7 +43,7 @@ export function formatCrashReport(input: CrashReportInput): string {
   const stack = error instanceof Error && error.stack ? trimStack(error.stack) : null;
 
   const lines = [
-    'VoxOrd crash report',
+    'Voxamica crash report',
     `Build: ${formatBuildLabel(build)}${build.buildType ? ` ${build.buildType}` : ''}`,
     `Device: ${Platform.OS} ${String(Platform.Version)}`,
     `Screen: ${screen}`,

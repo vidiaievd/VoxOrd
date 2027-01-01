@@ -12,7 +12,7 @@ export const uk: Translations = {
   },
   auth: {
     biometric: {
-      promptTitle: 'Вхід у VoxOrd',
+      promptTitle: 'Вхід у Voxamica',
       lockedTitle: 'Вхід захищено відбитком',
       lockedBody: 'Підтвердьте, що це ви, щоб відкрити застосунок.',
       unlock: 'Розблокувати',
@@ -186,7 +186,7 @@ export const uk: Translations = {
     noCoursesDesc: 'Коли школа або викладач запише вас на курс, він з’явиться тут.',
     dayLine: {
       offline: 'Працюємо з тим, що збережено на телефоні',
-      welcome: 'Ласкаво просимо до VoxOrd',
+      welcome: 'Ласкаво просимо до Voxamica',
       reviewsAndClassToday: {
         one: '{count} картка на повторення і заняття сьогодні',
         few: '{count} картки на повторення і заняття сьогодні',
@@ -481,7 +481,7 @@ export const uk: Translations = {
     },
   },
   account: {
-    kicker: 'Акаунт VoxOrd',
+    kicker: 'Акаунт Voxamica',
     groupData: 'Дані',
     name: 'Ім\'я',
     nameEmpty: 'Не задано',
@@ -508,7 +508,7 @@ export const uk: Translations = {
   dataExport: {
     group: 'Мої дані',
     request: 'Завантажити мої дані',
-    requestSub: 'Архів того, що VoxOrd зберігає про вас. Коли він буде готовий, надійде лист.',
+    requestSub: 'Архів того, що Voxamica зберігає про вас. Коли він буде готовий, надійде лист.',
     requested: 'Готуємо архів — надішлемо лист',
     preparing: 'Готуємо…',
     preparingSub: 'Зазвичай менше хвилини.',
@@ -1234,8 +1234,8 @@ export const uk: Translations = {
     posParticle: 'частка',
     posPhrase: 'фраза',
     posOther: 'інше',
-    saveToDeck: 'Зберегти в колоду VoxOrd',
-    updateDeck: 'Оновити колоду VoxOrd',
+    saveToDeck: 'Зберегти в колоду Voxamica',
+    updateDeck: 'Оновити колоду Voxamica',
     updateDeckTitle: 'Оновити колоду?',
     updateDeckMessage:
       'Колоду буде перезібрано за цим списком. Слова, видалені з курсу, зникнуть і з колоди; прогрес за рештою слів збережеться.',

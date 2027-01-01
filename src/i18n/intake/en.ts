@@ -151,7 +151,7 @@ export const intakeEn = {
     "reminderTitle": "Remind me every day",
     "reminderHint": "At the time you pick. Only on this phone.",
     "reminderAt": "At",
-    "permissionDenied": "Notifications are off for VoxOrd. Turn them on in the phone settings — the time is kept.",
+    "permissionDenied": "Notifications are off for Voxamica. Turn them on in the phone settings — the time is kept.",
     "notScheduled": "The time is saved. Reminders start working in an app update.",
     "inexact": "Android may send the reminder up to an hour late.",
     "allowExact": "Turn on exact time",
